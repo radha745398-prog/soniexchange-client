@@ -7,6 +7,7 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
     const exposure = Number(user.exposure || 0).toLocaleString();
 
     const aviatorHref = `/aviator.html?user=${encodeURIComponent(username)}&points=${encodeURIComponent(rawPoints)}`;
+    const diamondxHref = `/diamondx.html?user=${encodeURIComponent(username)}&points=${encodeURIComponent(rawPoints)}`;
 
     let tickerHTML = '';
     let liveMatchesHTML = '';
@@ -282,8 +283,8 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
             <div id="crash-banner-box" class="hidden w-full">
                 <div class="arcade-grid">
 
-                    <!-- 1. DIAMONDX -->
-                    <button type="button" data-crash-game="DIAMONDX" class="arcade-poster">
+                    <!-- 1. DIAMONDX -> /diamondx.html -->
+                    <a href="${diamondxHref}" id="diamondx-play-btn" class="arcade-poster">
                         <svg class="poster-bg" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice">
                             <defs>
                                 <linearGradient id="dmBg" x1="0" y1="0" x2="1" y2="1">
@@ -317,7 +318,7 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                             <text x="8" y="88" fill="#ffffff" font-family="Arial Black, sans-serif" font-style="italic" font-weight="900" font-size="29" stroke="#030712" stroke-width="1.2">DIAMONDX</text>
                             <text x="10" y="106" fill="#38bdf8" font-family="Arial Black, sans-serif" font-weight="bold" font-size="12" letter-spacing="0.8">PREMIUM CRASH</text>
                         </svg>
-                    </button>
+                    </a>
 
                     <!-- 2. VIMAN -->
                     <button type="button" data-crash-game="VIMAN" class="arcade-poster">
