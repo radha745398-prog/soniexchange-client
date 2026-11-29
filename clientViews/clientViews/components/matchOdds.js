@@ -16,12 +16,10 @@ function buildSelectionNameMap(matchData) {
         }
     };
 
-    // Optional map object { "448": "New Zealand", ... }
     if (matchData.runnersMap && typeof matchData.runnersMap === 'object') {
         Object.entries(matchData.runnersMap).forEach(([k, v]) => addEntry(k, v));
     }
 
-    // Optional catalogue runners array [{ selectionId, runnerName }]
     const catList = Array.isArray(matchData.catalogueRunners)
         ? matchData.catalogueRunners
         : Array.isArray(matchData.runnersCatalogue)
@@ -32,7 +30,6 @@ function buildSelectionNameMap(matchData) {
         addEntry(r.selectionId ?? r.id ?? r.sid, r.runnerName ?? r.name ?? r.nat);
     });
 
-    // Optional section array with sid + nat
     if (Array.isArray(matchData.section)) {
         matchData.section.forEach((s) => addEntry(s.sid, s.nat));
     }
@@ -45,7 +42,6 @@ function normalizeMatchOddsMarket(matchData) {
 
     const nameMap = buildSelectionNameMap(matchData);
 
-    // 1. Find `All Odds V3` `gtype: "match"` block if wrapped in array or { data: [...] }
     const candidates = Array.isArray(matchData)
         ? matchData
         : Array.isArray(matchData.data)
@@ -110,7 +106,6 @@ function normalizeMatchOddsMarket(matchData) {
         };
     }
 
-    // 2. `listMarketBook` market object format (`market.runners` with `ex.availableToBack` & `availableToLay`)
     const bookMarket = candidates.find((m) => m && Array.isArray(m.runners)) || null;
 
     if (bookMarket) {
@@ -119,12 +114,10 @@ function normalizeMatchOddsMarket(matchData) {
             const availBack = Array.isArray(ex.availableToBack) ? ex.availableToBack : [];
             const availLay = Array.isArray(ex.availableToLay) ? ex.availableToLay : [];
 
-            // Betfair returns best back at index 0; arrange left-to-right [3rd best, 2nd best, best back]
             const b1 = availBack[0] || null;
             const b2 = availBack[1] || null;
             const b3 = availBack[2] || null;
 
-            // Betfair returns best lay at index 0; arrange left-to-right [best lay, 2nd best, 3rd best]
             const l1 = availLay[0] || null;
             const l2 = availLay[1] || null;
             const l3 = availLay[2] || null;
@@ -198,7 +191,7 @@ function renderMatchOdds(matchData) {
                 <span>MATCH_ODDS (${teamA} vs ${teamB})</span>
                 <span class="text-[10px] text-gray-600">Min: 100 Max: 50K</span>
             </div>
-            <div class="p-3 text-center text-xs text-gray-500">Waiting for live match odds...</div>
+            <div class="p-3 text-center text-xs text-gray-500">Live odds feed unavailable on current endpoint</div>
         </div>
         `;
     }
