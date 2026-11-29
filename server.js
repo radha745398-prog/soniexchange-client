@@ -28,6 +28,9 @@ app.use(express.json());
 const UPCOMING_24H_MS = 24 * 60 * 60 * 1000;
 const UPCOMING_30D_MS = 30 * 24 * 60 * 60 * 1000;
 const PAST_GRACE_MS = 15 * 60 * 1000;
+const MAX_FORWARD_BREAK_MS = 4 * 60 * 60 * 1000; // Prevent bogus 51h+ break timers
+const MARKET_404_COOLDOWN_MS = 30 * 1000;
+const marketNotFoundCache = new Map();
 
 function detectMatchFormat(source) {
     const text = String(source || '').toUpperCase();
@@ -169,7 +172,8 @@ function parseDurationMsFromText(text) {
             const h = parseInt(mmss[1], 10) || 0;
             const m = parseInt(mmss[2], 10) || 0;
             const s = parseInt(mmss[3], 10) || 0;
-            return ((h * 3600) + (m * 60) + s) * 1000;
+            const totalMs = ((h * 3600) + (m * 60) + s) * 1000;
+            return totalMs <= MAX_FORWARD_BREAK_MS ? totalMs : null;
         }
         const m = parseInt(mmss[1], 10) || 0;
         const s = parseInt(mmss[2], 10) || 0;
@@ -179,7 +183,7 @@ function parseDurationMsFromText(text) {
     const minsMatch = str.match(/(\d+)\s*(?:MIN|MINS|MINUTE|MINUTES)\b/i);
     if (minsMatch) {
         const mins = parseInt(minsMatch[1], 10);
-        if (Number.isFinite(mins) && mins > 0) return mins * 60 * 1000;
+        if (Number.isFinite(mins) && mins > 0 && mins <= 240) return mins * 60 * 1000;
     }
 
     return null;
@@ -189,12 +193,13 @@ function extractBreakTimerInfo(rawLiveMatch, scoreObj, noteText) {
     const src = rawLiveMatch || {};
     const sc = scoreObj || {};
     const combinedText = `${noteText || ''} ${src.status || ''} ${sc.status || ''}`.toUpperCase();
+    const now = Date.now();
 
     const rawEndTs = parseTimestamp(
         src.breakEndDate || src.breakEndTime || src.breakEnd || sc.breakEndDate || sc.breakEndTime
     );
     const rawStartTs = parseTimestamp(
-        src.breakStartDate || src.breakStartTime || src.breakStart || sc.breakStartDate || sc.breakStartTime || src.updatedAt || src.timestamp
+        src.breakStartDate || src.breakStartTime || src.breakStart || sc.breakStartDate || sc.breakStartTime
     );
 
     const isCountdownHint =
@@ -205,7 +210,7 @@ function extractBreakTimerInfo(rawLiveMatch, scoreObj, noteText) {
         combinedText.includes('RESUMES IN') ||
         combinedText.includes('LEFT');
 
-    if (rawEndTs && rawEndTs > Date.now()) {
+    if (rawEndTs && rawEndTs > now && (rawEndTs - now) <= MAX_FORWARD_BREAK_MS) {
         return {
             breakTimerMode: 'COUNTDOWN',
             breakEndTimestamp: rawEndTs,
@@ -217,16 +222,52 @@ function extractBreakTimerInfo(rawLiveMatch, scoreObj, noteText) {
     if (isCountdownHint && durationMs && durationMs > 0) {
         return {
             breakTimerMode: 'COUNTDOWN',
-            breakEndTimestamp: Date.now() + durationMs,
+            breakEndTimestamp: now + durationMs,
             breakStartTimestamp: null
         };
     }
 
+    // Only use forward timer when breakStartTs is recent and realistic (< 4h)
+    if (rawStartTs && rawStartTs <= now && (now - rawStartTs) <= MAX_FORWARD_BREAK_MS) {
+        return {
+            breakTimerMode: 'FORWARD',
+            breakEndTimestamp: null,
+            breakStartTimestamp: rawStartTs
+        };
+    }
+
     return {
-        breakTimerMode: 'FORWARD',
+        breakTimerMode: 'STATIC',
         breakEndTimestamp: null,
-        breakStartTimestamp: rawStartTs || Date.now()
+        breakStartTimestamp: null
     };
+}
+
+function formatTeamInnings(cTeam, lTeam) {
+    const st = cTeam?.inningsStats || null;
+    const rawRuns = st?.runs !== undefined && st?.runs !== null ? Number(st.runs) : NaN;
+    const rawWickets = st?.wickets !== undefined && st?.wickets !== null ? Number(st.wickets) : NaN;
+    const rawOvers = st?.overs !== undefined && st?.overs !== null ? String(st.overs).trim() : '';
+
+    if (Number.isFinite(rawRuns)) {
+        const hasOvers = Boolean(rawOvers && rawOvers !== '0' && rawOvers !== '0.0');
+        const scoreStr = Number.isFinite(rawWickets) ? `${rawRuns}/${rawWickets}` : String(rawRuns);
+        // Avoid misleading 0/0 when team hasn't batted or has no overs yet
+        if (rawRuns === 0 && (!Number.isFinite(rawWickets) || rawWickets === 0) && !hasOvers) {
+            return { score: '-', overs: '' };
+        }
+        return { score: scoreStr, overs: rawOvers };
+    }
+
+    if (lTeam?.score) {
+        const parsed = parseScoreAndOvers(lTeam.score);
+        if (parsed.score === '0/0' && !parsed.overs) {
+            return { score: '-', overs: '' };
+        }
+        return parsed;
+    }
+
+    return { score: '-', overs: '' };
 }
 
 // Get Match Commentary (Ball-by-Ball)
@@ -244,13 +285,26 @@ async function fetchCommentaryRaw(matchId) {
     return null;
 }
 
-// Fetch Live Markets (All Odds V3 / Fancy / Bookmaker) safely by eventId or matchId
+// Fetch Live Markets safely with 404 cooldown so logs are not spammed
 async function fetchMatchMarketsRaw(eventId, matchId) {
+    const cacheKey = `${String(eventId || '').trim()}|${String(matchId || '').trim()}`;
+    const cached404Until = marketNotFoundCache.get(cacheKey);
+    if (cached404Until && cached404Until > Date.now()) {
+        return {
+            allOdds: [],
+            oddsData: null,
+            bookmaker: [],
+            fancy: []
+        };
+    }
+
     const targetIds = Array.from(new Set(
         [eventId, matchId]
             .map((v) => String(v || '').trim())
             .filter(Boolean)
     ));
+
+    let hit404 = false;
 
     for (const id of targetIds) {
         const encId = encodeURIComponent(id);
@@ -264,7 +318,12 @@ async function fetchMatchMarketsRaw(eventId, matchId) {
         for (const reqPath of candidatePaths) {
             try {
                 const res = await sbGet(reqPath, CACHE_TTL.LIVE_MS);
-                if (!res || res.error) continue;
+                if (!res) continue;
+                if (res.status === 404 || res.error === 'Not Found') {
+                    hit404 = true;
+                    continue;
+                }
+                if (res.error) continue;
 
                 const payload = res?.data && typeof res.data === 'object' ? res.data : res;
                 const list = Array.isArray(payload)
@@ -281,6 +340,7 @@ async function fetchMatchMarketsRaw(eventId, matchId) {
                     (bookmakerArr && bookmakerArr.length > 0) ||
                     (payload && typeof payload === 'object' && Object.keys(payload).length > 0)
                 ) {
+                    marketNotFoundCache.delete(cacheKey);
                     return {
                         allOdds: list || [],
                         oddsData: payload,
@@ -292,6 +352,10 @@ async function fetchMatchMarketsRaw(eventId, matchId) {
                 // Ignore unsupported endpoint path on trial API
             }
         }
+    }
+
+    if (hit404 && cacheKey !== '|') {
+        marketNotFoundCache.set(cacheKey, Date.now() + MARKET_404_COOLDOWN_MS);
     }
 
     return {
@@ -504,37 +568,12 @@ async function loadMatchData(matchId) {
     const logoA = safestr(cTeam1?.logo || lT1.logo, '');
     const logoB = safestr(cTeam2?.logo || lT2.logo, '');
 
-    let scoreA = '-';
-    let oversA = '';
-    if (cTeam1?.inningsStats) {
-        const st1 = cTeam1.inningsStats;
-        if (st1.runs !== undefined && st1.runs !== null) {
-            scoreA = st1.wickets !== undefined && st1.wickets !== null
-                ? `${st1.runs}/${st1.wickets}`
-                : String(st1.runs);
-        }
-        oversA = st1.overs !== undefined && st1.overs !== null ? String(st1.overs) : '';
-    } else if (lT1.score) {
-        const parsed1 = parseScoreAndOvers(lT1.score);
-        scoreA = parsed1.score;
-        oversA = parsed1.overs;
-    }
-
-    let scoreB = '-';
-    let oversB = '';
-    if (cTeam2?.inningsStats) {
-        const st2 = cTeam2.inningsStats;
-        if (st2.runs !== undefined && st2.runs !== null) {
-            scoreB = st2.wickets !== undefined && st2.wickets !== null
-                ? `${st2.runs}/${st2.wickets}`
-                : String(st2.runs);
-        }
-        oversB = st2.overs !== undefined && st2.overs !== null ? String(st2.overs) : '';
-    } else if (lT2.score) {
-        const parsed2 = parseScoreAndOvers(lT2.score);
-        scoreB = parsed2.score;
-        oversB = parsed2.overs;
-    }
+    const parsedA = formatTeamInnings(cTeam1, lT1);
+    const parsedB = formatTeamInnings(cTeam2, lT2);
+    const scoreA = parsedA.score;
+    const oversA = parsedA.overs;
+    const scoreB = parsedB.score;
+    const oversB = parsedB.overs;
 
     const rawNote = safestr(
         rawLiveMatch?.sessionStatus || scoreObj.tossDecision || '',
