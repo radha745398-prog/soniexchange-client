@@ -115,40 +115,40 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                 animation: textBlink 1.5s infinite ease-in-out;
             }
 
-            @keyframes crashBadgeBlink {
+            @keyframes crashRibbonBlink {
                 0% {
                     opacity: 1;
-                    transform: scale(1);
-                    box-shadow: 0 0 12px rgba(244, 63, 94, 0.75);
+                    filter: brightness(1.15) drop-shadow(0 0 8px rgba(225, 29, 72, 0.75));
                 }
                 50% {
                     opacity: 0.45;
-                    transform: scale(0.97);
-                    box-shadow: 0 0 4px rgba(244, 63, 94, 0.25);
+                    filter: brightness(0.85) drop-shadow(0 0 2px rgba(225, 29, 72, 0.2));
                 }
                 100% {
                     opacity: 1;
-                    transform: scale(1);
-                    box-shadow: 0 0 12px rgba(244, 63, 94, 0.75);
+                    filter: brightness(1.15) drop-shadow(0 0 8px rgba(225, 29, 72, 0.75));
                 }
             }
-            .crash-blink {
-                animation: crashBadgeBlink 1.1s infinite ease-in-out;
-            }
-            .crash-nav-btn {
-                background: linear-gradient(135deg, #be123c 0%, #e11d48 55%, #9f1239 100%);
-                color: #ffffff;
-                border: 1px solid rgba(251, 113, 133, 0.65);
-                border-radius: 4px;
-                padding: 4px 10px;
-                line-height: 1.1;
+
+            .crash-slanted-tab {
+                position: relative;
                 display: inline-flex;
                 align-items: center;
-                gap: 4px;
+                justify-content: center;
+                gap: 5px;
+                margin-left: -8px;
+                padding: 9px 22px 9px 18px;
+                color: #ffffff;
+                font-weight: 900;
+                letter-spacing: 0.06em;
+                background: linear-gradient(90deg, #9f1239 0%, #e11d48 58%, #be123c 100%);
+                clip-path: polygon(0 0, 100% 0, 82% 100%, 0% 100%);
+                animation: crashRibbonBlink 1.15s infinite ease-in-out;
+                flex-shrink: 0;
             }
-            .crash-nav-active {
-                border-bottom: 2px solid #fb7185;
-                box-shadow: 0 0 16px rgba(244, 63, 94, 0.9);
+
+            .crash-slanted-tab.crash-selected {
+                filter: brightness(1.25) drop-shadow(0 0 12px rgba(251, 113, 133, 0.95));
             }
         </style>
     </head>
@@ -179,17 +179,17 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
         </div>
 
         <!-- MAIN CATEGORY NAVIGATION BAR -->
-        <nav class="bg-custom-navy border-b border-[#2b394a] px-2 py-1 flex items-center space-x-5 text-[11px] font-bold uppercase tracking-wider overflow-x-auto whitespace-nowrap">
-            <a href="#crash" id="nav-crash-tab" class="crash-nav-btn crash-blink">
+        <nav class="bg-custom-navy border-b border-[#2b394a] pr-3 flex items-center space-x-5 text-[11px] font-bold uppercase tracking-wider overflow-x-auto whitespace-nowrap">
+            <a href="#crash" id="nav-crash-tab" class="crash-slanted-tab">
                 <i class="fa-solid fa-plane-up text-[10px]"></i>
                 <span>Crash</span>
             </a>
-            <a href="#" class="py-2 text-gray-400 hover:text-white">Lottery</a>
-            <a href="#sports" id="nav-sports-tab" class="py-2 active-tab">Sports</a>
-            <a href="#" class="py-2 text-gray-400 hover:text-white">Our Casino</a>
-            <a href="#" class="py-2 text-gray-400 hover:text-white">Live Casino</a>
-            <a href="#" class="py-2 text-gray-400 hover:text-white">Slots</a>
-            <a href="#" class="py-2 text-gray-400 hover:text-white">Fantasy</a>
+            <a href="#" class="py-2.5 text-gray-400 hover:text-white">Lottery</a>
+            <a href="#sports" id="nav-sports-tab" class="py-2.5 active-tab">Sports</a>
+            <a href="#" class="py-2.5 text-gray-400 hover:text-white">Our Casino</a>
+            <a href="#" class="py-2.5 text-gray-400 hover:text-white">Live Casino</a>
+            <a href="#" class="py-2.5 text-gray-400 hover:text-white">Slots</a>
+            <a href="#" class="py-2.5 text-gray-400 hover:text-white">Fantasy</a>
         </nav>
 
         <!-- SPORTS SUB-NAVIGATION BAR -->
@@ -302,7 +302,7 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                 sportsView.classList.add('hidden');
                 sportsSubNav.classList.add('hidden');
                 crashBannerBox.classList.remove('hidden');
-                navCrashTab.classList.add('crash-nav-active');
+                navCrashTab.classList.add('crash-selected');
                 navSportsTab.classList.remove('active-tab');
                 navSportsTab.classList.add('text-gray-400');
             });
@@ -314,7 +314,7 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                 sportsSubNav.classList.remove('hidden');
                 navSportsTab.classList.add('active-tab');
                 navSportsTab.classList.remove('text-gray-400');
-                navCrashTab.classList.remove('crash-nav-active');
+                navCrashTab.classList.remove('crash-selected');
             });
         })();
         </script>
