@@ -804,10 +804,10 @@
 
     <script>
         (function () {
-            // Web Audio Sound Engine
+            // Web Audio Sound Engine: Continuous Helicopter Flight + "Sooooo... Tun" Crash
             let soundEnabled = true;
             let audioCtx = null;
-            let lastFlightPulseAt = 0;
+            let heliLoop = null;
 
             const soundBtn = document.getElementById('sound-toggle-btn');
 
@@ -824,6 +824,13 @@
                 return audioCtx;
             }
 
+            // Unlock audio on first tap anywhere on screen
+            document.addEventListener('pointerdown', () => {
+                if (soundEnabled) {
+                    ensureAudio();
+                }
+            }, { once: true });
+
             function playBetSound() {
                 const ctx = ensureAudio();
                 if (!ctx) return;
@@ -831,9 +838,9 @@
                 const osc = ctx.createOscillator();
                 const gain = ctx.createGain();
                 osc.type = 'triangle';
-                osc.frequency.setValueAtTime(520, now);
-                osc.frequency.exponentialRampToValueAtTime(840, now + 0.09);
-                gain.gain.setValueAtTime(0.14, now);
+                osc.frequency.setValueAtTime(540, now);
+                osc.frequency.exponentialRampToValueAtTime(880, now + 0.09);
+                gain.gain.setValueAtTime(0.16, now);
                 gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
                 osc.connect(gain);
                 gain.connect(ctx.destination);
@@ -844,80 +851,159 @@
             function playCashOutSound() {
                 const ctx = ensureAudio();
                 if (!ctx) return;
-                const notes = [587.33, 783.99, 1046.5];
+                const notes = [659.25, 880, 1174.66];
                 notes.forEach((freq, idx) => {
-                    const start = ctx.currentTime + idx * 0.065;
+                    const start = ctx.currentTime + idx * 0.06;
                     const osc = ctx.createOscillator();
                     const gain = ctx.createGain();
                     osc.type = 'sine';
                     osc.frequency.setValueAtTime(freq, start);
-                    gain.gain.setValueAtTime(0.16, start);
-                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
+                    gain.gain.setValueAtTime(0.18, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.2);
                     osc.connect(gain);
                     gain.connect(ctx.destination);
                     osc.start(start);
-                    osc.stop(start + 0.24);
+                    osc.stop(start + 0.22);
                 });
             }
 
-            function playFlightPulse(mult) {
+            // Continuous helicopter rotor thump + turbine whirr while flying
+            function startHelicopterSound() {
+                stopHelicopterSound();
                 if (!soundEnabled) return;
-                const nowMs = performance.now();
-                if (nowMs - lastFlightPulseAt < 260) return;
-                lastFlightPulseAt = nowMs;
-
                 const ctx = ensureAudio();
                 if (!ctx) return;
+
                 const now = ctx.currentTime;
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                const baseFreq = Math.min(620, 210 + (mult - 1) * 75);
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(baseFreq, now);
-                osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.12, now + 0.06);
-                gain.gain.setValueAtTime(0.035, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.075);
+
+                // Rotor blade thump oscillator modulated by LFO
+                const rotorOsc = ctx.createOscillator();
+                const rotorFilter = ctx.createBiquadFilter();
+                const rotorGain = ctx.createGain();
+                const lfo = ctx.createOscillator();
+                const lfoGain = ctx.createGain();
+
+                rotorOsc.type = 'sawtooth';
+                rotorOsc.frequency.setValueAtTime(82, now);
+
+                rotorFilter.type = 'lowpass';
+                rotorFilter.frequency.setValueAtTime(240, now);
+
+                // ~14 rotor beats per second
+                lfo.type = 'sine';
+                lfo.frequency.setValueAtTime(14, now);
+                lfoGain.gain.setValueAtTime(0.14, now);
+
+                rotorGain.gain.setValueAtTime(0.16, now);
+
+                lfo.connect(lfoGain);
+                lfoGain.connect(rotorGain.gain);
+                rotorOsc.connect(rotorFilter);
+                rotorFilter.connect(rotorGain);
+                rotorGain.connect(ctx.destination);
+
+                // Subtle turbine hum
+                const turbineOsc = ctx.createOscillator();
+                const turbineGain = ctx.createGain();
+                turbineOsc.type = 'triangle';
+                turbineOsc.frequency.setValueAtTime(195, now);
+                turbineGain.gain.setValueAtTime(0.05, now);
+                turbineOsc.connect(turbineGain);
+                turbineGain.connect(ctx.destination);
+
+                rotorOsc.start(now);
+                lfo.start(now);
+                turbineOsc.start(now);
+
+                heliLoop = { ctx, rotorOsc, lfo, turbineOsc, rotorGain, turbineGain };
             }
 
+            function updateHelicopterPitch(mult) {
+                if (!heliLoop || !soundEnabled) return;
+                try {
+                    const t = heliLoop.ctx.currentTime;
+                    const boost = Math.min(140, (mult - 1) * 24);
+                    heliLoop.rotorOsc.frequency.setTargetAtTime(82 + boost * 0.45, t, 0.08);
+                    heliLoop.lfo.frequency.setTargetAtTime(Math.min(24, 14 + (mult - 1) * 2.2), t, 0.08);
+                    heliLoop.turbineOsc.frequency.setTargetAtTime(195 + boost, t, 0.08);
+                } catch (_) {}
+            }
+
+            function stopHelicopterSound() {
+                if (!heliLoop) return;
+                try {
+                    const t = heliLoop.ctx.currentTime;
+                    heliLoop.rotorGain.gain.setTargetAtTime(0.0001, t, 0.02);
+                    heliLoop.turbineGain.gain.setTargetAtTime(0.0001, t, 0.02);
+                    heliLoop.rotorOsc.stop(t + 0.08);
+                    heliLoop.lfo.stop(t + 0.08);
+                    heliLoop.turbineOsc.stop(t + 0.08);
+                } catch (_) {}
+                heliLoop = null;
+            }
+
+            // Crash sound: "sooooo..." drop/glide followed by crisp "tun"
             function playCrashSound() {
+                stopHelicopterSound();
                 const ctx = ensureAudio();
                 if (!ctx) return;
                 const now = ctx.currentTime;
 
-                const osc = ctx.createOscillator();
-                const oscGain = ctx.createGain();
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(165, now);
-                osc.frequency.exponentialRampToValueAtTime(38, now + 0.45);
-                oscGain.gain.setValueAtTime(0.24, now);
-                oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
-                osc.connect(oscGain);
-                oscGain.connect(ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.5);
+                // 1) "Sooooo..." descending glide/whoosh (ud ke gayab hone wali awaaz)
+                const swooshOsc = ctx.createOscillator();
+                const swooshGain = ctx.createGain();
+                swooshOsc.type = 'sine';
+                swooshOsc.frequency.setValueAtTime(760, now);
+                swooshOsc.frequency.exponentialRampToValueAtTime(115, now + 0.62);
 
-                const bufferSize = Math.floor(ctx.sampleRate * 0.35);
-                const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-                const data = noiseBuffer.getChannelData(0);
-                for (let i = 0; i < bufferSize; i++) {
-                    data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+                swooshGain.gain.setValueAtTime(0.01, now);
+                swooshGain.gain.linearRampToValueAtTime(0.24, now + 0.07);
+                swooshGain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+
+                swooshOsc.connect(swooshGain);
+                swooshGain.connect(ctx.destination);
+                swooshOsc.start(now);
+                swooshOsc.stop(now + 0.66);
+
+                // Filtered air trail for "sooooo"
+                const len = Math.floor(ctx.sampleRate * 0.62);
+                const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+                const ch = buf.getChannelData(0);
+                for (let i = 0; i < len; i++) {
+                    ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.4);
                 }
                 const noise = ctx.createBufferSource();
-                noise.buffer = noiseBuffer;
+                noise.buffer = buf;
                 const filter = ctx.createBiquadFilter();
-                filter.type = 'lowpass';
-                filter.frequency.setValueAtTime(950, now);
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(1400, now);
+                filter.frequency.exponentialRampToValueAtTime(260, now + 0.6);
+                filter.Q.setValueAtTime(2.4, now);
+
                 const nGain = ctx.createGain();
-                nGain.gain.setValueAtTime(0.18, now);
-                nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                nGain.gain.setValueAtTime(0.2, now);
+                nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+
                 noise.connect(filter);
                 filter.connect(nGain);
                 nGain.connect(ctx.destination);
                 noise.start(now);
+
+                // 2) "tun" end accent
+                const tunStart = now + 0.34;
+                const tunOsc = ctx.createOscillator();
+                const tunGain = ctx.createGain();
+                tunOsc.type = 'triangle';
+                tunOsc.frequency.setValueAtTime(290, tunStart);
+                tunOsc.frequency.exponentialRampToValueAtTime(145, tunStart + 0.24);
+
+                tunGain.gain.setValueAtTime(0.24, tunStart);
+                tunGain.gain.exponentialRampToValueAtTime(0.001, tunStart + 0.26);
+
+                tunOsc.connect(tunGain);
+                tunGain.connect(ctx.destination);
+                tunOsc.start(tunStart);
+                tunOsc.stop(tunStart + 0.28);
             }
 
             soundBtn.addEventListener('click', () => {
@@ -927,9 +1013,13 @@
                     soundBtn.classList.remove('muted');
                     ensureAudio();
                     playBetSound();
+                    if (phase === 'RUNNING' && !isCrashed) {
+                        startHelicopterSound();
+                    }
                 } else {
                     soundBtn.textContent = '🔇 Muted';
                     soundBtn.classList.add('muted');
+                    stopHelicopterSound();
                 }
             });
 
@@ -966,6 +1056,9 @@
                 cashbackModal.classList.remove('show');
                 ensureAudio();
                 playBetSound();
+                if (phase === 'RUNNING' && !isCrashed) {
+                    startHelicopterSound();
+                }
             });
 
             detailsBtn.addEventListener('click', () => {
@@ -1238,7 +1331,6 @@
                 ctx.rotate(angleRad);
                 ctx.scale(1.48, 1.48);
 
-                // Soft blue aura behind aircraft
                 const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, 34);
                 aura.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
                 aura.addColorStop(1, 'rgba(37, 99, 235, 0)');
@@ -1247,7 +1339,6 @@
                 ctx.arc(0, 0, 34, 0, Math.PI * 2);
                 ctx.fill();
 
-                // Lower wing (darker shade for depth)
                 const lowWingGrad = ctx.createLinearGradient(-14, 4, 6, 18);
                 lowWingGrad.addColorStop(0, '#1e40af');
                 lowWingGrad.addColorStop(1, '#172554');
@@ -1262,7 +1353,6 @@
                 ctx.fill();
                 ctx.stroke();
 
-                // Fuselage body with glossy cobalt-blue shading
                 const bodyGrad = ctx.createLinearGradient(-28, -9, 25, 9);
                 bodyGrad.addColorStop(0, '#1e3a8a');
                 bodyGrad.addColorStop(0.45, '#2563eb');
@@ -1282,7 +1372,6 @@
                 ctx.fill();
                 ctx.stroke();
 
-                // White/cyan racing stripe along fuselage
                 ctx.strokeStyle = '#7dd3fc';
                 ctx.lineWidth = 1.6;
                 ctx.beginPath();
@@ -1290,7 +1379,6 @@
                 ctx.lineTo(18, 0.5);
                 ctx.stroke();
 
-                // Cockpit glass canopy
                 const canopyGrad = ctx.createLinearGradient(2, -6, 12, -1);
                 canopyGrad.addColorStop(0, '#7dd3fc');
                 canopyGrad.addColorStop(1, '#0f172a');
@@ -1299,7 +1387,6 @@
                 ctx.ellipse(7, -2.5, 6.2, 2.5, -0.1, 0, Math.PI * 2);
                 ctx.fill();
 
-                // Upper main wing
                 const topWingGrad = ctx.createLinearGradient(-15, -20, 6, -4);
                 topWingGrad.addColorStop(0, '#60a5fa');
                 topWingGrad.addColorStop(1, '#1d4ed8');
@@ -1314,7 +1401,6 @@
                 ctx.fill();
                 ctx.stroke();
 
-                // Tail fin & stabilizer
                 ctx.fillStyle = '#38bdf8';
                 ctx.strokeStyle = '#e0f2fe';
                 ctx.lineWidth = 1.3;
@@ -1326,13 +1412,11 @@
                 ctx.fill();
                 ctx.stroke();
 
-                // Nose spinner cone
                 ctx.fillStyle = '#f8fafc';
                 ctx.beginPath();
                 ctx.arc(26.5, 0, 2.4, 0, Math.PI * 2);
                 ctx.fill();
 
-                // Animated propeller disc at front
                 const propScale = 0.45 + 0.55 * Math.abs(Math.sin((nowMs || 0) * 0.045));
                 ctx.strokeStyle = 'rgba(224, 242, 254, 0.92)';
                 ctx.lineWidth = 2.2;
@@ -1348,7 +1432,6 @@
                 const h = canvas.clientHeight;
                 ctx.clearRect(0, 0, w, h);
 
-                // Radial background beams
                 const cx = w * 0.5;
                 const cy = h * 0.45;
                 const rays = 16;
@@ -1401,6 +1484,7 @@
             }
 
             function startWaitingPhase() {
+                stopHelicopterSound();
                 phase = 'WAITING';
                 isCrashed = false;
                 currentMult = 1.0;
@@ -1433,6 +1517,7 @@
                 waitBox.style.display = 'none';
                 multEl.style.display = 'block';
                 multEl.classList.remove('crashed');
+                startHelicopterSound();
                 syncSlotButtons(currentMult);
                 renderBetsTable();
             }
@@ -1506,7 +1591,7 @@
                     const nextMult = Number((1 + Math.pow(elapsedSec * 0.42, 1.35)).toFixed(2));
                     currentMult = Math.max(1.0, nextMult);
                     multEl.textContent = currentMult.toFixed(2) + 'x';
-                    playFlightPulse(currentMult);
+                    updateHelicopterPitch(currentMult);
                     const p01 = Math.min(1, (currentMult - 1) / 4);
                     drawStage(p01, now);
                     syncSlotButtons(currentMult);
