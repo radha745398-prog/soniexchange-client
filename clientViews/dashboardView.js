@@ -153,28 +153,35 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                 filter: brightness(1.25) drop-shadow(0 0 12px rgba(251, 113, 133, 0.95));
             }
 
-            .crash-tile {
+            .arcade-grid {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 2px;
+                background: #05080f;
+                border: 1px solid #1e293b;
+            }
+
+            .arcade-poster {
                 position: relative;
+                aspect-ratio: 1.48 / 1;
                 overflow: hidden;
-                border-radius: 10px;
-                border: 1px solid rgba(148, 163, 184, 0.22);
-                min-height: 112px;
-                display: flex;
-                flex-direction: column;
-                justify-content: flex-end;
-                padding: 10px;
-                transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+                cursor: pointer;
+                display: block;
+                text-align: left;
+                user-select: none;
             }
 
-            .crash-tile:hover {
-                transform: translateY(-2px);
-                border-color: #fb7185;
-                box-shadow: 0 8px 20px rgba(225, 29, 72, 0.25);
+            .arcade-poster svg.poster-bg {
+                position: absolute;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
             }
 
-            .crash-tile-ready {
-                border-color: rgba(52, 211, 153, 0.65);
-                box-shadow: 0 0 14px rgba(16, 185, 129, 0.22);
+            .arcade-poster:hover .poster-bg {
+                transform: scale(1.04);
+                transition: transform 0.2s ease;
             }
         </style>
     </head>
@@ -265,77 +272,171 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
         </div>
 
         <!-- MAIN CONTENT AREA -->
-        <main class="flex-1 p-3 sm:p-4 max-w-7xl mx-auto w-full flex flex-col items-start justify-start">
+        <main class="flex-1 p-2 sm:p-4 max-w-7xl mx-auto w-full flex flex-col items-start justify-start">
             <div id="sports-matches-view" class="w-full">
                 ${liveMatchesHTML}
                 ${upcomingMatchesHTML}
             </div>
 
-            <!-- CRASH LOBBY GRID (Opens when CRASH tab is clicked) -->
-            <div id="crash-banner-box" class="hidden w-full space-y-4">
-                <div class="flex items-center justify-between bg-[#0b141d] border border-[#2b394a] rounded-lg px-3 py-2.5">
-                    <div class="flex items-center space-x-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
-                        <h2 class="text-sm font-black uppercase tracking-wider text-white">Crash Games Lobby</h2>
-                    </div>
-                    <span class="text-[10px] font-bold text-rose-300 bg-rose-950/70 border border-rose-700/60 px-2 py-0.5 rounded">
-                        VIRTUAL POINTS
-                    </span>
-                </div>
+            <!-- CRASH LOBBY POSTER GRID (Opens when CRASH tab is clicked) -->
+            <div id="crash-banner-box" class="hidden w-full">
+                <div class="arcade-grid">
 
-                <!-- 6 MARKED CRASH GAMES -->
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     <!-- 1. DIAMONDX -->
-                    <button type="button" data-crash-game="DIAMONDX" class="crash-tile text-left bg-gradient-to-br from-[#0c2d57] via-[#091b38] to-[#050d1c]">
-                        <i class="fa-regular fa-gem text-3xl text-cyan-300/80 mb-auto mt-1"></i>
-                        <div class="text-base font-black italic tracking-wider text-white leading-none">DIAMONDX</div>
-                        <div class="text-[10px] font-bold text-cyan-300 uppercase mt-1">Premium Crash</div>
+                    <button type="button" data-crash-game="DIAMONDX" class="arcade-poster">
+                        <svg class="poster-bg" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice">
+                            <defs>
+                                <linearGradient id="dmBg" x1="0" y1="0" x2="1" y2="1">
+                                    <stop offset="0%" stop-color="#051329"/>
+                                    <stop offset="55%" stop-color="#0d3b75"/>
+                                    <stop offset="100%" stop-color="#040b18"/>
+                                </linearGradient>
+                                <linearGradient id="dmGem" x1="0" y1="0" x2="1" y2="1">
+                                    <stop offset="0%" stop-color="#7dd3fc"/>
+                                    <stop offset="50%" stop-color="#2563eb"/>
+                                    <stop offset="100%" stop-color="#1e1b4b"/>
+                                </linearGradient>
+                            </defs>
+                            <rect width="240" height="160" fill="url(#dmBg)"/>
+                            <polygon points="155,24 195,55 175,118 135,118 115,55" fill="url(#dmGem)" opacity="0.88"/>
+                            <polygon points="155,24 155,118 115,55" fill="#bae6fd" opacity="0.35"/>
+                            <path d="M24 128 L96 86 L132 96 L210 38" fill="none" stroke="#38bdf8" stroke-width="3"/>
+                            <circle cx="210" cy="38" r="5" fill="#fff"/>
+                            <text x="10" y="96" fill="#ffffff" font-family="Arial Black, sans-serif" font-style="italic" font-size="25" letter-spacing="0.5">DIAMONDX</text>
+                            <text x="12" y="114" fill="#67e8f9" font-family="Arial, sans-serif" font-weight="bold" font-size="11" letter-spacing="1">PREMIUM CRASH</text>
+                        </svg>
                     </button>
 
-                    <!-- 2. VIMAN -->
-                    <button type="button" data-crash-game="VIMAN" class="crash-tile text-left bg-gradient-to-tr from-[#2d0912] via-[#5c0d1c] to-[#1a050a]">
-                        <div class="flex items-center justify-between w-full mb-auto mt-1">
-                            <i class="fa-solid fa-chart-line text-xl text-rose-300"></i>
-                            <span class="text-xs font-black text-amber-300 bg-black/40 px-2 py-0.5 rounded">2.03x</span>
-                        </div>
-                        <div class="text-lg font-black italic tracking-wide text-white leading-none">Viman</div>
-                        <div class="text-[10px] font-semibold text-rose-200/80 mt-1">Turbo Multiplier</div>
+                    <!-- 2. VIMAN 2.03x -->
+                    <button type="button" data-crash-game="VIMAN" class="arcade-poster">
+                        <svg class="poster-bg" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice">
+                            <defs>
+                                <linearGradient id="vmBg" x1="0" y1="1" x2="1" y2="0">
+                                    <stop offset="0%" stop-color="#180408"/>
+                                    <stop offset="60%" stop-color="#5c0918"/>
+                                    <stop offset="100%" stop-color="#991b1b"/>
+                                </linearGradient>
+                                <linearGradient id="vmCurve" x1="0" y1="1" x2="1" y2="0">
+                                    <stop offset="0%" stop-color="#991b1b" stop-opacity="0.2"/>
+                                    <stop offset="100%" stop-color="#ef4444" stop-opacity="0.85"/>
+                                </linearGradient>
+                            </defs>
+                            <rect width="240" height="160" fill="url(#vmBg)"/>
+                            <path d="M0 160 Q 115 148 212 36 L212 160 Z" fill="url(#vmCurve)"/>
+                            <path d="M8 152 Q 118 142 210 38" fill="none" stroke="#f87171" stroke-width="4"/>
+                            <polygon points="205,33 220,30 214,45" fill="#fca5a5"/>
+                            <text x="95" y="42" fill="#ffffff" font-family="Arial, sans-serif" font-style="italic" font-weight="bold" font-size="24">Viman</text>
+                            <text x="108" y="62" fill="#fecaca" font-family="Arial, sans-serif" font-weight="bold" font-size="15">2.03x</text>
+                        </svg>
                     </button>
 
                     <!-- 3. JETX -->
-                    <button type="button" data-crash-game="JETX" class="crash-tile text-left bg-gradient-to-br from-[#131c31] via-[#1e293b] to-[#090d16]">
-                        <i class="fa-solid fa-jet-fighter text-3xl text-sky-400 mb-auto mt-1"></i>
-                        <div class="text-xl font-black italic tracking-wider text-white leading-none">JetX</div>
-                        <div class="text-[10px] font-bold text-sky-300 uppercase mt-1">Sky Rocket</div>
+                    <button type="button" data-crash-game="JETX" class="arcade-poster">
+                        <svg class="poster-bg" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice">
+                            <defs>
+                                <linearGradient id="jxBg" x1="0" y1="0" x2="1" y2="1">
+                                    <stop offset="0%" stop-color="#070d19"/>
+                                    <stop offset="60%" stop-color="#132238"/>
+                                    <stop offset="100%" stop-color="#060911"/>
+                                </linearGradient>
+                            </defs>
+                            <rect width="240" height="160" fill="url(#jxBg)"/>
+                            <circle cx="48" cy="30" r="1.5" fill="#fff" opacity="0.7"/>
+                            <circle cx="195" cy="24" r="2" fill="#7dd3fc" opacity="0.8"/>
+                            <circle cx="176" cy="52" r="1.2" fill="#fff" opacity="0.6"/>
+                            <polygon points="44,92 168,36 144,64 184,54 82,102 108,108 56,112" fill="#e2e8f0"/>
+                            <polygon points="44,92 168,36 144,64" fill="#38bdf8" opacity="0.7"/>
+                            <line x1="18" y1="114" x2="54" y2="96" stroke="#f97316" stroke-width="3"/>
+                            <text x="102" y="136" fill="#ffffff" font-family="Arial Black, sans-serif" font-style="italic" font-size="31" stroke="#0f172a" stroke-width="1.2">JetX</text>
+                        </svg>
                     </button>
 
                     <!-- 4. TRAINX -->
-                    <button type="button" data-crash-game="TRAINX" class="crash-tile text-left bg-gradient-to-br from-[#3b1d0c] via-[#5c2d12] to-[#1c0e06]">
-                        <i class="fa-solid fa-train text-3xl text-amber-300 mb-auto mt-1"></i>
-                        <div class="text-lg font-black tracking-wide text-white leading-none">Train<span class="text-red-400">X</span></div>
-                        <div class="text-[10px] font-semibold text-amber-200/80 mt-1">High Speed Track</div>
+                    <button type="button" data-crash-game="TRAINX" class="arcade-poster">
+                        <svg class="poster-bg" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice">
+                            <defs>
+                                <linearGradient id="txBg" x1="0" y1="0" x2="1" y2="1">
+                                    <stop offset="0%" stop-color="#3b1808"/>
+                                    <stop offset="55%" stop-color="#78350f"/>
+                                    <stop offset="100%" stop-color="#271005"/>
+                                </linearGradient>
+                            </defs>
+                            <rect width="240" height="160" fill="url(#txBg)"/>
+                            <rect x="0" y="128" width="240" height="32" fill="#1c1917"/>
+                            <line x1="0" y1="133" x2="240" y2="133" stroke="#d97706" stroke-width="2.5"/>
+                            <rect x="52" y="74" width="136" height="52" rx="6" fill="#991b1b" stroke="#fbbf24" stroke-width="2"/>
+                            <rect x="158" y="48" width="18" height="28" fill="#451a03"/>
+                            <circle cx="167" cy="36" r="10" fill="#fde68a" opacity="0.35"/>
+                            <circle cx="82" cy="126" r="11" fill="#111827" stroke="#f59e0b" stroke-width="2.5"/>
+                            <circle cx="122" cy="126" r="11" fill="#111827" stroke="#f59e0b" stroke-width="2.5"/>
+                            <circle cx="162" cy="126" r="11" fill="#111827" stroke="#f59e0b" stroke-width="2.5"/>
+                            <text x="12" y="36" fill="#ffffff" font-family="Arial Black, sans-serif" font-size="24">Train<tspan fill="#ef4444">X</tspan></text>
+                        </svg>
                     </button>
 
-                    <!-- 5. AVIATOR (BUILT BY US -> /aviator.html) -->
-                    <a href="${aviatorHref}" id="aviator-play-btn" class="crash-tile crash-tile-ready text-left bg-gradient-to-br from-[#7f1d1d] via-[#991b1b] to-[#2b090c]">
-                        <div class="flex items-center justify-between w-full mb-auto mt-1">
-                            <i class="fa-solid fa-plane-up text-2xl text-red-200"></i>
-                            <span class="text-[10px] font-black uppercase bg-emerald-500 text-slate-950 px-2 py-0.5 rounded">PLAY</span>
-                        </div>
-                        <div class="text-xl font-black italic tracking-wider text-white leading-none">Aviator</div>
-                        <div class="text-[10px] font-bold text-emerald-300 mt-1">Live Ready &rarr;</div>
+                    <!-- 5. AVIATOR (OUR BUILT GAME -> /aviator.html) -->
+                    <a href="${aviatorHref}" id="aviator-play-btn" class="arcade-poster">
+                        <svg class="poster-bg" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice">
+                            <defs>
+                                <radialGradient id="avGlow" cx="65%" cy="45%" r="65%">
+                                    <stop offset="0%" stop-color="#dc2626"/>
+                                    <stop offset="55%" stop-color="#5c0b14"/>
+                                    <stop offset="100%" stop-color="#140306"/>
+                                </radialGradient>
+                            </defs>
+                            <rect width="240" height="160" fill="url(#avGlow)"/>
+                            <path d="M0 155 Q 110 135 205 32" fill="none" stroke="#fb7185" stroke-width="3" stroke-dasharray="5 4"/>
+                            <path d="M58 76 L192 26 L152 62 L188 68 L92 92 L114 106 L74 104 Z" fill="#e11d48" stroke="#fecdd3" stroke-width="2"/>
+                            <text x="14" y="138" fill="#f43f5e" font-family="Georgia, serif" font-style="italic" font-weight="bold" font-size="31">Aviator</text>
+                        </svg>
                     </a>
 
                     <!-- 6. CRASH -->
-                    <button type="button" data-crash-game="CRASH" class="crash-tile text-left bg-gradient-to-br from-[#2e1065] via-[#4c1d95] to-[#170933]">
-                        <i class="fa-solid fa-rocket text-3xl text-fuchsia-300 mb-auto mt-1"></i>
-                        <div class="text-lg font-black italic tracking-wider text-fuchsia-200 leading-none">CRASH</div>
-                        <div class="text-[10px] font-semibold text-purple-200/80 mt-1">Multiplier Blast</div>
+                    <button type="button" data-crash-game="CRASH" class="arcade-poster">
+                        <svg class="poster-bg" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice">
+                            <defs>
+                                <linearGradient id="crBg" x1="0" y1="0" x2="1" y2="1">
+                                    <stop offset="0%" stop-color="#1e1b4b"/>
+                                    <stop offset="55%" stop-color="#5b21b6"/>
+                                    <stop offset="100%" stop-color="#170933"/>
+                                </linearGradient>
+                            </defs>
+                            <rect width="240" height="160" fill="url(#crBg)"/>
+                            <ellipse cx="145" cy="78" rx="48" ry="18" transform="rotate(-28 145 78)" fill="none" stroke="#f472b6" stroke-width="3" opacity="0.75"/>
+                            <polygon points="122,82 178,26 164,86 134,96" fill="#f8fafc" stroke="#c084fc" stroke-width="2"/>
+                            <polygon points="122,82 108,108 134,96" fill="#fb7185"/>
+                            <text x="12" y="128" fill="#e879f9" font-family="Arial Black, sans-serif" font-style="italic" font-size="28" stroke="#3b0764" stroke-width="1">CRASH</text>
+                        </svg>
                     </button>
+
+                    <!-- 7. SPRIBE STYLE -->
+                    <button type="button" data-crash-game="SPRIBE" class="arcade-poster">
+                        <svg class="poster-bg" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice">
+                            <rect width="240" height="160" fill="#991b1b"/>
+                            <polygon points="0,0 240,0 240,160" fill="#7f1d1d"/>
+                            <path d="M46 78 L184 30 L146 66 L182 70 L88 94 Z" fill="#ffffff"/>
+                            <text x="26" y="134" fill="#ffffff" font-family="Arial Black, sans-serif" font-style="italic" font-size="27" letter-spacing="1">SPRIBE</text>
+                        </svg>
+                    </button>
+
+                    <!-- 8. MINES -->
+                    <button type="button" data-crash-game="MINES" class="arcade-poster">
+                        <svg class="poster-bg" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice">
+                            <rect width="240" height="160" fill="#0f294a"/>
+                            <rect x="116" y="24" width="32" height="32" rx="4" fill="#1d4ed8" stroke="#60a5fa"/>
+                            <rect x="154" y="24" width="32" height="32" rx="4" fill="#1e3a8a" stroke="#60a5fa"/>
+                            <rect x="192" y="24" width="32" height="32" rx="4" fill="#1d4ed8" stroke="#60a5fa"/>
+                            <rect x="116" y="62" width="32" height="32" rx="4" fill="#1e3a8a" stroke="#60a5fa"/>
+                            <rect x="154" y="62" width="32" height="32" rx="4" fill="#2563eb" stroke="#93c5fd"/>
+                            <rect x="192" y="62" width="32" height="32" rx="4" fill="#1e3a8a" stroke="#60a5fa"/>
+                            <text x="12" y="78" fill="#facc15" font-family="Arial Black, sans-serif" font-size="25">MINES</text>
+                        </svg>
+                    </button>
+
                 </div>
 
                 <!-- NOTICE / TOAST AREA FOR NON-READY TILES -->
-                <div id="crash-notice-box" class="hidden bg-[#16202c] border border-amber-500/40 text-amber-200 px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between">
+                <div id="crash-notice-box" class="hidden mt-3 bg-[#16202c] border border-amber-500/40 text-amber-200 px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between">
                     <span id="crash-notice-text"></span>
                     <a href="${aviatorHref}" class="ml-3 shrink-0 px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] uppercase">
                         Open Aviator
