@@ -48,7 +48,6 @@ function formatLiveCrr(scoreStr, oversStr) {
     return `CRR ${(runs / totalOvers).toFixed(2)}`;
 }
 
-// parts[0] = current/latest innings (main score), parts[last] = 1st innings ("1st inns ...")
 function splitInningsScore(rawScore, rawOvers) {
     const cleanScore = decodeHtmlEntities(rawScore || '-').trim();
     const cleanOvers = decodeHtmlEntities(rawOvers || '').trim();
@@ -348,7 +347,6 @@ function renderMatchHeader(user, matchData) {
         </div>
     </div>
 
-    <!-- INSTANT BALL-BY-BALL POLLING + RUN-UP -> BLANK -> RESULT -> BLANK CYCLE -->
     <script>
         (function() {
             const matchId = ${safeMatchId};
@@ -484,28 +482,33 @@ function renderMatchHeader(user, matchData) {
                 liveEvent: ${safeLiveEvent}
             });
 
-            let lastScoreA = cleanText(${safeScoreA});
-            let lastScoreB = cleanText(${safeScoreB});
-            let lastOversA = cleanText(${safeOversA});
-            let lastOversB = cleanText(${safeOversB});
+            const initA = splitInningsClient(${safeScoreA}, ${safeOversA});
+            const initB = splitInningsClient(${safeScoreB}, ${safeOversB});
+
+            let lastScoreA = initA.mainScore;
+            let lastScoreB = initB.mainScore;
+            let lastOversA = initA.mainOvers;
+            let lastOversB = initB.mainOvers;
             let lastLiveEvent = ${safeLiveEvent};
             let lastCommentaryText = '';
             let lastBallSignature = lastLiveEvent
                 ? [lastLiveEvent.latestOver || '', lastLiveEvent.latestBallNumber || '', lastLiveEvent.latestBall || '', lastLiveEvent.latestBallTimestamp || ''].join('|')
                 : '';
 
+            let hasInitializedBaseline = false;
             let popupTimer = null;
             let runUpTimer = null;
             let releaseTimer = null;
             let isBallCycleActive = false;
             let pollTimer = null;
             let isPolling = false;
-            let lastLiveChangeAt = Date.now();
 
             let targetTimestamp = ${safeCountdown};
             let breakTimerMode = ${safeBreakMode};
             let breakEndTimestamp = ${safeBreakEnd};
             let breakStartTimestamp = ${safeBreakStart};
+            let localBreakStartedAt = null;
+            let lastBreakSignature = '';
 
             let stateLabel = cleanText(${safeState});
             let currentNote = cleanText(${safeNote});
@@ -556,16 +559,13 @@ function renderMatchHeader(user, matchData) {
                     (animate ? ' animate-pulse' : '');
             }
 
-            // 1. Bowler running in -> 2. Haath se ball chhootte hi khali -> 3. Nateeja -> 4. Phir khali
-            function runBallCycle(resultText, colorClass, resultDurationMs = 1700) {
+            function runBallCycle(resultText, colorClass, resultDurationMs = 1600) {
                 if (currentStatus !== 'LIVE') return;
                 clearAllCycleTimers();
                 isBallCycleActive = true;
 
-                // Step 1: Bowler running in
                 setBadgeState('BOWLER RUNNING IN', badgeColor.amber, true);
 
-                // Step 2: Ball release / haath se chhootte hi turant khali screen
                 runUpTimer = setTimeout(() => {
                     runUpTimer = null;
                     if (currentStatus !== 'LIVE') {
@@ -574,7 +574,6 @@ function renderMatchHeader(user, matchData) {
                     }
                     setBadgeBlank();
 
-                    // Step 3: Nateeja dikhe
                     releaseTimer = setTimeout(() => {
                         releaseTimer = null;
                         if (currentStatus !== 'LIVE') {
@@ -589,7 +588,6 @@ function renderMatchHeader(user, matchData) {
                                 colorClass;
                         }
 
-                        // Step 4: Nateeje ke baad phir khali
                         popupTimer = setTimeout(() => {
                             popupTimer = null;
                             isBallCycleActive = false;
@@ -599,8 +597,8 @@ function renderMatchHeader(user, matchData) {
                                 restoreBadge();
                             }
                         }, resultDurationMs);
-                    }, 250);
-                }, 800);
+                    }, 220);
+                }, 750);
             }
 
             function resolveStatus(rawStatus, note, state, resText) {
@@ -788,29 +786,28 @@ function renderMatchHeader(user, matchData) {
                 const label = getCleanBreakLabel(currentMatchState + ' ' + currentNote);
                 const now = Date.now();
 
-                if (breakTimerMode === 'COUNTDOWN' && breakEndTimestamp && (Number(breakEndTimestamp) - now) <= 4 * 3600 * 1000) {
+                if (breakTimerMode === 'COUNTDOWN' && breakEndTimestamp && (Number(breakEndTimestamp) - now) > 0 && (Number(breakEndTimestamp) - now) <= 4 * 3600 * 1000) {
                     const rem = Number(breakEndTimestamp) - now;
                     setBadgeState(label + ' • ' + formatShortTimer(rem), badgeColor.orange, false);
                     return;
                 }
 
-                if (breakTimerMode === 'FORWARD' && breakStartTimestamp && (now - Number(breakStartTimestamp)) <= 4 * 3600 * 1000) {
-                    const elapsed = Math.max(0, now - Number(breakStartTimestamp));
-                    setBadgeState(label + ' • ' + formatShortTimer(elapsed), badgeColor.orange, false);
-                    return;
+                if (!localBreakStartedAt) {
+                    localBreakStartedAt = now;
                 }
-
-                setBadgeState(label, badgeColor.orange, false);
+                const elapsedMs = Math.max(0, now - localBreakStartedAt);
+                setBadgeState(label + ' • ' + formatShortTimer(elapsedMs), badgeColor.orange, false);
             }
 
-            function renderLiveIdleBadge() {
-                if (currentStatus !== 'LIVE' || isBallCycleActive) return;
-                setBadgeBlank();
+            if (currentStatus === 'BREAK' && !localBreakStartedAt) {
+                localBreakStartedAt = Date.now();
             }
 
             updateCountdown();
             updateBreakTimer();
-            renderLiveIdleBadge();
+            if (currentStatus === 'LIVE') {
+                setBadgeBlank();
+            }
 
             setInterval(() => {
                 if (currentStatus === 'UPCOMING') {
@@ -827,6 +824,7 @@ function renderMatchHeader(user, matchData) {
                 targetTimestamp = null;
                 breakEndTimestamp = null;
                 breakStartTimestamp = null;
+                localBreakStartedAt = null;
                 updateStatusBadge('FINISHED');
                 setBadgeState(
                     currentResult || currentMatchState || 'FINISHED',
@@ -894,7 +892,7 @@ function renderMatchHeader(user, matchData) {
             }
 
             async function pollMatch() {
-                if (isPolling || currentStatus === 'FINISHED' || document.hidden) return;
+                if (isPolling || currentStatus === 'FINISHED') return;
                 isPolling = true;
                 try {
                     const res = await fetch(
@@ -952,19 +950,6 @@ function renderMatchHeader(user, matchData) {
                         cleanText(m.resultText)
                     );
 
-                    const prevStatus = currentStatus;
-                    const reloadKey = 'live_reloaded_' + matchId + '_' + newStatus;
-
-                    if (
-                        prevStatus === 'UPCOMING' &&
-                        (newStatus === 'LIVE' || newStatus === 'BREAK') &&
-                        !sessionStorage.getItem(reloadKey)
-                    ) {
-                        sessionStorage.setItem(reloadKey, '1');
-                        window.location.reload();
-                        return;
-                    }
-
                     if (elScoreA) elScoreA.textContent = currentScoreA;
                     if (elOversA && m.oversA !== undefined) elOversA.textContent = currentOversA;
                     if (elCrrA) elCrrA.textContent = calcLiveCrrText(currentScoreA, rawOversA);
@@ -1000,14 +985,17 @@ function renderMatchHeader(user, matchData) {
                     }
 
                     if (newStatus === 'BREAK') {
+                        const bSig = getCleanBreakLabel(currentMatchState + ' ' + currentNote) + '|' + currentScoreA + '|' + currentScoreB;
+                        if (bSig !== lastBreakSignature || !localBreakStartedAt) {
+                            lastBreakSignature = bSig;
+                            localBreakStartedAt = Date.now();
+                        }
                         breakTimerMode = m.breakTimerMode || 'STATIC';
                         breakEndTimestamp = m.breakEndTimestamp ? Number(m.breakEndTimestamp) : null;
-                        if (m.breakStartTimestamp) {
-                            breakStartTimestamp = Number(m.breakStartTimestamp);
-                        } else if (!breakStartTimestamp) {
-                            breakStartTimestamp = Date.now();
-                        }
+                        breakStartTimestamp = localBreakStartedAt;
                     } else {
+                        localBreakStartedAt = null;
+                        lastBreakSignature = '';
                         breakEndTimestamp = null;
                         breakStartTimestamp = null;
                     }
@@ -1030,6 +1018,25 @@ function renderMatchHeader(user, matchData) {
                         }
                     }
 
+                    const ev = m.liveEvent || null;
+                    const ballSignature = ev
+                        ? [ev.latestOver || '', ev.latestBallNumber || '', ev.latestBall || '', ev.latestBallTimestamp || ''].join('|')
+                        : '';
+
+                    // Pehle poll par sirf baseline sync karo taaki har refresh par fake BOWLER RUNNING IN / DOT na chale
+                    if (!hasInitializedBaseline) {
+                        hasInitializedBaseline = true;
+                        lastScoreA = currentScoreA;
+                        lastScoreB = currentScoreB;
+                        lastOversA = currentOversA;
+                        lastOversB = currentOversB;
+                        lastLiveEvent = ev;
+                        if (ballSignature) lastBallSignature = ballSignature;
+                        if (latestCommentary) lastCommentaryText = latestCommentary;
+                        restoreBadge();
+                        return;
+                    }
+
                     if (
                         newStatus === 'BREAK' ||
                         stateText.includes('LUNCH') ||
@@ -1042,18 +1049,13 @@ function renderMatchHeader(user, matchData) {
                         clearAllCycleTimers();
                         updateCountdown();
                     } else if (newStatus === 'LIVE') {
-                        const ev = m.liveEvent || null;
                         const prevEv = lastLiveEvent || null;
-
                         const sixDiff = ev && prevEv ? (Number(ev.totalSixes || 0) - Number(prevEv.totalSixes || 0)) : 0;
                         const fourDiff = ev && prevEv ? (Number(ev.totalFours || 0) - Number(prevEv.totalFours || 0)) : 0;
                         const wktStatDiff = ev && prevEv ? (Number(ev.totalWickets || 0) - Number(prevEv.totalWickets || 0)) : 0;
                         const runStatDiff = ev && prevEv ? (Number(ev.totalRuns || 0) - Number(prevEv.totalRuns || 0)) : 0;
                         const ballStatDiff = ev && prevEv ? (Number(ev.totalBalls || 0) - Number(prevEv.totalBalls || 0)) : 0;
                         const reportChanged = ev && prevEv && ev.report && ev.report !== prevEv.report;
-                        const ballSignature = ev
-                            ? [ev.latestOver || '', ev.latestBallNumber || '', ev.latestBall || '', ev.latestBallTimestamp || ''].join('|')
-                            : '';
                         const latestBallChanged = Boolean(ballSignature && ballSignature !== lastBallSignature);
 
                         const scoreChanged =
@@ -1070,7 +1072,6 @@ function renderMatchHeader(user, matchData) {
                             latestBallChanged;
 
                         if (scoreChanged) {
-                            lastLiveChangeAt = Date.now();
                             let diffText = 'DOT BALL';
                             let color = 'bg-slate-600/30 border-slate-400 text-slate-300';
                             let ballSymbol = null;
@@ -1134,7 +1135,7 @@ function renderMatchHeader(user, matchData) {
                                 window.recordLiveOverBall(activeOverStr, ballSymbol, activeScore);
                             }
 
-                            runBallCycle(diffText, color, 1700);
+                            runBallCycle(diffText, color, 1600);
 
                             lastScoreA = currentScoreA;
                             lastScoreB = currentScoreB;
@@ -1158,12 +1159,6 @@ function renderMatchHeader(user, matchData) {
 
             pollMatch();
             pollTimer = setInterval(pollMatch, 500);
-            setInterval(function() {
-                if (currentStatus === 'LIVE' && (Date.now() - lastLiveChangeAt) > 120000) {
-                    lastLiveChangeAt = Date.now();
-                    window.location.reload();
-                }
-            }, 15000);
             document.addEventListener('visibilitychange', function() {
                 if (!document.hidden && currentStatus !== 'FINISHED') pollMatch();
             });
