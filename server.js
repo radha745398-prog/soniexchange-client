@@ -31,7 +31,7 @@ const PAST_GRACE_MS = 15 * 60 * 1000;
 const MAX_FORWARD_BREAK_MS = 4 * 60 * 60 * 1000;
 const MARKET_404_COOLDOWN_MS = 30 * 1000;
 const marketNotFoundCache = new Map();
-const lastLoggedBallSignatureByMatch = new Map();
+const lastLoggedSnapshotByMatch = new Map();
 
 function detectMatchFormat(source) {
     const text = String(source || '').toUpperCase();
@@ -75,6 +75,7 @@ function formatDateTimeIST(ts) {
             year: 'numeric',
             hour: '2-digit',
             minute: '2-digit',
+            second: '2-digit',
             hour12: true
         });
     } catch (_) {
@@ -459,38 +460,47 @@ function extractLatestCommentaryInfo(commentaryData) {
     };
 }
 
-function logApiLatencyDiagnostic(matchId, latestComm, scoreA, oversA, scoreB, oversB, fetchedAtMs) {
-    const sig = [
+// Prints exact API data & latency whenever score, over, ball, or commentary changes
+function logApiRawSnapshot(matchId, rawLiveMatch, scoreObj, latestComm, scoreA, oversA, scoreB, oversB, fetchedAtMs) {
+    const snapshotSig = [
+        scoreA,
+        oversA,
+        scoreB,
+        oversB,
         latestComm.latestOver || '',
         latestComm.latestBallNumber || '',
         latestComm.rawBallValue || latestComm.latestBall || '',
-        latestComm.latestBallTimestamp || ''
+        latestComm.latestBallTimestamp || '',
+        rawLiveMatch?.sessionStatus || '',
+        scoreObj?.status || ''
     ].join('|');
 
-    if (!sig || sig === '|||') return;
-    if (lastLoggedBallSignatureByMatch.get(matchId) === sig) return;
-    lastLoggedBallSignatureByMatch.set(matchId, sig);
+    if (lastLoggedSnapshotByMatch.get(matchId) === snapshotSig) return;
+    lastLoggedSnapshotByMatch.set(matchId, snapshotSig);
 
     const ballTs = Number(latestComm.latestBallTimestamp || 0);
     const apiAgeSec = ballTs > 0
         ? Math.round(((fetchedAtMs - ballTs) / 1000) * 10) / 10
         : null;
 
-    console.log('[SB LATENCY]', JSON.stringify({
+    console.log('[SB RAW SNAPSHOT]', JSON.stringify({
         matchId,
         fetchedAtIST: formatDateTimeIST(fetchedAtMs),
-        ballTs: ballTs || null,
-        ballTsIST: ballTs > 0 ? formatDateTimeIST(ballTs) : null,
-        apiAgeSec,
-        over: latestComm.latestOver,
-        ballNumber: latestComm.latestBallNumber,
-        rawValue: latestComm.rawBallValue,
-        normalizedBall: latestComm.latestBall,
+        liveStatus: rawLiveMatch?.status || null,
+        sessionStatus: rawLiveMatch?.sessionStatus || null,
+        scoreStatus: scoreObj?.status || null,
         scoreA,
         oversA,
         scoreB,
         oversB,
-        commentary: String(latestComm.latestCommentary || '').slice(0, 100)
+        over: latestComm.latestOver,
+        ballNumber: latestComm.latestBallNumber,
+        rawValue: latestComm.rawBallValue,
+        normalizedBall: latestComm.latestBall,
+        ballTs: ballTs || null,
+        ballTsIST: ballTs > 0 ? formatDateTimeIST(ballTs) : null,
+        apiAgeSec,
+        commentary: String(latestComm.latestCommentary || '').slice(0, 120)
     }));
 }
 
@@ -632,7 +642,7 @@ async function loadMatchData(matchId) {
 
     const oversList = extractCommentaryOversList(commentary);
     const latestComm = extractLatestCommentaryInfo(commentary);
-    logApiLatencyDiagnostic(cleanId, latestComm, scoreA, oversA, scoreB, oversB, fetchedAtMs);
+    logApiRawSnapshot(cleanId, rawLiveMatch, scoreObj, latestComm, scoreA, oversA, scoreB, oversB, fetchedAtMs);
 
     const breakInfo = status === 'BREAK'
         ? extractBreakTimerInfo(rawLiveMatch, scoreObj, rawNote)
