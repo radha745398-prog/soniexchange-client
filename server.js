@@ -625,6 +625,11 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
+// AVIATOR CRASH GAME PAGE
+app.get('/aviator.html', (req, res) => {
+    res.sendFile(path.join(__dirname, 'aviator.html'));
+});
+
 // SWITCH TO CLIENT
 app.get('/switch-to-client', (req, res) => {
     const targetUser = req.query.user || 'Client';
