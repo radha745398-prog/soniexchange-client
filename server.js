@@ -28,9 +28,10 @@ app.use(express.json());
 const UPCOMING_24H_MS = 24 * 60 * 60 * 1000;
 const UPCOMING_30D_MS = 30 * 24 * 60 * 60 * 1000;
 const PAST_GRACE_MS = 15 * 60 * 1000;
-const MAX_FORWARD_BREAK_MS = 4 * 60 * 60 * 1000; // Prevent bogus 51h+ break timers
+const MAX_FORWARD_BREAK_MS = 4 * 60 * 60 * 1000;
 const MARKET_404_COOLDOWN_MS = 30 * 1000;
 const marketNotFoundCache = new Map();
+const lastLoggedBallSignatureByMatch = new Map();
 
 function detectMatchFormat(source) {
     const text = String(source || '').toUpperCase();
@@ -227,7 +228,6 @@ function extractBreakTimerInfo(rawLiveMatch, scoreObj, noteText) {
         };
     }
 
-    // Only use forward timer when breakStartTs is recent and realistic (< 4h)
     if (rawStartTs && rawStartTs <= now && (now - rawStartTs) <= MAX_FORWARD_BREAK_MS) {
         return {
             breakTimerMode: 'FORWARD',
@@ -252,7 +252,6 @@ function formatTeamInnings(cTeam, lTeam) {
     if (Number.isFinite(rawRuns)) {
         const hasOvers = Boolean(rawOvers && rawOvers !== '0' && rawOvers !== '0.0');
         const scoreStr = Number.isFinite(rawWickets) ? `${rawRuns}/${rawWickets}` : String(rawRuns);
-        // Avoid misleading 0/0 when team hasn't batted or has no overs yet
         if (rawRuns === 0 && (!Number.isFinite(rawWickets) || rawWickets === 0) && !hasOvers) {
             return { score: '-', overs: '' };
         }
@@ -270,14 +269,15 @@ function formatTeamInnings(cTeam, lTeam) {
     return { score: '-', overs: '' };
 }
 
-// Get Match Commentary (Ball-by-Ball)
+// Get Match Commentary (Ball-by-Ball) with minimal cache for live updates
 async function fetchCommentaryRaw(matchId) {
     const cleanId = encodeURIComponent(String(matchId || '').trim());
     if (!cleanId) return null;
 
+    const fastTtl = Math.min(Number(CACHE_TTL.LIVE_MS) || 0, 250);
     const json = await sbGet(
         `/api/live-score/match/${cleanId}/commentary?perPage=20&page=1`,
-        CACHE_TTL.LIVE_MS
+        fastTtl
     );
 
     if (json?.data && typeof json.data === 'object') return json.data;
@@ -435,7 +435,8 @@ function extractLatestCommentaryInfo(commentaryData) {
             latestBall: '',
             latestOver: '',
             latestBallNumber: '',
-            latestBallTimestamp: 0
+            latestBallTimestamp: 0,
+            rawBallValue: ''
         };
     }
 
@@ -451,10 +452,46 @@ function extractLatestCommentaryInfo(commentaryData) {
     return {
         latestCommentary: safestr(top.commentary || top.text || top.description, ''),
         latestBall: normalizeBallSymbol(top.value),
+        rawBallValue: safestr(top.value, ''),
         latestOver: top.overNumber !== undefined && top.overNumber !== null ? String(top.overNumber) : '',
         latestBallNumber: top.ballNumber !== undefined && top.ballNumber !== null ? String(top.ballNumber) : '',
         latestBallTimestamp: Number(top.commentaryTimestamp) || 0
     };
+}
+
+function logApiLatencyDiagnostic(matchId, latestComm, scoreA, oversA, scoreB, oversB, fetchedAtMs) {
+    const sig = [
+        latestComm.latestOver || '',
+        latestComm.latestBallNumber || '',
+        latestComm.rawBallValue || latestComm.latestBall || '',
+        latestComm.latestBallTimestamp || ''
+    ].join('|');
+
+    if (!sig || sig === '|||') return;
+    if (lastLoggedBallSignatureByMatch.get(matchId) === sig) return;
+    lastLoggedBallSignatureByMatch.set(matchId, sig);
+
+    const ballTs = Number(latestComm.latestBallTimestamp || 0);
+    const apiAgeSec = ballTs > 0
+        ? Math.round(((fetchedAtMs - ballTs) / 1000) * 10) / 10
+        : null;
+
+    console.log('[SB LATENCY]', JSON.stringify({
+        matchId,
+        fetchedAtIST: formatDateTimeIST(fetchedAtMs),
+        ballTs: ballTs || null,
+        ballTsIST: ballTs > 0 ? formatDateTimeIST(ballTs) : null,
+        apiAgeSec,
+        over: latestComm.latestOver,
+        ballNumber: latestComm.latestBallNumber,
+        rawValue: latestComm.rawBallValue,
+        normalizedBall: latestComm.latestBall,
+        scoreA,
+        oversA,
+        scoreB,
+        oversB,
+        commentary: String(latestComm.latestCommentary || '').slice(0, 100)
+    }));
 }
 
 // Merge Live Match metadata + Commentary score/balls (or Upcoming match lookup) into matchHeader format
@@ -462,6 +499,7 @@ async function loadMatchData(matchId) {
     const cleanId = String(matchId || '').trim();
     if (!cleanId) return null;
 
+    const fetchedAtMs = Date.now();
     const [liveList, commentary] = await Promise.all([
         fetchLiveMatchesRaw(),
         fetchCommentaryRaw(cleanId)
@@ -594,6 +632,8 @@ async function loadMatchData(matchId) {
 
     const oversList = extractCommentaryOversList(commentary);
     const latestComm = extractLatestCommentaryInfo(commentary);
+    logApiLatencyDiagnostic(cleanId, latestComm, scoreA, oversA, scoreB, oversB, fetchedAtMs);
+
     const breakInfo = status === 'BREAK'
         ? extractBreakTimerInfo(rawLiveMatch, scoreObj, rawNote)
         : { breakTimerMode: null, breakEndTimestamp: null, breakStartTimestamp: null };
@@ -678,7 +718,7 @@ app.get('/switch-to-client', (req, res) => {
     );
 });
 
-// DASHBOARD (Live Matches + Upcoming Matches within 30 days, 24h countdown active)
+// DASHBOARD
 app.get('/dashboard', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
