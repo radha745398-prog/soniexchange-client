@@ -2,7 +2,8 @@
 
 function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
     const username = user.username || 'Client';
-    const balance = Number(user.points || 0).toLocaleString();
+    const rawPoints = Number(user.points || 0);
+    const balance = rawPoints.toLocaleString();
     const exposure = Number(user.exposure || 0).toLocaleString();
 
     let tickerHTML = '';
@@ -143,9 +144,9 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
 
         <!-- MAIN CATEGORY NAVIGATION BAR -->
         <nav class="bg-custom-navy border-b border-[#2b394a] px-2 flex space-x-6 text-[11px] font-bold uppercase tracking-wider overflow-x-auto whitespace-nowrap">
-            <a href="#" class="py-2.5 text-gray-400 hover:text-white">Crash</a>
+            <a href="#crash" id="nav-crash-tab" class="py-2.5 text-gray-400 hover:text-white">Crash</a>
             <a href="#" class="py-2.5 text-gray-400 hover:text-white">Lottery</a>
-            <a href="#" class="py-2.5 active-tab">Sports</a>
+            <a href="#sports" id="nav-sports-tab" class="py-2.5 active-tab">Sports</a>
             <a href="#" class="py-2.5 text-gray-400 hover:text-white">Our Casino</a>
             <a href="#" class="py-2.5 text-gray-400 hover:text-white">Live Casino</a>
             <a href="#" class="py-2.5 text-gray-400 hover:text-white">Slots</a>
@@ -153,7 +154,7 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
         </nav>
 
         <!-- SPORTS SUB-NAVIGATION BAR -->
-        <div class="bg-[#0e5c75] px-3 py-2.5 flex space-x-6 text-[10px] font-bold overflow-x-auto border-b border-[#00c0FF]/40 whitespace-nowrap text-white">
+        <div id="sports-sub-nav" class="bg-[#0e5c75] px-3 py-2.5 flex space-x-6 text-[10px] font-bold overflow-x-auto border-b border-[#00c0FF]/40 whitespace-nowrap text-white">
             <a href="#" class="flex flex-col items-center text-white border-b-2 border-white pb-0.5">
                 <i class="fa-solid fa-baseball-bat-ball text-sm mb-1"></i> <span>CRICKET</span>
             </a>
@@ -200,8 +201,19 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
 
         <!-- MAIN CONTENT AREA -->
         <main class="flex-1 p-4 max-w-7xl mx-auto w-full flex flex-col items-start justify-start">
-            ${liveMatchesHTML}
-            ${upcomingMatchesHTML}
+            <div id="sports-matches-view" class="w-full">
+                ${liveMatchesHTML}
+                ${upcomingMatchesHTML}
+            </div>
+
+            <!-- AVIATOR BANNER + PLAY BUTTON ONLY (Game code is in aviator.html) -->
+            <div id="crash-banner-box" class="hidden w-full max-w-xl mx-auto my-6 bg-gradient-to-br from-[#2b1124] via-[#16202c] to-[#0b1118] border border-rose-500/40 rounded-xl p-6 text-center shadow-xl">
+                <div class="text-xs font-extrabold uppercase tracking-widest text-rose-400 mb-2">CRASH GAME</div>
+                <div class="text-3xl font-black italic tracking-wider text-white mb-4">AVIATOR</div>
+                <a href="/aviator.html?user=${encodeURIComponent(username)}&points=${encodeURIComponent(rawPoints)}" id="aviator-play-btn" class="inline-block px-8 py-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm uppercase tracking-wider transition">
+                    Play
+                </a>
+            </div>
         </main>
 
         <footer class="bg-[#0b1118] border-t border-[#2b394a] p-3 text-center text-gray-500 text-[10px]">
@@ -239,6 +251,34 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
 
             tickCountdowns();
             setInterval(tickCountdowns, 1000);
+
+            const navCrashTab = document.getElementById('nav-crash-tab');
+            const navSportsTab = document.getElementById('nav-sports-tab');
+            const sportsView = document.getElementById('sports-matches-view');
+            const sportsSubNav = document.getElementById('sports-sub-nav');
+            const crashBannerBox = document.getElementById('crash-banner-box');
+
+            navCrashTab.addEventListener('click', (e) => {
+                e.preventDefault();
+                sportsView.classList.add('hidden');
+                sportsSubNav.classList.add('hidden');
+                crashBannerBox.classList.remove('hidden');
+                navCrashTab.classList.add('active-tab');
+                navCrashTab.classList.remove('text-gray-400');
+                navSportsTab.classList.remove('active-tab');
+                navSportsTab.classList.add('text-gray-400');
+            });
+
+            navSportsTab.addEventListener('click', (e) => {
+                e.preventDefault();
+                crashBannerBox.classList.add('hidden');
+                sportsView.classList.remove('hidden');
+                sportsSubNav.classList.remove('hidden');
+                navSportsTab.classList.add('active-tab');
+                navSportsTab.classList.remove('text-gray-400');
+                navCrashTab.classList.remove('active-tab');
+                navCrashTab.classList.add('text-gray-400');
+            });
         })();
         </script>
     </body>
