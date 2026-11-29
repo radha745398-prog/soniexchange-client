@@ -217,13 +217,20 @@
         .hist-mid { background: #2e1065; color: #d8b4fe; border-color: #7e22ce; }
         .hist-high { background: #083344; color: #67e8f9; border-color: #0891b2; }
 
-        /* Larger Full-Bleed Stage Canvas */
+        /* Large Stage Canvas (More than half screen on desktop/wide view) */
         .dx-stage-wrap {
             position: relative;
             width: 100%;
-            height: 365px;
+            height: 390px;
             background: radial-gradient(circle at 50% 45%, #162447 0%, #0b1329 58%, #050814 100%);
             overflow: hidden;
+        }
+
+        @media (min-width: 768px) {
+            .dx-stage-wrap {
+                height: 54vh;
+                min-height: 440px;
+            }
         }
 
         #dx-canvas {
@@ -245,16 +252,16 @@
         }
 
         .dx-multiplier {
-            font-size: 52px;
+            font-size: 54px;
             font-weight: 900;
             color: #ffffff;
-            text-shadow: 0 0 24px rgba(56, 189, 248, 0.55);
+            text-shadow: 0 0 26px rgba(56, 189, 248, 0.65);
             line-height: 1.05;
         }
 
         .dx-multiplier.crashed {
             color: #f87171;
-            text-shadow: 0 0 24px rgba(248, 113, 113, 0.75);
+            text-shadow: 0 0 26px rgba(248, 113, 113, 0.8);
         }
 
         .dx-wait-box {
@@ -470,7 +477,7 @@
         .dx-bets-list {
             flex: 1;
             overflow-y: auto;
-            max-height: 430px;
+            max-height: 560px;
         }
 
         .bet-row {
@@ -982,7 +989,7 @@
             }
             renderHistory();
 
-            // 140 fresh random players every round; client ID always stays constant
+            // 160 fresh random players every round; client ID always stays constant
             const nameChars = 'abcdefghijklmnopqrstuvwxyz0123456789';
             const avatarColors = ['#e11d48', '#2563eb', '#9333ea', '#0891b2', '#d97706', '#16a34a', '#db2777'];
 
@@ -994,10 +1001,10 @@
 
             let roundBots = [];
             function buildRoundBots() {
-                const count = 140;
+                const count = 160;
                 const list = [];
                 for (let i = 0; i < count; i++) {
-                    const stakeChoices = [100, 250, 500, 1000, 1500, 2500, 5000, 8500, 12000, 18000];
+                    const stakeChoices = [100, 250, 500, 1000, 1500, 2500, 5000, 8500, 12000, 18000, 25000];
                     const stake = stakeChoices[Math.floor(Math.random() * stakeChoices.length)];
                     const targetX = Number((1.12 + Math.random() * 4.8).toFixed(2));
                     list.push({
@@ -1202,7 +1209,7 @@
                 }).join('');
             }
 
-            // Canvas Flight & Shaded Blue Plane
+            // Canvas Flight & Detailed Blue Propeller Plane
             const canvas = document.getElementById('dx-canvas');
             const ctx = canvas.getContext('2d');
             const waitBox = document.getElementById('dx-wait-box');
@@ -1225,77 +1232,118 @@
             resizeCanvas();
             window.addEventListener('resize', resizeCanvas);
 
-            function drawBluePlane(x, y, angleRad) {
+            function drawBluePlane(x, y, angleRad, nowMs) {
                 ctx.save();
                 ctx.translate(x, y);
                 ctx.rotate(angleRad);
-                ctx.scale(1.32, 1.32);
+                ctx.scale(1.48, 1.48);
 
-                // Propeller blur disc at nose
-                ctx.strokeStyle = 'rgba(224, 242, 254, 0.85)';
-                ctx.lineWidth = 2;
+                // Soft blue aura behind aircraft
+                const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, 34);
+                aura.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
+                aura.addColorStop(1, 'rgba(37, 99, 235, 0)');
+                ctx.fillStyle = aura;
                 ctx.beginPath();
-                ctx.ellipse(26, 0, 3.2, 13, 0, 0, Math.PI * 2);
-                ctx.stroke();
-
-                // Main fuselage with metallic blue shading
-                const bodyGrad = ctx.createLinearGradient(-26, -7, 24, 7);
-                bodyGrad.addColorStop(0, '#1d4ed8');
-                bodyGrad.addColorStop(0.55, '#3b82f6');
-                bodyGrad.addColorStop(1, '#93c5fd');
-
-                ctx.fillStyle = bodyGrad;
-                ctx.strokeStyle = '#e0f2fe';
-                ctx.lineWidth = 1.5;
-                ctx.beginPath();
-                ctx.moveTo(-26, 1);
-                ctx.quadraticCurveTo(-8, -7, 16, -5);
-                ctx.lineTo(25, 0);
-                ctx.lineTo(16, 5);
-                ctx.quadraticCurveTo(-8, 7, -26, 4);
-                ctx.closePath();
-                ctx.fill();
-                ctx.stroke();
-
-                // Cockpit canopy
-                ctx.fillStyle = '#0f172a';
-                ctx.beginPath();
-                ctx.ellipse(6, -2.5, 6.5, 2.5, -0.08, 0, Math.PI * 2);
+                ctx.arc(0, 0, 34, 0, Math.PI * 2);
                 ctx.fill();
 
-                // Upper & lower wings
-                ctx.fillStyle = '#2563eb';
+                // Lower wing (darker shade for depth)
+                const lowWingGrad = ctx.createLinearGradient(-14, 4, 6, 18);
+                lowWingGrad.addColorStop(0, '#1e40af');
+                lowWingGrad.addColorStop(1, '#172554');
+                ctx.fillStyle = lowWingGrad;
+                ctx.strokeStyle = '#93c5fd';
+                ctx.lineWidth = 1.3;
                 ctx.beginPath();
-                ctx.moveTo(-4, -4);
-                ctx.lineTo(-16, -19);
-                ctx.lineTo(5, -4);
-                ctx.closePath();
-                ctx.fill();
-                ctx.stroke();
-
-                ctx.fillStyle = '#1d4ed8';
-                ctx.beginPath();
-                ctx.moveTo(-4, 4);
-                ctx.lineTo(-16, 18);
+                ctx.moveTo(-5, 4);
+                ctx.lineTo(-17, 18);
                 ctx.lineTo(5, 4);
                 ctx.closePath();
                 ctx.fill();
                 ctx.stroke();
 
-                // Tail fin
-                ctx.fillStyle = '#60a5fa';
+                // Fuselage body with glossy cobalt-blue shading
+                const bodyGrad = ctx.createLinearGradient(-28, -9, 25, 9);
+                bodyGrad.addColorStop(0, '#1e3a8a');
+                bodyGrad.addColorStop(0.45, '#2563eb');
+                bodyGrad.addColorStop(0.85, '#38bdf8');
+                bodyGrad.addColorStop(1, '#e0f2fe');
+
+                ctx.fillStyle = bodyGrad;
+                ctx.strokeStyle = '#f0f9ff';
+                ctx.lineWidth = 1.5;
                 ctx.beginPath();
-                ctx.moveTo(-20, 1);
-                ctx.lineTo(-30, -10);
+                ctx.moveTo(-28, 1);
+                ctx.quadraticCurveTo(-8, -8, 17, -5.5);
+                ctx.lineTo(26, 0);
+                ctx.lineTo(17, 5.5);
+                ctx.quadraticCurveTo(-8, 8, -28, 4.5);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // White/cyan racing stripe along fuselage
+                ctx.strokeStyle = '#7dd3fc';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.moveTo(-22, 1.5);
+                ctx.lineTo(18, 0.5);
+                ctx.stroke();
+
+                // Cockpit glass canopy
+                const canopyGrad = ctx.createLinearGradient(2, -6, 12, -1);
+                canopyGrad.addColorStop(0, '#7dd3fc');
+                canopyGrad.addColorStop(1, '#0f172a');
+                ctx.fillStyle = canopyGrad;
+                ctx.beginPath();
+                ctx.ellipse(7, -2.5, 6.2, 2.5, -0.1, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Upper main wing
+                const topWingGrad = ctx.createLinearGradient(-15, -20, 6, -4);
+                topWingGrad.addColorStop(0, '#60a5fa');
+                topWingGrad.addColorStop(1, '#1d4ed8');
+                ctx.fillStyle = topWingGrad;
+                ctx.strokeStyle = '#e0f2fe';
+                ctx.lineWidth = 1.3;
+                ctx.beginPath();
+                ctx.moveTo(-4, -4);
+                ctx.lineTo(-17, -20);
+                ctx.lineTo(6, -4);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Tail fin & stabilizer
+                ctx.fillStyle = '#38bdf8';
+                ctx.strokeStyle = '#e0f2fe';
+                ctx.lineWidth = 1.3;
+                ctx.beginPath();
+                ctx.moveTo(-21, 1);
+                ctx.lineTo(-32, -11);
                 ctx.lineTo(-15, 1);
                 ctx.closePath();
                 ctx.fill();
                 ctx.stroke();
 
+                // Nose spinner cone
+                ctx.fillStyle = '#f8fafc';
+                ctx.beginPath();
+                ctx.arc(26.5, 0, 2.4, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Animated propeller disc at front
+                const propScale = 0.45 + 0.55 * Math.abs(Math.sin((nowMs || 0) * 0.045));
+                ctx.strokeStyle = 'rgba(224, 242, 254, 0.92)';
+                ctx.lineWidth = 2.2;
+                ctx.beginPath();
+                ctx.ellipse(28.5, 0, 2.5, 14 * propScale, 0, 0, Math.PI * 2);
+                ctx.stroke();
+
                 ctx.restore();
             }
 
-            function drawStage(progress01) {
+            function drawStage(progress01, nowMs) {
                 const w = canvas.clientWidth;
                 const h = canvas.clientHeight;
                 ctx.clearRect(0, 0, w, h);
@@ -1319,19 +1367,19 @@
                 const startY = h - 24;
 
                 if (phase === 'WAITING') {
-                    drawBluePlane(startX, startY, -0.22);
+                    drawBluePlane(startX, startY, -0.22, nowMs);
                     return;
                 }
 
                 const t = Math.min(1, Math.max(0.03, progress01));
-                const endX = startX + (w - 86) * Math.pow(t, 0.82);
-                const endY = startY - (h - 92) * Math.pow(t, 1.15);
+                const endX = startX + (w - 92) * Math.pow(t, 0.82);
+                const endY = startY - (h - 98) * Math.pow(t, 1.15);
                 const ctrlX = startX + (endX - startX) * 0.56;
                 const ctrlY = startY;
 
                 const grad = ctx.createLinearGradient(0, endY, 0, startY);
-                grad.addColorStop(0, 'rgba(37, 99, 235, 0.55)');
-                grad.addColorStop(1, 'rgba(14, 165, 233, 0.06)');
+                grad.addColorStop(0, 'rgba(37, 99, 235, 0.58)');
+                grad.addColorStop(1, 'rgba(14, 165, 233, 0.07)');
 
                 ctx.fillStyle = grad;
                 ctx.beginPath();
@@ -1349,7 +1397,7 @@
                 ctx.stroke();
 
                 const angle = -0.32 - (t * 0.34);
-                drawBluePlane(endX, endY, angle);
+                drawBluePlane(endX, endY, angle, nowMs);
             }
 
             function startWaitingPhase() {
@@ -1450,7 +1498,7 @@
                     const waitDuration = 4.0;
                     const pct = Math.min(100, (elapsedSec / waitDuration) * 100);
                     progressFill.style.width = pct.toFixed(1) + '%';
-                    drawStage(0);
+                    drawStage(0, now);
                     if (elapsedSec >= waitDuration) {
                         startRunningPhase();
                     }
@@ -1460,7 +1508,7 @@
                     multEl.textContent = currentMult.toFixed(2) + 'x';
                     playFlightPulse(currentMult);
                     const p01 = Math.min(1, (currentMult - 1) / 4);
-                    drawStage(p01);
+                    drawStage(p01, now);
                     syncSlotButtons(currentMult);
                     renderBetsTable();
 
@@ -1468,7 +1516,7 @@
                         triggerCrash();
                     }
                 } else if (isCrashed) {
-                    drawStage(Math.min(1, (crashPoint - 1) / 4));
+                    drawStage(Math.min(1, (crashPoint - 1) / 4), now);
                 }
 
                 requestAnimationFrame(loop);
