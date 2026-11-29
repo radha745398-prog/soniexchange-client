@@ -152,22 +152,18 @@ function renderMatchHeader(user, matchData) {
 
     const upperState = String(matchStateText).toUpperCase();
 
-    let initialBadgeText = 'UPCOMING';
-    let initialBadgeClass = 'bg-blue-500/20 border-blue-400 text-blue-300';
-
-    const initBallSym = initialLiveEvent && initialLiveEvent.latestBall
-        ? String(initialLiveEvent.latestBall).trim().toUpperCase()
-        : '';
+    let initialBadgeText = '';
+    let initialBadgeClass = 'mb-1 px-3 py-1 rounded-full font-black text-xs tracking-wider uppercase opacity-0 pointer-events-none';
 
     if (isFinished) {
         initialBadgeText = resultText || matchStateText || 'FINISHED';
-        initialBadgeClass = 'bg-emerald-500/20 border-emerald-400 text-emerald-300';
-    } else if (isLive) {
-        initialBadgeText = initBallSym ? ('BALL: ' + initBallSym) : 'LIVE';
-        initialBadgeClass = 'bg-emerald-500/20 border-emerald-400 text-emerald-200';
+        initialBadgeClass = 'mb-1 px-3 py-1 rounded-full font-black text-xs tracking-wider uppercase border bg-emerald-500/25 border-emerald-400 text-emerald-200';
     } else if (isBreak || upperState.includes('LUNCH') || upperState.includes('TEA') || upperState.includes('DRINKS') || upperState.includes('BREAK')) {
         initialBadgeText = 'BREAK';
-        initialBadgeClass = 'bg-orange-500/30 border-orange-400 text-orange-300';
+        initialBadgeClass = 'mb-1 px-3 py-1 rounded-full font-black text-xs tracking-wider uppercase border bg-orange-500/30 border-orange-400 text-orange-300';
+    } else if (!isLive) {
+        initialBadgeText = 'UPCOMING';
+        initialBadgeClass = 'mb-1 px-3 py-1 rounded-full font-black text-xs tracking-wider uppercase border bg-blue-500/20 border-blue-400 text-blue-300';
     }
 
     const initialStateText = isFinished
@@ -292,10 +288,10 @@ function renderMatchHeader(user, matchData) {
                     </div>
                 </div>
 
-                <div class="col-span-4 text-center flex flex-col items-center justify-center">
+                <div class="col-span-4 text-center flex flex-col items-center justify-center min-h-[42px]">
 
                     <div id="match-event-badge"
-                        class="mb-1 px-3 py-1 rounded-full font-black text-xs tracking-wider uppercase border ${initialBadgeClass}">
+                        class="${initialBadgeClass}">
                         ${initialBadgeText}
                     </div>
 
@@ -352,7 +348,7 @@ function renderMatchHeader(user, matchData) {
         </div>
     </div>
 
-    <!-- INSTANT BALL-BY-BALL POLLING + EVENT POPUPS + TIMERS -->
+    <!-- INSTANT BALL-BY-BALL POLLING + RUN-UP -> BLANK -> RESULT -> BLANK CYCLE -->
     <script>
         (function() {
             const matchId = ${safeMatchId};
@@ -500,6 +496,8 @@ function renderMatchHeader(user, matchData) {
 
             let popupTimer = null;
             let runUpTimer = null;
+            let releaseTimer = null;
+            let isBallCycleActive = false;
             let pollTimer = null;
             let isPolling = false;
             let lastLiveChangeAt = Date.now();
@@ -527,6 +525,83 @@ function renderMatchHeader(user, matchData) {
                 purple: 'bg-purple-600/40 border-purple-400 text-purple-200',
                 cyan: 'bg-cyan-500/25 border-cyan-300 text-cyan-200'
             };
+
+            function clearAllCycleTimers() {
+                if (popupTimer) { clearTimeout(popupTimer); popupTimer = null; }
+                if (runUpTimer) { clearTimeout(runUpTimer); runUpTimer = null; }
+                if (releaseTimer) { clearTimeout(releaseTimer); releaseTimer = null; }
+                isBallCycleActive = false;
+            }
+
+            function setBadgeBlank() {
+                const badge = document.getElementById('match-event-badge');
+                if (!badge) return;
+                badge.innerText = '';
+                badge.className = 'mb-1 px-3 py-1 rounded-full font-black text-xs tracking-wider uppercase opacity-0 pointer-events-none';
+            }
+
+            function setBadgeState(text, colorClass, animate = false) {
+                const badge = document.getElementById('match-event-badge');
+                if (!badge) return;
+
+                if (!text) {
+                    setBadgeBlank();
+                    return;
+                }
+
+                badge.innerText = text;
+                badge.className =
+                    'mb-1 px-3 py-1 rounded-full font-black text-xs tracking-wider uppercase border opacity-100 ' +
+                    colorClass +
+                    (animate ? ' animate-pulse' : '');
+            }
+
+            // 1. Bowler running in -> 2. Haath se ball chhootte hi khali -> 3. Nateeja -> 4. Phir khali
+            function runBallCycle(resultText, colorClass, resultDurationMs = 1700) {
+                if (currentStatus !== 'LIVE') return;
+                clearAllCycleTimers();
+                isBallCycleActive = true;
+
+                // Step 1: Bowler running in
+                setBadgeState('BOWLER RUNNING IN', badgeColor.amber, true);
+
+                // Step 2: Ball release / haath se chhootte hi turant khali screen
+                runUpTimer = setTimeout(() => {
+                    runUpTimer = null;
+                    if (currentStatus !== 'LIVE') {
+                        clearAllCycleTimers();
+                        return;
+                    }
+                    setBadgeBlank();
+
+                    // Step 3: Nateeja dikhe
+                    releaseTimer = setTimeout(() => {
+                        releaseTimer = null;
+                        if (currentStatus !== 'LIVE') {
+                            clearAllCycleTimers();
+                            return;
+                        }
+                        const badge = document.getElementById('match-event-badge');
+                        if (badge) {
+                            badge.innerText = resultText;
+                            badge.className =
+                                'mb-1 px-3 py-1 rounded-full font-black text-xs tracking-wider uppercase border shadow-[0_0_15px_rgba(255,255,255,0.55)] opacity-100 ' +
+                                colorClass;
+                        }
+
+                        // Step 4: Nateeje ke baad phir khali
+                        popupTimer = setTimeout(() => {
+                            popupTimer = null;
+                            isBallCycleActive = false;
+                            if (currentStatus === 'LIVE') {
+                                setBadgeBlank();
+                            } else {
+                                restoreBadge();
+                            }
+                        }, resultDurationMs);
+                    }, 250);
+                }, 800);
+            }
 
             function resolveStatus(rawStatus, note, state, resText) {
                 const combined = (String(rawStatus || '') + ' ' + String(resText || '')).toUpperCase();
@@ -637,17 +712,6 @@ function renderMatchHeader(user, matchData) {
                 return chasingName + ' NEED ' + runsNeeded + ' RUNS';
             }
 
-            function setBadgeState(text, colorClass, animate = false) {
-                const badge = document.getElementById('match-event-badge');
-                if (!badge) return;
-
-                badge.innerText = text;
-                badge.className =
-                    'mb-1 px-3 py-1 rounded-full font-black text-xs tracking-wider uppercase border ' +
-                    colorClass +
-                    (animate ? ' animate-pulse' : '');
-            }
-
             function formatTime(distance) {
                 const safeMs = Math.max(0, Number(distance) || 0);
                 const days = Math.floor(safeMs / (1000 * 60 * 60 * 24));
@@ -740,26 +804,8 @@ function renderMatchHeader(user, matchData) {
             }
 
             function renderLiveIdleBadge() {
-                if (currentStatus !== 'LIVE' || popupTimer || runUpTimer) return;
-                const sym = lastLiveEvent && lastLiveEvent.latestBall
-                    ? formatBallChipLabel(lastLiveEvent.latestBall)
-                    : '';
-                if (sym) {
-                    setBadgeState('BALL: ' + sym, badgeColor.green, false);
-                } else {
-                    setBadgeState('LIVE', badgeColor.green, false);
-                }
-            }
-
-            function triggerBriefRunUp(onComplete) {
-                if (currentStatus !== 'LIVE') return;
-                if (runUpTimer) clearTimeout(runUpTimer);
-                setBadgeState('BOWLER RUNNING IN', badgeColor.amber, true);
-                runUpTimer = setTimeout(() => {
-                    runUpTimer = null;
-                    if (typeof onComplete === 'function') onComplete();
-                    else renderLiveIdleBadge();
-                }, 900);
+                if (currentStatus !== 'LIVE' || isBallCycleActive) return;
+                setBadgeBlank();
             }
 
             updateCountdown();
@@ -769,16 +815,15 @@ function renderMatchHeader(user, matchData) {
             setInterval(() => {
                 if (currentStatus === 'UPCOMING') {
                     updateCountdown();
-                } else if (currentStatus === 'BREAK' && !popupTimer) {
+                } else if (currentStatus === 'BREAK' && !isBallCycleActive) {
                     updateBreakTimer();
-                } else if (currentStatus === 'LIVE' && !popupTimer && !runUpTimer) {
-                    renderLiveIdleBadge();
+                } else if (currentStatus === 'LIVE' && !isBallCycleActive) {
+                    setBadgeBlank();
                 }
             }, 1000);
 
             function lockFinishedUI() {
-                if (popupTimer) { clearTimeout(popupTimer); popupTimer = null; }
-                if (runUpTimer) { clearTimeout(runUpTimer); runUpTimer = null; }
+                clearAllCycleTimers();
                 targetTimestamp = null;
                 breakEndTimestamp = null;
                 breakStartTimestamp = null;
@@ -810,31 +855,8 @@ function renderMatchHeader(user, matchData) {
                 } else if (currentStatus === 'BREAK') {
                     updateBreakTimer();
                 } else if (currentStatus === 'LIVE') {
-                    renderLiveIdleBadge();
+                    setBadgeBlank();
                 }
-            }
-
-            function triggerPopup(text, colorClass, durationMs = 2400) {
-                if (currentStatus === 'FINISHED') return;
-                const badge = document.getElementById('match-event-badge');
-                if (!badge) return;
-
-                if (runUpTimer) {
-                    clearTimeout(runUpTimer);
-                    runUpTimer = null;
-                }
-
-                badge.innerText = text;
-                badge.className =
-                    'mb-1 px-3 py-1 rounded-full font-black text-xs tracking-wider uppercase border shadow-[0_0_15px_rgba(255,255,255,0.65)] animate-pulse ' +
-                    colorClass;
-
-                if (popupTimer) clearTimeout(popupTimer);
-
-                popupTimer = setTimeout(() => {
-                    popupTimer = null;
-                    restoreBadge();
-                }, durationMs);
             }
 
             function isBallInAirText(text) {
@@ -1015,9 +1037,9 @@ function renderMatchHeader(user, matchData) {
                         stateText.includes('DRINKS') ||
                         stateText.includes('BREAK')
                     ) {
-                        if (!popupTimer) updateBreakTimer();
+                        if (!isBallCycleActive) updateBreakTimer();
                     } else if (newStatus === 'UPCOMING') {
-                        if (popupTimer) { clearTimeout(popupTimer); popupTimer = null; }
+                        clearAllCycleTimers();
                         updateCountdown();
                     } else if (newStatus === 'LIVE') {
                         const ev = m.liveEvent || null;
@@ -1049,8 +1071,8 @@ function renderMatchHeader(user, matchData) {
 
                         if (scoreChanged) {
                             lastLiveChangeAt = Date.now();
-                            let diffText = 'SCORE UPDATED';
-                            let color = 'bg-yellow-500/20 border-yellow-400 text-yellow-300';
+                            let diffText = 'DOT BALL';
+                            let color = 'bg-slate-600/30 border-slate-400 text-slate-300';
                             let ballSymbol = null;
 
                             const oldScoreA = parseScore(lastScoreA);
@@ -1076,7 +1098,7 @@ function renderMatchHeader(user, matchData) {
                                 color = badgeColor.red;
                             } else if (rawBallSym && !['DOT', 'W', '6', '4', '3', '2', '1'].includes(rawBallSym)) {
                                 ballSymbol = rawBallSym;
-                                diffText = rawBallSym + ' BALL';
+                                diffText = rawBallSym;
                                 color = 'bg-amber-500/30 border-amber-400 text-amber-200';
                             } else if (sixDiff > 0 || runDelta === 6 || rawBallSym === '6') {
                                 ballSymbol = '6';
@@ -1098,10 +1120,7 @@ function renderMatchHeader(user, matchData) {
                                 ballSymbol = '1';
                                 diffText = '1 RUN';
                                 color = 'bg-green-500/30 border-green-400 text-green-300';
-                            } else if (
-                                runDelta === 0 &&
-                                (currentOversA !== lastOversA || currentOversB !== lastOversB || ballStatDiff > 0 || rawBallSym === 'DOT')
-                            ) {
+                            } else {
                                 ballSymbol = 'DOT';
                                 diffText = 'DOT BALL';
                                 color = 'bg-slate-600/30 border-slate-400 text-slate-300';
@@ -1115,9 +1134,7 @@ function renderMatchHeader(user, matchData) {
                                 window.recordLiveOverBall(activeOverStr, ballSymbol, activeScore);
                             }
 
-                            triggerBriefRunUp(() => {
-                                triggerPopup(diffText, color, 2400);
-                            });
+                            runBallCycle(diffText, color, 1700);
 
                             lastScoreA = currentScoreA;
                             lastScoreB = currentScoreB;
@@ -1127,11 +1144,9 @@ function renderMatchHeader(user, matchData) {
                             if (ballSignature) lastBallSignature = ballSignature;
                         } else if (latestCommentary && latestCommentary !== lastCommentaryText && isBallInAirText(latestCommentary)) {
                             lastCommentaryText = latestCommentary;
-                            triggerBriefRunUp(() => {
-                                triggerPopup('BALL IN THE AIR', badgeColor.cyan, 2000);
-                            });
-                        } else if (!popupTimer && !runUpTimer) {
-                            renderLiveIdleBadge();
+                            runBallCycle('BALL IN THE AIR', badgeColor.cyan, 1500);
+                        } else if (!isBallCycleActive) {
+                            setBadgeBlank();
                         }
                     }
                 } catch (e) {
@@ -1142,7 +1157,7 @@ function renderMatchHeader(user, matchData) {
             }
 
             pollMatch();
-            pollTimer = setInterval(pollMatch, 900);
+            pollTimer = setInterval(pollMatch, 500);
             setInterval(function() {
                 if (currentStatus === 'LIVE' && (Date.now() - lastLiveChangeAt) > 120000) {
                     lastLiveChangeAt = Date.now();
