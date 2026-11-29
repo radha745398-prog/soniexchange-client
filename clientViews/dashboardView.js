@@ -2,12 +2,14 @@
 
 function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
     const username = user.username || 'Client';
-    const rawPoints = Number(user.points || 0);
-    const balance = rawPoints.toLocaleString();
+    const hasServerPoints = user && user.points !== undefined && user.points !== null && user.points !== '';
+    const rawPoints = hasServerPoints ? Number(user.points) : 50000;
+    const initialPoints = Number.isFinite(rawPoints) && rawPoints >= 0 ? rawPoints : 50000;
+    const balance = initialPoints.toLocaleString();
     const exposure = Number(user.exposure || 0).toLocaleString();
 
-    const aviatorHref = `/aviator.html?user=${encodeURIComponent(username)}&points=${encodeURIComponent(rawPoints)}`;
-    const diamondxHref = `/diamondx.html?user=${encodeURIComponent(username)}&points=${encodeURIComponent(rawPoints)}`;
+    const aviatorHref = `/aviator.html?user=${encodeURIComponent(username)}&points=${encodeURIComponent(initialPoints)}`;
+    const diamondxHref = `/diamondx.html?user=${encodeURIComponent(username)}&points=${encodeURIComponent(initialPoints)}`;
 
     let tickerHTML = '';
     let liveMatchesHTML = '';
@@ -197,7 +199,7 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
 
             <div class="flex items-center space-x-3 text-[11px]">
                 <div class="text-right">
-                    <div class="text-gray-300">Balance: <span class="font-bold text-green-400">${balance}</span></div>
+                    <div class="text-gray-300">Balance: <span id="dash-balance-val" class="font-bold text-green-400">${balance}</span></div>
                     <div class="text-gray-400">Exp: <span class="font-bold text-red-400">${exposure}</span></div>
                 </div>
                 <div class="bg-[#1f2937] px-2.5 py-1 rounded border border-gray-700 font-bold text-white flex items-center space-x-1">
@@ -512,7 +514,7 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                 <!-- NOTICE / TOAST AREA FOR NON-READY TILES -->
                 <div id="crash-notice-box" class="hidden mt-3 bg-[#16202c] border border-amber-500/40 text-amber-200 px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between">
                     <span id="crash-notice-text"></span>
-                    <a href="${aviatorHref}" class="ml-3 shrink-0 px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] uppercase">
+                    <a id="crash-notice-aviator-link" href="${aviatorHref}" class="ml-3 shrink-0 px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] uppercase">
                         Open Aviator
                     </a>
                 </div>
@@ -525,6 +527,76 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
 
         <script>
         (function () {
+            const currentUser = ${JSON.stringify(username)};
+            const defaultServerPts = ${JSON.stringify(initialPoints)};
+            const ptsKey = 'soniexchange_pts_' + String(currentUser).toLowerCase();
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const hasUrlPts = urlParams.has('points') && urlParams.get('points') !== '';
+            const urlPtsVal = hasUrlPts ? Number(urlParams.get('points')) : NaN;
+            const savedPtsRaw = localStorage.getItem(ptsKey);
+            const savedPtsVal = savedPtsRaw !== null ? Number(savedPtsRaw) : NaN;
+
+            function getActivePoints() {
+                if (Number.isFinite(urlPtsVal) && urlPtsVal >= 0) {
+                    const clean = Number(urlPtsVal.toFixed(2));
+                    localStorage.setItem(ptsKey, String(clean));
+                    return clean;
+                }
+                if (Number.isFinite(savedPtsVal) && savedPtsVal >= 0) {
+                    return Number(savedPtsVal.toFixed(2));
+                }
+                localStorage.setItem(ptsKey, String(defaultServerPts));
+                return defaultServerPts;
+            }
+
+            function applyPointsToUI(pts) {
+                const safePts = Number.isFinite(pts) && pts >= 0 ? Number(pts.toFixed(2)) : 0;
+                localStorage.setItem(ptsKey, String(safePts));
+
+                const balEl = document.getElementById('dash-balance-val');
+                if (balEl) {
+                    balEl.textContent = safePts.toLocaleString(undefined, {
+                        minimumFractionDigits: Number.isInteger(safePts) ? 0 : 2,
+                        maximumFractionDigits: 2
+                    });
+                }
+
+                const dxBtn = document.getElementById('diamondx-play-btn');
+                if (dxBtn) {
+                    dxBtn.href = '/diamondx.html?user=' + encodeURIComponent(currentUser) + '&points=' + encodeURIComponent(safePts);
+                }
+
+                const avBtn = document.getElementById('aviator-play-btn');
+                if (avBtn) {
+                    avBtn.href = '/aviator.html?user=' + encodeURIComponent(currentUser) + '&points=' + encodeURIComponent(safePts);
+                }
+
+                const noticeAvLink = document.getElementById('crash-notice-aviator-link');
+                if (noticeAvLink) {
+                    noticeAvLink.href = '/aviator.html?user=' + encodeURIComponent(currentUser) + '&points=' + encodeURIComponent(safePts);
+                }
+            }
+
+            applyPointsToUI(getActivePoints());
+
+            // Page back/restore ya admin se points badalne par turant sync kare
+            window.addEventListener('pageshow', () => {
+                const latestRaw = localStorage.getItem(ptsKey);
+                if (latestRaw !== null && Number.isFinite(Number(latestRaw)) && Number(latestRaw) >= 0) {
+                    applyPointsToUI(Number(latestRaw));
+                }
+            });
+
+            window.addEventListener('storage', (ev) => {
+                if (ev.key === ptsKey && ev.newValue !== null) {
+                    const nextVal = Number(ev.newValue);
+                    if (Number.isFinite(nextVal) && nextVal >= 0) {
+                        applyPointsToUI(nextVal);
+                    }
+                }
+            });
+
             function formatRemaining(ms) {
                 if (!Number.isFinite(ms) || ms <= 0) return 'Starting Soon';
                 const totalSec = Math.floor(ms / 1000);
