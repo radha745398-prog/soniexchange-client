@@ -143,6 +143,7 @@ function renderMatchDetailPage(user, matchData) {
     const initialScoreA = matchData ? (matchData.scoreA || '-') : '-';
     const initialScoreB = matchData ? (matchData.scoreB || '-') : '-';
     const initialOversList = matchData && Array.isArray(matchData.oversList) ? matchData.oversList : [];
+    const safeInitialMatch = JSON.stringify(matchData || {});
     const safeInitialOvers = JSON.stringify(String(initialOversB || initialOversA || ''));
     const safeInitialScore = JSON.stringify(
         String((initialScoreB && initialScoreB !== '-' && initialScoreB !== 'Yet to bat') ? initialScoreB : initialScoreA)
@@ -253,6 +254,21 @@ function renderMatchDetailPage(user, matchData) {
         <main class="flex-1 p-2 sm:p-3 space-y-3 max-w-7xl mx-auto w-full">
 
             ${upcomingBannerHTML}
+
+            <!-- LIVE BALL / RUN-UP STATUS STRIP -->
+            <section id="live-ball-status-bar"
+                     class="bg-[#111827] text-white rounded border border-gray-800 px-3 py-2 flex items-center justify-between text-xs shadow">
+                <div class="flex items-center space-x-2 min-w-0">
+                    <span id="live-ball-badge"
+                          class="px-2 py-0.5 rounded font-black text-[11px] bg-slate-700 text-slate-200 shrink-0">
+                        LIVE
+                    </span>
+                    <span id="live-ball-commentary" class="text-gray-200 truncate">
+                        Waiting for latest delivery...
+                    </span>
+                </div>
+                <span id="live-break-clock" class="font-mono text-[11px] text-amber-300 ml-2 shrink-0"></span>
+            </section>
 
             <!-- OVER-BY-OVER SLIDEABLE BALL HISTORY LINE -->
             <section id="overs-balls-strip-box"
@@ -439,7 +455,7 @@ function renderMatchDetailPage(user, matchData) {
             </div>
         </div>
 
-        <!-- JAVASCRIPT FOR COUNTDOWN, SLIDEABLE OVER-BY-OVER BALL HISTORY & BETTING -->
+        <!-- JAVASCRIPT FOR COUNTDOWN, SLIDEABLE OVER-BY-OVER BALL HISTORY, FAST POLLING & BETTING -->
         <script>
             (function() {
                 function formatCountdown(ms) {
@@ -472,6 +488,9 @@ function renderMatchDetailPage(user, matchData) {
             (function() {
                 const oversMap = new Map();
                 let hasCommentaryFeed = false;
+                let lastBallKey = '';
+                let runningInTimer = null;
+                let breakState = null;
 
                 function normalizeBall(rawBall) {
                     const s = String(rawBall ?? '').trim().toUpperCase();
@@ -563,6 +582,103 @@ function renderMatchDetailPage(user, matchData) {
                     track.scrollLeft = track.scrollWidth;
                 }
 
+                function clearBowlerRunningIn() {
+                    if (runningInTimer) {
+                        clearTimeout(runningInTimer);
+                        runningInTimer = null;
+                    }
+                    document.querySelectorAll('[data-bowler-running]').forEach((el) => {
+                        el.classList.add('hidden');
+                    });
+                }
+
+                function triggerBriefBowlerRunningIn(onDone) {
+                    clearBowlerRunningIn();
+                    document.querySelectorAll('[data-bowler-running]').forEach((el) => {
+                        el.classList.remove('hidden');
+                    });
+                    runningInTimer = setTimeout(() => {
+                        clearBowlerRunningIn();
+                        if (typeof onDone === 'function') onDone();
+                    }, 1500);
+                }
+
+                function updateBallStatusBar(matchObj) {
+                    const badgeEl = document.getElementById('live-ball-badge');
+                    const commEl = document.getElementById('live-ball-commentary');
+                    const breakEl = document.getElementById('live-break-clock');
+                    if (!badgeEl || !commEl || !matchObj) return;
+
+                    const ev = matchObj.liveEvent || {};
+                    const ballSymbol = ev.latestBall ? normalizeBall(ev.latestBall) : '';
+                    const ballKey = [
+                        ev.latestOver || '',
+                        ev.latestBallNumber || '',
+                        ballSymbol || '',
+                        ev.latestBallTimestamp || ''
+                    ].join('|');
+
+                    const showResultNow = () => {
+                        if (ballSymbol) {
+                            badgeEl.className = 'px-2 py-0.5 rounded font-black text-[11px] border shrink-0 ' + getBallBadgeStyle(ballSymbol);
+                            badgeEl.textContent = 'BALL: ' + ballSymbol;
+                        } else {
+                            badgeEl.className = 'px-2 py-0.5 rounded font-black text-[11px] bg-emerald-700 text-white shrink-0';
+                            badgeEl.textContent = String(matchObj.status || 'LIVE');
+                        }
+                        commEl.textContent = matchObj.latestCommentary || matchObj.matchNote || matchObj.matchStateText || 'Live update';
+                    };
+
+                    if (ballKey && ballKey !== '|') {
+                        if (lastBallKey && lastBallKey !== ballKey && matchObj.status === 'LIVE') {
+                            badgeEl.className = 'px-2 py-0.5 rounded font-black text-[11px] bg-amber-500 text-black animate-pulse shrink-0';
+                            badgeEl.textContent = 'BOWLER RUNNING IN';
+                            triggerBriefBowlerRunningIn(showResultNow);
+                        } else {
+                            clearBowlerRunningIn();
+                            showResultNow();
+                        }
+                        lastBallKey = ballKey;
+                    } else {
+                        clearBowlerRunningIn();
+                        showResultNow();
+                    }
+
+                    if (matchObj.status === 'BREAK') {
+                        breakState = {
+                            mode: matchObj.breakTimerMode || 'STATIC',
+                            endTs: Number(matchObj.breakEndTimestamp || 0),
+                            startTs: Number(matchObj.breakStartTimestamp || 0)
+                        };
+                    } else {
+                        breakState = null;
+                        if (breakEl) breakEl.textContent = '';
+                    }
+                }
+
+                setInterval(() => {
+                    const breakEl = document.getElementById('live-break-clock');
+                    if (!breakEl) return;
+                    if (!breakState || breakState.mode === 'STATIC') {
+                        breakEl.textContent = '';
+                        return;
+                    }
+                    const now = Date.now();
+                    const secVal = breakState.mode === 'COUNTDOWN' && breakState.endTs > now
+                        ? Math.floor((breakState.endTs - now) / 1000)
+                        : (breakState.mode === 'FORWARD' && breakState.startTs > 0 && (now - breakState.startTs) <= 4 * 3600 * 1000
+                            ? Math.floor((now - breakState.startTs) / 1000)
+                            : null);
+
+                    if (secVal === null || !Number.isFinite(secVal) || secVal < 0) {
+                        breakEl.textContent = 'BREAK';
+                        return;
+                    }
+                    const mm = String(Math.floor(secVal / 60)).padStart(2, '0');
+                    const ss = String(secVal % 60).padStart(2, '0');
+                    breakEl.textContent = mm + ':' + ss;
+                }, 1000);
+
                 window.recordLiveOverBall = function(oversText, ballSymbol, scoreText) {
                     if (hasCommentaryFeed) return;
                     const overNum = parseOverNumberFromText(oversText);
@@ -633,6 +749,7 @@ function renderMatchDetailPage(user, matchData) {
                     }
                 };
 
+                const initMatch = ${safeInitialMatch};
                 const initList = ${safeInitialOversList};
                 if (Array.isArray(initList) && initList.length > 0) {
                     hasCommentaryFeed = true;
@@ -657,6 +774,32 @@ function renderMatchDetailPage(user, matchData) {
                     }
                 }
                 renderOverHistoryLine();
+                updateBallStatusBar(initMatch);
+
+                // Fast live polling without overlapping requests
+                let pollingBusy = false;
+                const pollMatchId = encodeURIComponent('${matchId}');
+                async function pollLiveMatch() {
+                    if (pollingBusy || document.hidden) return;
+                    pollingBusy = true;
+                    try {
+                        const res = await fetch('/api/match/' + pollMatchId + '?_t=' + Date.now(), {
+                            cache: 'no-store'
+                        });
+                        if (!res.ok) return;
+                        const payload = await res.json();
+                        if (payload && payload.success && payload.match) {
+                            window.syncOversStrip(payload.match);
+                            updateBallStatusBar(payload.match);
+                        }
+                    } catch (_) {
+                        // Silent retry on next fast tick
+                    } finally {
+                        pollingBusy = false;
+                    }
+                }
+
+                setInterval(pollLiveMatch, 1200);
             })();
 
             let currentBet = {
