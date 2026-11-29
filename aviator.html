@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AVIATOR — Virtual Points Crash Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b0d12;
+      color: #f3f4f6;
+      overflow-x: hidden;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #12151e;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2a3040;
+      border-radius: 9999px;
+    }
+    .glow-red {
+      text-shadow: 0 0 24px rgba(239, 68, 68, 0.55);
+    }
+    .glow-white {
+      text-shadow: 0 0 30px rgba(255, 255, 255, 0.25);
+    }
+    .btn-green {
+      background: linear-gradient(180deg, #28a745 0%, #1e7e34 100%);
+      box-shadow: 0 4px 15px rgba(40, 167, 69, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+    .btn-green:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+    .btn-green:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    .btn-cancel {
+      background: linear-gradient(180deg, #eab308 0%, #ca8a04 100%);
+      color: #111827;
+      box-shadow: 0 4px 15px rgba(234, 179, 8, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    .btn-cashout {
+      background: linear-gradient(180deg, #f97316 0%, #ea580c 100%);
+      box-shadow: 0 4px 18px rgba(249, 115, 22, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    }
+    .btn-cashout:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      50% { transform: scale(1.05); opacity: 1; }
+      100% { transform: scale(0.95); opacity: 0.7; }
+    }
+    .animate-pulse-slow {
+      animation: pulseRing 2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col select-none">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-16 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+
+  <!-- 1. TOP HEADER -->
+  <header class="bg-[#141720] border-b border-gray-800/80 px-3 sm:px-6 py-2.5 flex items-center justify-between sticky top-0 z-40">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-600 to-red-700 flex items-center justify-center shadow-lg shadow-rose-900/40">
+        <svg class="w-5 h-5 text-white transform -rotate-12" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="font-black italic tracking-wider text-xl sm:text-2xl text-rose-500">AVIATOR</span>
+          <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 border border-gray-700">VIRTUAL PTS</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-3">
+      <!-- Sound Toggle Button -->
+      <button id="sound-toggle" title="Toggle Sound Effects" class="p-2.5 rounded-xl bg-[#1c202c] hover:bg-[#252a3a] border border-gray-800 text-gray-300 transition flex items-center justify-center">
+        <svg id="icon-sound-on" class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+        </svg>
+        <svg id="icon-sound-off" class="w-5 h-5 text-gray-500 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+        </svg>
+      </button>
+
+      <!-- Existing Virtual Points Balance (No auto bonus / no refill) -->
+      <div class="bg-[#1c202c] border border-gray-800 rounded-xl px-3 sm:px-4 py-1.5 flex items-center gap-2">
+        <div class="flex flex-col text-right">
+          <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Balance</span>
+          <div class="flex items-baseline gap-1">
+            <span id="balance-display" class="font-mono-num font-extrabold text-base sm:text-lg text-emerald-400">0</span>
+            <span class="text-xs font-bold text-emerald-500/80">PTS</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto p-2 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
+
+    <!-- LEFT SIDEBAR -->
+    <aside class="lg:col-span-4 order-2 lg:order-1 bg-[#141720] border border-gray-800/90 rounded-2xl flex flex-col overflow-hidden h-[430px] lg:h-[calc(100vh-88px)]">
+      <div class="p-2.5 bg-[#191d28] border-b border-gray-800 flex items-center justify-between gap-2">
+        <div class="grid grid-cols-2 bg-[#0f1118] p-1 rounded-xl w-full">
+          <button id="tab-all-bets" class="py-1.5 px-3 rounded-lg text-xs font-bold bg-[#252a3a] text-white shadow transition">
+            All Bets (<span id="live-players-count">24</span>)
+          </button>
+          <button id="tab-my-bets" class="py-1.5 px-3 rounded-lg text-xs font-bold text-gray-400 hover:text-white transition">
+            My Bets (<span id="my-bets-count">0</span>)
+          </button>
+        </div>
+      </div>
+
+      <div id="all-bets-summary" class="px-3.5 py-2 bg-[#12151e] border-b border-gray-800/80 flex items-center justify-between text-xs">
+        <span class="text-gray-400">Active Pilots: <strong id="active-pilots-text" class="text-white">24</strong></span>
+        <span class="text-gray-400">Total Pool: <strong id="total-pool-text" class="text-emerald-400 font-mono-num">0 PTS</strong></span>
+      </div>
+
+      <div class="grid grid-cols-12 px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500 border-b border-gray-800/60">
+        <div class="col-span-5" id="col-header-1">Pilot</div>
+        <div class="col-span-3 text-right">Bet PTS</div>
+        <div class="col-span-2 text-center">Mult</div>
+        <div class="col-span-2 text-right">Win PTS</div>
+      </div>
+
+      <div id="sidebar-feed" class="flex-1 overflow-y-auto divide-y divide-gray-800/40 px-2 py-1 space-y-1"></div>
+    </aside>
+
+    <!-- RIGHT GAME STAGE & BETTING PANELS -->
+    <section class="lg:col-span-8 order-1 lg:order-2 flex flex-col gap-3">
+
+      <!-- RECENT CRASH MULTIPLIERS HISTORY BAR -->
+      <div class="bg-[#141720] border border-gray-800/90 rounded-2xl px-3 py-2 flex items-center gap-2">
+        <div class="flex items-center gap-1.5 text-xs font-bold text-gray-400 shrink-0 pr-1 border-r border-gray-800">
+          <svg class="w-4 h-4 text-rose-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span class="hidden sm:inline">History</span>
+        </div>
+        <div id="history-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-1"></div>
+      </div>
+
+      <!-- MAIN FLIGHT CANVAS STAGE -->
+      <div id="stage-container" class="relative w-full h-[270px] sm:h-[340px] lg:h-[370px] bg-[#0e1118] border border-gray-800 rounded-2xl overflow-hidden shadow-2xl">
+        <canvas id="aviator-canvas" class="block w-full h-full"></canvas>
+
+        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-4 text-center">
+          <div id="overlay-waiting" class="flex flex-col items-center max-w-xs w-full">
+            <div class="w-12 h-12 mb-3 rounded-full bg-rose-500/15 border border-rose-500/40 flex items-center justify-center animate-pulse-slow">
+              <svg class="w-6 h-6 text-rose-500" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+              </svg>
+            </div>
+            <div class="text-xs sm:text-sm font-extrabold tracking-widest uppercase text-gray-300 mb-2">
+              WAITING FOR NEXT ROUND
+            </div>
+            <div class="w-48 sm:w-56 h-2.5 bg-gray-800 rounded-full overflow-hidden border border-gray-700 p-0.5">
+              <div id="waiting-progress-bar" class="h-full bg-gradient-to-r from-rose-600 to-rose-400 rounded-full transition-all duration-75" style="width: 100%"></div>
+            </div>
+            <div id="waiting-seconds-text" class="mt-1.5 text-xs font-mono-num text-gray-400">Starting in 5.0s</div>
+          </div>
+
+          <div id="overlay-flying" class="hidden flex-col items-center">
+            <div id="live-multiplier" class="font-mono-num font-black text-5xl sm:text-7xl lg:text-8xl text-white tracking-tight glow-white">
+              1.00x
+            </div>
+          </div>
+
+          <div id="overlay-crashed" class="hidden flex-col items-center">
+            <div class="text-base sm:text-xl font-black tracking-wider uppercase text-rose-500 mb-1 animate-bounce">
+              FLEW AWAY!
+            </div>
+            <div id="crash-multiplier" class="font-mono-num font-black text-5xl sm:text-7xl text-rose-500 tracking-tight glow-red">
+              1.00x
+            </div>
+          </div>
+        </div>
+
+        <div class="absolute bottom-2.5 left-3 flex items-center gap-1.5 bg-black/45 backdrop-blur-sm border border-white/10 px-2.5 py-1 rounded-lg text-[10px] text-gray-400">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+          <span>SIMULATION ENGINE • VIRTUAL POINTS ONLY</span>
+        </div>
+      </div>
+
+      <!-- DUAL BET CONTROL PANELS -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+
+        <!-- PANEL 1 -->
+        <div id="panel-0" class="bg-[#141720] border border-gray-800/90 rounded-2xl p-3 sm:p-4 flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between border-b border-gray-800/80 pb-2.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Bet Panel 1</span>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold text-gray-400">Auto Cashout</span>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="auto-toggle-0" class="sr-only peer" />
+                <div class="w-9 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+              </label>
+              <div class="relative flex items-center">
+                <input type="number" id="auto-target-0" value="2.00" step="0.10" min="1.01" max="1000"
+                  class="w-20 bg-[#0d1017] border border-gray-700 focus:border-emerald-500 rounded-lg px-2 py-1 text-right font-mono-num text-xs font-bold text-white outline-none" />
+                <span class="text-xs font-bold text-gray-400 ml-1">x</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-12 gap-2.5 items-stretch">
+            <div class="col-span-6 flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between bg-[#0d1017] border border-gray-700/90 rounded-xl p-1">
+                <button data-panel="0" data-delta="-50" class="bet-step-btn w-8 h-8 rounded-lg bg-[#1c202c] hover:bg-[#272d3d] text-white font-bold flex items-center justify-center text-base">-</button>
+                <input type="number" id="bet-input-0" value="100" min="10" max="100000"
+                  class="w-full bg-transparent text-center font-mono-num font-extrabold text-base text-white outline-none" />
+                <button data-panel="0" data-delta="50" class="bet-step-btn w-8 h-8 rounded-lg bg-[#1c202c] hover:bg-[#272d3d] text-white font-bold flex items-center justify-center text-base">+</button>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button data-panel="0" data-preset="50" class="preset-chip py-1 rounded-lg bg-[#1b1f2b] hover:bg-[#262c3d] border border-gray-800 font-mono-num text-xs font-bold text-gray-300">50</button>
+                <button data-panel="0" data-preset="100" class="preset-chip py-1 rounded-lg bg-[#1b1f2b] hover:bg-[#262c3d] border border-gray-800 font-mono-num text-xs font-bold text-gray-300">100</button>
+                <button data-panel="0" data-preset="500" class="preset-chip py-1 rounded-lg bg-[#1b1f2b] hover:bg-[#262c3d] border border-gray-800 font-mono-num text-xs font-bold text-gray-300">500</button>
+                <button data-panel="0" data-preset="1000" class="preset-chip py-1 rounded-lg bg-[#1b1f2b] hover:bg-[#262c3d] border border-gray-800 font-mono-num text-xs font-bold text-gray-300">1000</button>
+              </div>
+            </div>
+
+            <div class="col-span-6 flex">
+              <button id="action-btn-0" class="w-full h-full min-h-[84px] rounded-2xl btn-green text-white font-extrabold flex flex-col items-center justify-center px-2 py-2 transition cursor-pointer">
+                <span id="action-title-0" class="text-base sm:text-lg tracking-wide uppercase">PLACE BET</span>
+                <span id="action-sub-0" class="font-mono-num text-xs sm:text-sm opacity-90 mt-0.5">100 PTS</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL 2 -->
+        <div id="panel-1" class="bg-[#141720] border border-gray-800/90 rounded-2xl p-3 sm:p-4 flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between border-b border-gray-800/80 pb-2.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Bet Panel 2</span>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold text-gray-400">Auto Cashout</span>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="auto-toggle-1" class="sr-only peer" />
+                <div class="w-9 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+              </label>
+              <div class="relative flex items-center">
+                <input type="number" id="auto-target-1" value="3.00" step="0.10" min="1.01" max="1000"
+                  class="w-20 bg-[#0d1017] border border-gray-700 focus:border-emerald-500 rounded-lg px-2 py-1 text-right font-mono-num text-xs font-bold text-white outline-none" />
+                <span class="text-xs font-bold text-gray-400 ml-1">x</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-12 gap-2.5 items-stretch">
+            <div class="col-span-6 flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between bg-[#0d1017] border border-gray-700/90 rounded-xl p-1">
+                <button data-panel="1" data-delta="-50" class="bet-step-btn w-8 h-8 rounded-lg bg-[#1c202c] hover:bg-[#272d3d] text-white font-bold flex items-center justify-center text-base">-</button>
+                <input type="number" id="bet-input-1" value="250" min="10" max="100000"
+                  class="w-full bg-transparent text-center font-mono-num font-extrabold text-base text-white outline-none" />
+                <button data-panel="1" data-delta="50" class="bet-step-btn w-8 h-8 rounded-lg bg-[#1c202c] hover:bg-[#272d3d] text-white font-bold flex items-center justify-center text-base">+</button>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button data-panel="1" data-preset="50" class="preset-chip py-1 rounded-lg bg-[#1b1f2b] hover:bg-[#262c3d] border border-gray-800 font-mono-num text-xs font-bold text-gray-300">50</button>
+                <button data-panel="1" data-preset="100" class="preset-chip py-1 rounded-lg bg-[#1b1f2b] hover:bg-[#262c3d] border border-gray-800 font-mono-num text-xs font-bold text-gray-300">100</button>
+                <button data-panel="1" data-preset="500" class="preset-chip py-1 rounded-lg bg-[#1b1f2b] hover:bg-[#262c3d] border border-gray-800 font-mono-num text-xs font-bold text-gray-300">500</button>
+                <button data-panel="1" data-preset="1000" class="preset-chip py-1 rounded-lg bg-[#1b1f2b] hover:bg-[#262c3d] border border-gray-800 font-mono-num text-xs font-bold text-gray-300">1000</button>
+              </div>
+            </div>
+
+            <div class="col-span-6 flex">
+              <button id="action-btn-1" class="w-full h-full min-h-[84px] rounded-2xl btn-green text-white font-extrabold flex flex-col items-center justify-center px-2 py-2 transition cursor-pointer">
+                <span id="action-title-1" class="text-base sm:text-lg tracking-wide uppercase">PLACE BET</span>
+                <span id="action-sub-1" class="font-mono-num text-xs sm:text-sm opacity-90 mt-0.5">250 PTS</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * AVIATOR VIRTUAL POINTS CRASH GAME
+     * Purely virtual points (PTS) entertainment simulation.
+     * Uses existing points passed from the panel; grants no free/refill points.
+     */
+
+    function getInitialPoints() {
+      const params = new URLSearchParams(window.location.search);
+      const raw =
+        params.get('points') ??
+        localStorage.getItem('userPoints') ??
+        localStorage.getItem('points') ??
+        localStorage.getItem('balance') ??
+        0;
+      const parsed = Number(raw);
+      return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : 0;
+    }
+
+    function persistPoints(pts) {
+      const clean = Math.max(0, Math.floor(Number(pts) || 0));
+      localStorage.setItem('userPoints', String(clean));
+      localStorage.setItem('points', String(clean));
+      if (window.parent && window.parent !== window) {
+        try {
+          window.parent.postMessage({ type: 'AVIATOR_POINTS_UPDATE', points: clean }, '*');
+        } catch (e) {}
+      }
+      return clean;
+    }
+
+    // ==========================================
+    // 1. WEB AUDIO API SOUND SYNTHESIZER
+    // ==========================================
+    class SoundEngine {
+      constructor() {
+        this.enabled = true;
+        this.ctx = null;
+        this.engineOsc = null;
+        this.engineGain = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggle() {
+        this.enabled = !this.enabled;
+        if (!this.enabled) {
+          this.stopEngine();
+        }
+        return this.enabled;
+      }
+
+      startEngine() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        this.stopEngine();
+        try {
+          const now = this.ctx.currentTime;
+          this.engineOsc = this.ctx.createOscillator();
+          this.engineGain = this.ctx.createGain();
+
+          this.engineOsc.type = 'sawtooth';
+          this.engineOsc.frequency.setValueAtTime(65, now);
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(220, now);
+
+          this.engineGain.gain.setValueAtTime(0.001, now);
+          this.engineGain.gain.exponentialRampToValueAtTime(0.045, now + 0.4);
+
+          this.engineOsc.connect(filter);
+          filter.connect(this.engineGain);
+          this.engineGain.connect(this.ctx.destination);
+
+          this.engineOsc.start(now);
+        } catch (e) {}
+      }
+
+      updateEnginePitch(multiplier) {
+        if (!this.enabled || !this.engineOsc || !this.ctx) return;
+        try {
+          const freq = Math.min(260, 65 + (multiplier - 1) * 18);
+          this.engineOsc.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.08);
+        } catch (e) {}
+      }
+
+      stopEngine() {
+        if (this.engineOsc) {
+          try {
+            this.engineOsc.stop();
+            this.engineOsc.disconnect();
+          } catch (e) {}
+          this.engineOsc = null;
+        }
+        if (this.engineGain) {
+          try {
+            this.engineGain.disconnect();
+          } catch (e) {}
+          this.engineGain = null;
+        }
+      }
+
+      playBetClick() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(780, now + 0.08);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        } catch (e) {}
+      }
+
+      playCashout() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const notes = [587.33, 880, 1174.66];
+          notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+            gain.gain.setValueAtTime(0.1, now + idx * 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.28);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + idx * 0.06);
+            osc.stop(now + idx * 0.06 + 0.3);
+          });
+        } catch (e) {}
+      }
+
+      playCrash() {
+        this.stopEngine();
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(210, now);
+          osc.frequency.exponentialRampToValueAtTime(38, now + 0.45);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.5);
+        } catch (e) {}
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    // ==========================================
+    // 2. GAME STATE & CONFIGURATION
+    // ==========================================
+    const STATE = {
+      balance: getInitialPoints(),
+      phase: 'WAITING',
+      multiplier: 1.00,
+      crashPoint: 2.00,
+      waitDuration: 5000,
+      waitStartTime: 0,
+      flightStartTime: 0,
+      crashTime: 0,
+      history: [2.45, 1.18, 14.82, 3.12, 1.04, 6.75, 1.89, 4.20, 1.35, 22.10, 1.62, 2.95],
+      activeTab: 'ALL',
+      myBets: [],
+      simulatedPlayers: [],
+      panels: [
+        {
+          id: 0,
+          amount: 100,
+          status: 'IDLE',
+          autoCashout: false,
+          autoTarget: 2.00,
+          cashedOutAt: null,
+          winAmount: 0
+        },
+        {
+          id: 1,
+          amount: 250,
+          status: 'IDLE',
+          autoCashout: false,
+          autoTarget: 3.00,
+          cashedOutAt: null,
+          winAmount: 0
+        }
+      ],
+      particles: []
+    };
+
+    const BOT_NAMES = [
+      'SkyRider_99', 'AeroKing', 'ViperPilot', 'CloudChaser', 'JetStream',
+      'NovaAce', 'TurboWing', 'ApexFlyer', 'Zenith_X', 'FalconOne',
+      'MachSpeed', 'CosmoJet', 'StratoPro', 'BlazePilot', 'OrbitRunner',
+      'Nimbus_7', 'SonicBoom', 'DriftWing', 'SolarFlare', 'HyperGlide',
+      'AetherAce', 'Vector_01', 'PulseJet', 'KiteMaster', 'Zephyr_IN',
+      'Starlight', 'CometTail', 'HorizonX'
+    ];
+
+    // ==========================================
+    // 3. DOM ELEMENT REFERENCES
+    // ==========================================
+    const canvas = document.getElementById('aviator-canvas');
+    const ctx = canvas.getContext('2d');
+    const stageContainer = document.getElementById('stage-container');
+
+    const balanceDisplay = document.getElementById('balance-display');
+    const historyBar = document.getElementById('history-bar');
+
+    const overlayWaiting = document.getElementById('overlay-waiting');
+    const overlayFlying = document.getElementById('overlay-flying');
+    const overlayCrashed = document.getElementById('overlay-crashed');
+
+    const waitingProgressBar = document.getElementById('waiting-progress-bar');
+    const waitingSecondsText = document.getElementById('waiting-seconds-text');
+    const liveMultiplierEl = document.getElementById('live-multiplier');
+    const crashMultiplierEl = document.getElementById('crash-multiplier');
+
+    const sidebarFeed = document.getElementById('sidebar-feed');
+    const tabAllBets = document.getElementById('tab-all-bets');
+    const tabMyBets = document.getElementById('tab-my-bets');
+    const livePlayersCountEl = document.getElementById('live-players-count');
+    const myBetsCountEl = document.getElementById('my-bets-count');
+    const activePilotsText = document.getElementById('active-pilots-text');
+    const totalPoolText = document.getElementById('total-pool-text');
+    const colHeader1 = document.getElementById('col-header-1');
+
+    // ==========================================
+    // 4. UTILITY FUNCTIONS
+    // ==========================================
+    function formatPTS(num) {
+      return Math.floor(num).toLocaleString('en-US');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/60 text-rose-200',
+        info: 'bg-gray-900/95 border-gray-700 text-gray-200'
+      };
+      toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border shadow-xl text-xs font-semibold backdrop-blur-md transition-all duration-300 transform translate-x-4 opacity-0 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-x-4', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('translate-x-4', 'opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 2600);
+    }
+
+    function generateCrashPoint() {
+      const r = Math.random();
+      if (r < 0.04) {
+        return +(1.00 + Math.random() * 0.04).toFixed(2);
+      }
+      const raw = 0.97 / (1 - r);
+      return +Math.min(100.00, Math.max(1.05, raw)).toFixed(2);
+    }
+
+    function updateBalanceUI() {
+      STATE.balance = persistPoints(STATE.balance);
+      balanceDisplay.textContent = formatPTS(STATE.balance);
+    }
+
+    function renderHistoryBar() {
+      historyBar.innerHTML = '';
+      STATE.history.slice(0, 22).forEach((val) => {
+        const badge = document.createElement('span');
+        let colorClass = 'bg-sky-500/15 text-sky-400 border-sky-500/30';
+        if (val >= 10.0) {
+          colorClass = 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-sm shadow-amber-500/10';
+        } else if (val >= 2.0) {
+          colorClass = 'bg-purple-500/20 text-purple-300 border-purple-500/40';
+        }
+        badge.className = `shrink-0 px-2.5 py-0.5 rounded-full border font-mono-num text-xs font-extrabold ${colorClass}`;
+        badge.textContent = `${val.toFixed(2)}x`;
+        historyBar.appendChild(badge);
+      });
+    }
+
+    // ==========================================
+    // 5. SIMULATED LIVE PLAYERS & SIDEBAR FEED
+    // ==========================================
+    function generateSimulatedPlayers() {
+      const count = 18 + Math.floor(Math.random() * 10);
+      const shuffled = [...BOT_NAMES].sort(() => 0.5 - Math.random()).slice(0, count);
+      const betPresets = [50, 100, 150, 200, 250, 300, 500, 750, 1000, 1500, 2000];
+
+      STATE.simulatedPlayers = shuffled.map((name) => {
+        const bet = betPresets[Math.floor(Math.random() * betPresets.length)];
+        const target = +(1.15 + Math.pow(Math.random(), 2.2) * 8.5).toFixed(2);
+        return {
+          name,
+          bet,
+          target,
+          cashedOut: false,
+          cashoutMult: null,
+          win: 0,
+          isUser: false
+        };
+      });
+    }
+
+    function renderSidebar() {
+      myBetsCountEl.textContent = STATE.myBets.length;
+
+      if (STATE.activeTab === 'ALL') {
+        colHeader1.textContent = 'Pilot';
+        document.getElementById('all-bets-summary').classList.remove('hidden');
+
+        const userEntries = [];
+        STATE.panels.forEach((p) => {
+          if (p.status === 'QUEUED' || p.status === 'ACTIVE' || p.status === 'CASHED_OUT') {
+            userEntries.push({
+              name: `You (Panel ${p.id + 1})`,
+              bet: p.amount,
+              cashedOut: p.status === 'CASHED_OUT',
+              cashoutMult: p.cashedOutAt,
+              win: p.winAmount,
+              isUser: true
+            });
+          }
+        });
+
+        const allEntries = [...userEntries, ...STATE.simulatedPlayers];
+        livePlayersCountEl.textContent = allEntries.length;
+        activePilotsText.textContent = allEntries.length;
+
+        const totalPool = allEntries.reduce((sum, item) => sum + item.bet, 0);
+        totalPoolText.textContent = `${formatPTS(totalPool)} PTS`;
+
+        allEntries.sort((a, b) => {
+          if (a.isUser !== b.isUser) return a.isUser ? -1 : 1;
+          if (a.cashedOut !== b.cashedOut) return a.cashedOut ? -1 : 1;
+          return b.bet - a.bet;
+        });
+
+        sidebarFeed.innerHTML = allEntries.map((item) => {
+          const rowBg = item.cashedOut
+            ? 'bg-emerald-500/12 border border-emerald-500/30'
+            : item.isUser
+              ? 'bg-sky-500/10 border border-sky-500/25'
+              : 'bg-[#181c27]/60 border border-transparent';
+
+          const multBadge = item.cashedOut
+            ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono-num text-[11px] font-bold">${item.cashoutMult.toFixed(2)}x</span>`
+            : `<span class="text-gray-600 text-[11px]">—</span>`;
+
+          const winText = item.cashedOut
+            ? `<span class="text-emerald-400 font-mono-num font-bold text-xs">+${formatPTS(item.win)}</span>`
+            : `<span class="text-gray-500 font-mono-num text-xs">0</span>`;
+
+          return `
+            <div class="grid grid-cols-12 items-center px-2.5 py-1.5 rounded-xl text-xs ${rowBg}">
+              <div class="col-span-5 flex items-center gap-1.5 truncate">
+                <span class="w-5 h-5 rounded-full ${item.isUser ? 'bg-sky-500 text-white' : 'bg-gray-700 text-gray-300'} text-[10px] font-bold flex items-center justify-center shrink-0">
+                  ${item.name.slice(0, 2).toUpperCase()}
+                </span>
+                <span class="truncate font-semibold ${item.isUser ? 'text-sky-300' : 'text-gray-300'}">${item.name}</span>
+              </div>
+              <div class="col-span-3 text-right font-mono-num text-gray-300">${formatPTS(item.bet)}</div>
+              <div class="col-span-2 text-center">${multBadge}</div>
+              <div class="col-span-2 text-right">${winText}</div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        colHeader1.textContent = 'Time / Panel';
+        document.getElementById('all-bets-summary').classList.add('hidden');
+
+        if (STATE.myBets.length === 0) {
+          sidebarFeed.innerHTML = `
+            <div class="h-full flex flex-col items-center justify-center text-center p-6 text-gray-500">
+              <p class="text-xs font-semibold">No virtual bets recorded yet.</p>
+              <p class="text-[11px] mt-1">Place a bet using Panel 1 or Panel 2 to track your results!</p>
+            </div>
+          `;
+          return;
+        }
+
+        sidebarFeed.innerHTML = STATE.myBets.map((entry) => {
+          const won = entry.win > 0;
+          const rowBg = won
+            ? 'bg-emerald-500/10 border border-emerald-500/25'
+            : 'bg-rose-500/5 border border-rose-500/15';
+
+          return `
+            <div class="grid grid-cols-12 items-center px-2.5 py-2 rounded-xl text-xs ${rowBg}">
+              <div class="col-span-5 flex flex-col">
+                <span class="font-bold text-gray-200">${entry.time}</span>
+                <span class="text-[10px] text-gray-400">Panel ${entry.panel} • Crash ${entry.crashAt.toFixed(2)}x</span>
+              </div>
+              <div class="col-span-3 text-right font-mono-num text-gray-300">${formatPTS(entry.bet)}</div>
+              <div class="col-span-2 text-center">
+                ${won
+                  ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono-num text-[11px] font-bold">${entry.cashoutAt.toFixed(2)}x</span>`
+                  : `<span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400 font-mono-num text-[11px] font-bold">LOST</span>`
+                }
+              </div>
+              <div class="col-span-2 text-right font-mono-num font-bold ${won ? 'text-emerald-400' : 'text-rose-400'}">
+                ${won ? '+' + formatPTS(entry.win) : '-' + formatPTS(entry.bet)}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // ==========================================
+    // 6. BETTING PANELS LOGIC & DYNAMIC BUTTONS
+    // ==========================================
+    function syncPanelInput(panelIndex) {
+      const inputEl = document.getElementById(`bet-input-${panelIndex}`);
+      let val = parseInt(inputEl.value, 10);
+      if (isNaN(val) || val < 10) val = 10;
+      if (val > 100000) val = 100000;
+      STATE.panels[panelIndex].amount = val;
+      inputEl.value = val;
+      updatePanelButtonsUI();
+    }
+
+    function updatePanelButtonsUI() {
+      STATE.panels.forEach((p) => {
+        const btn = document.getElementById(`action-btn-${p.id}`);
+        const title = document.getElementById(`action-title-${p.id}`);
+        const sub = document.getElementById(`action-sub-${p.id}`);
+        const inputEl = document.getElementById(`bet-input-${p.id}`);
+
+        btn.className = 'w-full h-full min-h-[84px] rounded-2xl font-extrabold flex flex-col items-center justify-center px-2 py-2 transition cursor-pointer select-none';
+        btn.disabled = false;
+
+        if (p.status === 'IDLE') {
+          inputEl.disabled = false;
+          btn.classList.add('btn-green', 'text-white');
+          if (STATE.phase === 'WAITING') {
+            title.textContent = 'PLACE BET';
+            sub.textContent = `${formatPTS(p.amount)} PTS`;
+          } else {
+            title.textContent = 'BET NEXT ROUND';
+            sub.textContent = `${formatPTS(p.amount)} PTS`;
+          }
+        } else if (p.status === 'QUEUED') {
+          inputEl.disabled = true;
+          btn.classList.add('btn-cancel');
+          title.textContent = 'CANCEL';
+          sub.textContent = STATE.phase === 'WAITING' ? 'Waiting for takeoff...' : 'Queued for next round';
+        } else if (p.status === 'ACTIVE') {
+          inputEl.disabled = true;
+          const liveWin = Math.floor(p.amount * STATE.multiplier);
+          btn.classList.add('btn-cashout', 'text-white');
+          title.textContent = 'CASH OUT';
+          sub.textContent = `${formatPTS(liveWin)} PTS`;
+        } else if (p.status === 'CASHED_OUT') {
+          inputEl.disabled = true;
+          btn.disabled = true;
+          btn.classList.add('bg-emerald-950/80', 'border', 'border-emerald-500/40', 'text-emerald-300', 'cursor-not-allowed');
+          title.textContent = `CASHED @ ${p.cashedOutAt.toFixed(2)}x`;
+          sub.textContent = `+${formatPTS(p.winAmount)} PTS`;
+        }
+      });
+    }
+
+    function handlePanelAction(panelIndex) {
+      sound.init();
+      const p = STATE.panels[panelIndex];
+
+      if (p.status === 'IDLE') {
+        syncPanelInput(panelIndex);
+        if (STATE.balance < p.amount) {
+          showToast('Insufficient virtual PTS balance!', 'error');
+          return;
+        }
+        STATE.balance -= p.amount;
+        updateBalanceUI();
+        p.status = 'QUEUED';
+        p.cashedOutAt = null;
+        p.winAmount = 0;
+        sound.playBetClick();
+        showToast(`Bet of ${formatPTS(p.amount)} PTS placed on Panel ${panelIndex + 1}`, 'info');
+        updatePanelButtonsUI();
+        renderSidebar();
+      } else if (p.status === 'QUEUED') {
+        STATE.balance += p.amount;
+        updateBalanceUI();
+        p.status = 'IDLE';
+        sound.playBetClick();
+        showToast(`Bet cancelled (+${formatPTS(p.amount)} PTS refunded)`, 'info');
+        updatePanelButtonsUI();
+        renderSidebar();
+      } else if (p.status === 'ACTIVE' && STATE.phase === 'FLYING') {
+        executeCashout(panelIndex);
+      }
+    }
+
+    function executeCashout(panelIndex) {
+      const p = STATE.panels[panelIndex];
+      if (p.status !== 'ACTIVE' || STATE.phase !== 'FLYING') return;
+
+      const mult = STATE.multiplier;
+      const winPts = Math.floor(p.amount * mult);
+
+      p.status = 'CASHED_OUT';
+      p.cashedOutAt = mult;
+      p.winAmount = winPts;
+
+      STATE.balance += winPts;
+      updateBalanceUI();
+      sound.playCashout();
+
+      const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      STATE.myBets.unshift({
+        time: nowStr,
+        panel: panelIndex + 1,
+        bet: p.amount,
+        cashoutAt: mult,
+        crashAt: STATE.crashPoint,
+        win: winPts
+      });
+
+      showToast(`Cashed out @ ${mult.toFixed(2)}x! Won +${formatPTS(winPts)} PTS`, 'success');
+      updatePanelButtonsUI();
+      renderSidebar();
+    }
+
+    // ==========================================
+    // 7. GAME ROUND LIFECYCLE ENGINE
+    // ==========================================
+    function startWaitingPhase() {
+      STATE.phase = 'WAITING';
+      STATE.multiplier = 1.00;
+      STATE.waitStartTime = performance.now();
+      STATE.particles = [];
+
+      overlayWaiting.classList.remove('hidden');
+      overlayFlying.classList.add('hidden');
+      overlayCrashed.classList.add('hidden');
+
+      generateSimulatedPlayers();
+      updatePanelButtonsUI();
+      renderSidebar();
+    }
+
+    function startFlyingPhase() {
+      STATE.phase = 'FLYING';
+      STATE.multiplier = 1.00;
+      STATE.crashPoint = generateCrashPoint();
+      STATE.flightStartTime = performance.now();
+
+      STATE.panels.forEach((p) => {
+        if (p.status === 'QUEUED') {
+          p.status = 'ACTIVE';
+        }
+      });
+
+      overlayWaiting.classList.add('hidden');
+      overlayFlying.classList.remove('hidden');
+      overlayCrashed.classList.add('hidden');
+
+      sound.startEngine();
+      updatePanelButtonsUI();
+      renderSidebar();
+    }
+
+    function triggerCrash() {
+      STATE.phase = 'CRASHED';
+      STATE.multiplier = STATE.crashPoint;
+      STATE.crashTime = performance.now();
+
+      sound.playCrash();
+
+      STATE.history.unshift(STATE.crashPoint);
+      if (STATE.history.length > 30) STATE.history.pop();
+      renderHistoryBar();
+
+      const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      STATE.panels.forEach((p) => {
+        if (p.status === 'ACTIVE') {
+          STATE.myBets.unshift({
+            time: nowStr,
+            panel: p.id + 1,
+            bet: p.amount,
+            cashoutAt: null,
+            crashAt: STATE.crashPoint,
+            win: 0
+          });
+          p.status = 'IDLE';
+        } else if (p.status === 'CASHED_OUT') {
+          p.status = 'IDLE';
+        }
+      });
+
+      overlayWaiting.classList.add('hidden');
+      overlayFlying.classList.add('hidden');
+      overlayCrashed.classList.remove('hidden');
+      crashMultiplierEl.textContent = `${STATE.crashPoint.toFixed(2)}x`;
+
+      updatePanelButtonsUI();
+      renderSidebar();
+
+      setTimeout(() => {
+        startWaitingPhase();
+      }, 3200);
+    }
+
+    // ==========================================
+    // 8. CANVAS RENDERER
+    // ==========================================
+    function resizeCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = stageContainer.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawStage(now) {
+      const width = stageContainer.clientWidth;
+      const height = stageContainer.clientHeight;
+
+      ctx.clearRect(0, 0, width, height);
+
+      const bgGrad = ctx.createRadialGradient(
+        width * 0.2, height * 0.85, 20,
+        width * 0.5, height * 0.5, Math.max(width, height)
+      );
+      bgGrad.addColorStop(0, STATE.phase === 'FLYING' ? '#24121d' : '#161b28');
+      bgGrad.addColorStop(0.55, '#10141f');
+      bgGrad.addColorStop(1, '#090b10');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.save();
+      ctx.translate(0, height);
+      const baseAngle = (now * 0.00012) % (Math.PI * 2);
+      for (let i = 0; i < 12; i++) {
+        const angle = baseAngle + (i * Math.PI) / 6;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(angle) * width * 1.4, Math.sin(angle) * width * 1.4);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.02)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      const padLeft = 28;
+      const padBottom = 26;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+      ctx.lineWidth = 1;
+
+      const cols = 6;
+      for (let c = 1; c <= cols; c++) {
+        const x = padLeft + ((width - padLeft) / cols) * c;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height - padBottom);
+        ctx.stroke();
+
+        const dotOffset = STATE.phase === 'FLYING' ? ((now * 0.06) % ((width - padLeft) / cols)) : 0;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+        ctx.beginPath();
+        ctx.arc(x - dotOffset, height - padBottom + 10, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const rows = 5;
+      for (let r = 1; r <= rows; r++) {
+        const y = (height - padBottom) - ((height - padBottom) / rows) * r;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+
+        const dotOffsetY = STATE.phase === 'FLYING' ? ((now * 0.04) % ((height - padBottom) / rows)) : 0;
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+        ctx.beginPath();
+        ctx.arc(padLeft - 10, y + dotOffsetY, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(padLeft, 10);
+      ctx.lineTo(padLeft, height - padBottom);
+      ctx.lineTo(width - 10, height - padBottom);
+      ctx.stroke();
+
+      if (STATE.phase === 'FLYING' || STATE.phase === 'CRASHED') {
+        const elapsed = (STATE.phase === 'FLYING' ? now : STATE.crashTime) - STATE.flightStartTime;
+        const t = Math.min(1, elapsed / 7500);
+        const easeOut = 1 - Math.pow(1 - t, 2.1);
+
+        const hoverX = t >= 1 ? Math.sin(now * 0.003) * 14 : 0;
+        const hoverY = t >= 1 ? Math.cos(now * 0.004) * 12 : 0;
+
+        const startX = padLeft;
+        const startY = height - padBottom;
+
+        const endX = padLeft + (width - padLeft - 68) * (0.12 + 0.78 * easeOut) + hoverX;
+        const endY = (height - padBottom) - (height - padBottom - 58) * (0.08 + 0.76 * easeOut) + hoverY;
+
+        if (STATE.phase === 'FLYING') {
+          const cpX = startX + (endX - startX) * 0.58;
+          const cpY = startY;
+
+          const areaGrad = ctx.createLinearGradient(0, endY, 0, startY);
+          areaGrad.addColorStop(0, 'rgba(244, 63, 94, 0.34)');
+          areaGrad.addColorStop(1, 'rgba(244, 63, 94, 0.01)');
+
+          ctx.beginPath();
+          ctx.moveTo(startX, startY);
+          ctx.quadraticCurveTo(cpX, cpY, endX, endY);
+          ctx.lineTo(endX, startY);
+          ctx.closePath();
+          ctx.fillStyle = areaGrad;
+          ctx.fill();
+
+          ctx.save();
+          ctx.shadowColor = '#f43f5e';
+          ctx.shadowBlur = 16;
+          ctx.strokeStyle = '#f43f5e';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(startX, startY);
+          ctx.quadraticCurveTo(cpX, cpY, endX, endY);
+          ctx.stroke();
+          ctx.restore();
+
+          if (Math.random() < 0.75) {
+            STATE.particles.push({
+              x: endX - 14,
+              y: endY + 4,
+              vx: -1.8 - Math.random() * 1.5,
+              vy: 0.6 + Math.random() * 1.2,
+              alpha: 0.85,
+              size: 2.5 + Math.random() * 2.5
+            });
+          }
+
+          drawPlane(endX, endY, -0.28 + Math.sin(now * 0.004) * 0.04);
+        } else if (STATE.phase === 'CRASHED') {
+          const sinceCrash = (now - STATE.crashTime) / 1000;
+          const flyOffX = endX + sinceCrash * 650;
+          const flyOffY = endY - sinceCrash * 380;
+          if (flyOffX < width + 120 && flyOffY > -120) {
+            drawPlane(flyOffX, flyOffY, -0.45);
+          }
+        }
+      }
+
+      for (let i = STATE.particles.length - 1; i >= 0; i--) {
+        const pt = STATE.particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.alpha -= 0.028;
+        if (pt.alpha <= 0) {
+          STATE.particles.splice(i, 1);
+          continue;
+        }
+        ctx.fillStyle = `rgba(251, 113, 133, ${pt.alpha})`;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawPlane(x, y, angle) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+
+      ctx.shadowColor = 'rgba(244, 63, 94, 0.85)';
+      ctx.shadowBlur = 18;
+
+      ctx.fillStyle = '#e11d48';
+      ctx.beginPath();
+      ctx.moveTo(26, 0);
+      ctx.quadraticCurveTo(10, -10, -18, -7);
+      ctx.lineTo(-26, -15);
+      ctx.lineTo(-22, -2);
+      ctx.lineTo(-28, 3);
+      ctx.lineTo(-16, 6);
+      ctx.quadraticCurveTo(6, 9, 26, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#fecdd3';
+      ctx.beginPath();
+      ctx.ellipse(6, -3, 7, 2.5, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#be123c';
+      ctx.beginPath();
+      ctx.moveTo(4, 1);
+      ctx.lineTo(-10, 14);
+      ctx.lineTo(-16, 13);
+      ctx.lineTo(-6, 1);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 2;
+      const propLen = 7 + Math.sin(performance.now() * 0.08) * 5;
+      ctx.beginPath();
+      ctx.moveTo(27, -propLen);
+      ctx.lineTo(27, propLen);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // ==========================================
+    // 9. MAIN ANIMATION LOOP
+    // ==========================================
+    function gameLoop(now) {
+      if (STATE.phase === 'WAITING') {
+        const elapsed = now - STATE.waitStartTime;
+        const remaining = Math.max(0, STATE.waitDuration - elapsed);
+        const pct = (remaining / STATE.waitDuration) * 100;
+
+        waitingProgressBar.style.width = `${pct}%`;
+        waitingSecondsText.textContent = `Starting in ${(remaining / 1000).toFixed(1)}s`;
+
+        if (remaining <= 0) {
+          startFlyingPhase();
+        }
+      } else if (STATE.phase === 'FLYING') {
+        const elapsedSec = (now - STATE.flightStartTime) / 1000;
+        const nextMult = Math.pow(Math.E, 0.068 * elapsedSec + 0.0085 * elapsedSec * elapsedSec);
+        STATE.multiplier = +nextMult.toFixed(2);
+
+        if (STATE.multiplier >= STATE.crashPoint) {
+          triggerCrash();
+        } else {
+          liveMultiplierEl.textContent = `${STATE.multiplier.toFixed(2)}x`;
+          sound.updateEnginePitch(STATE.multiplier);
+
+          STATE.panels.forEach((p) => {
+            if (p.status === 'ACTIVE' && p.autoCashout && STATE.multiplier >= p.autoTarget) {
+              executeCashout(p.id);
+            }
+          });
+
+          let botCashedOutThisFrame = false;
+          STATE.simulatedPlayers.forEach((bot) => {
+            if (!bot.cashedOut && STATE.multiplier >= bot.target) {
+              bot.cashedOut = true;
+              bot.cashoutMult = STATE.multiplier;
+              bot.win = Math.floor(bot.bet * STATE.multiplier);
+              botCashedOutThisFrame = true;
+            }
+          });
+
+          updatePanelButtonsUI();
+          if (botCashedOutThisFrame && STATE.activeTab === 'ALL') {
+            renderSidebar();
+          }
+        }
+      }
+
+      drawStage(now);
+      requestAnimationFrame(gameLoop);
+    }
+
+    // ==========================================
+    // 10. EVENT LISTENERS & INITIALIZATION
+    // ==========================================
+    window.addEventListener('resize', resizeCanvas);
+
+    window.addEventListener('message', (event) => {
+      if (event.data && typeof event.data.points === 'number') {
+        STATE.balance = persistPoints(event.data.points);
+        updateBalanceUI();
+      }
+    });
+
+    document.getElementById('sound-toggle').addEventListener('click', () => {
+      const isOn = sound.toggle();
+      document.getElementById('icon-sound-on').classList.toggle('hidden', !isOn);
+      document.getElementById('icon-sound-off').classList.toggle('hidden', isOn);
+      showToast(isOn ? 'Sound effects enabled' : 'Sound effects muted', 'info');
+    });
+
+    tabAllBets.addEventListener('click', () => {
+      STATE.activeTab = 'ALL';
+      tabAllBets.className = 'py-1.5 px-3 rounded-lg text-xs font-bold bg-[#252a3a] text-white shadow transition';
+      tabMyBets.className = 'py-1.5 px-3 rounded-lg text-xs font-bold text-gray-400 hover:text-white transition';
+      renderSidebar();
+    });
+
+    tabMyBets.addEventListener('click', () => {
+      STATE.activeTab = 'MY';
+      tabMyBets.className = 'py-1.5 px-3 rounded-lg text-xs font-bold bg-[#252a3a] text-white shadow transition';
+      tabAllBets.className = 'py-1.5 px-3 rounded-lg text-xs font-bold text-gray-400 hover:text-white transition';
+      renderSidebar();
+    });
+
+    document.getElementById('action-btn-0').addEventListener('click', () => handlePanelAction(0));
+    document.getElementById('action-btn-1').addEventListener('click', () => handlePanelAction(1));
+
+    document.querySelectorAll('.bet-step-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const panelIdx = parseInt(btn.dataset.panel, 10);
+        const delta = parseInt(btn.dataset.delta, 10);
+        if (STATE.panels[panelIdx].status !== 'IDLE') return;
+        const inputEl = document.getElementById(`bet-input-${panelIdx}`);
+        const nextVal = Math.max(10, Math.min(100000, (parseInt(inputEl.value, 10) || 100) + delta));
+        inputEl.value = nextVal;
+        syncPanelInput(panelIdx);
+        sound.playBetClick();
+      });
+    });
+
+    document.querySelectorAll('.preset-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const panelIdx = parseInt(chip.dataset.panel, 10);
+        const presetVal = parseInt(chip.dataset.preset, 10);
+        if (STATE.panels[panelIdx].status !== 'IDLE') return;
+        const inputEl = document.getElementById(`bet-input-${panelIdx}`);
+        inputEl.value = presetVal;
+        syncPanelInput(panelIdx);
+        sound.playBetClick();
+      });
+    });
+
+    [0, 1].forEach((idx) => {
+      document.getElementById(`bet-input-${idx}`).addEventListener('change', () => syncPanelInput(idx));
+
+      document.getElementById(`auto-toggle-${idx}`).addEventListener('change', (e) => {
+        STATE.panels[idx].autoCashout = e.target.checked;
+        sound.playBetClick();
+      });
+
+      document.getElementById(`auto-target-${idx}`).addEventListener('change', (e) => {
+        let val = parseFloat(e.target.value);
+        if (isNaN(val) || val < 1.01) val = 1.01;
+        if (val > 1000) val = 1000;
+        e.target.value = val.toFixed(2);
+        STATE.panels[idx].autoTarget = val;
+      });
+    });
+
+    window.onload = function () {
+      resizeCanvas();
+      updateBalanceUI();
+      renderHistoryBar();
+      startWaitingPhase();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
