@@ -17,4 +17,3 @@ module.exports = {
   MASTER_ADMIN_KEY,
   CACHE_TTL
 };
-
