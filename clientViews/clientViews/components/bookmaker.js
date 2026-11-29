@@ -9,7 +9,6 @@ function formatLimit(val, fallback = '--') {
 function normalizeBookmakerRows(matchData) {
     if (!matchData) return [];
 
-    // 1. Direct `bookmaker` array format (e.g. { bookmaker: [...] })
     if (Array.isArray(matchData.bookmaker) && matchData.bookmaker.length > 0) {
         return matchData.bookmaker.map((row) => {
             const back1 = Number(row.b1 ?? 0);
@@ -41,7 +40,6 @@ function normalizeBookmakerRows(matchData) {
         });
     }
 
-    // 2. `All Odds V3` `gtype: "match1"` market object format
     const marketObj = Array.isArray(matchData)
         ? matchData.find((m) => String(m.gtype).toLowerCase() === 'match1' || String(m.mname).toLowerCase() === 'bookmaker')
         : (String(matchData.gtype).toLowerCase() === 'match1' || String(matchData.mname).toLowerCase() === 'bookmaker')
@@ -89,7 +87,6 @@ function normalizeBookmakerRows(matchData) {
         });
     }
 
-    // 3. Fallback if only teamA string/object is passed without live bookmaker rows
     if (matchData.teamA) {
         return [{
             mid: '',
