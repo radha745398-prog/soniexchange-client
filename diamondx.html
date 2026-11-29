@@ -876,7 +876,6 @@
 
                 const now = ctx.currentTime;
 
-                // Rotor blade thump oscillator modulated by LFO
                 const rotorOsc = ctx.createOscillator();
                 const rotorFilter = ctx.createBiquadFilter();
                 const rotorGain = ctx.createGain();
@@ -889,7 +888,6 @@
                 rotorFilter.type = 'lowpass';
                 rotorFilter.frequency.setValueAtTime(240, now);
 
-                // ~14 rotor beats per second
                 lfo.type = 'sine';
                 lfo.frequency.setValueAtTime(14, now);
                 lfoGain.gain.setValueAtTime(0.14, now);
@@ -902,7 +900,6 @@
                 rotorFilter.connect(rotorGain);
                 rotorGain.connect(ctx.destination);
 
-                // Subtle turbine hum
                 const turbineOsc = ctx.createOscillator();
                 const turbineGain = ctx.createGain();
                 turbineOsc.type = 'triangle';
@@ -949,7 +946,6 @@
                 if (!ctx) return;
                 const now = ctx.currentTime;
 
-                // 1) "Sooooo..." descending glide/whoosh (ud ke gayab hone wali awaaz)
                 const swooshOsc = ctx.createOscillator();
                 const swooshGain = ctx.createGain();
                 swooshOsc.type = 'sine';
@@ -965,7 +961,6 @@
                 swooshOsc.start(now);
                 swooshOsc.stop(now + 0.66);
 
-                // Filtered air trail for "sooooo"
                 const len = Math.floor(ctx.sampleRate * 0.62);
                 const buf = ctx.createBuffer(1, len, ctx.sampleRate);
                 const ch = buf.getChannelData(0);
@@ -989,7 +984,6 @@
                 nGain.connect(ctx.destination);
                 noise.start(now);
 
-                // 2) "tun" end accent
                 const tunStart = now + 0.34;
                 const tunOsc = ctx.createOscillator();
                 const tunGain = ctx.createGain();
@@ -1023,22 +1017,62 @@
                 }
             });
 
-            // Fixed user ID from query; balance starts at 50000
+            // Persistent Virtual Points Sync (localStorage + Admin/URL points + 0 balance support)
             const params = new URLSearchParams(window.location.search);
             const clientUser = (params.get('user') || 'Client').trim() || 'Client';
-            let balance = 50000;
+            const storageKey = 'soniexchange_pts_' + clientUser.toLowerCase();
 
-            document.getElementById('dx-player-id').textContent = clientUser;
-            document.getElementById('dx-exit-link').href = '/dashboard?user=' + encodeURIComponent(clientUser);
+            const hasUrlPoints = params.has('points') && params.get('points') !== '';
+            const urlPoints = hasUrlPoints ? Number(params.get('points')) : NaN;
+            const savedRaw = localStorage.getItem(storageKey);
+            const savedPoints = savedRaw !== null ? Number(savedRaw) : NaN;
 
+            let balance;
+            if (Number.isFinite(urlPoints) && urlPoints >= 0) {
+                balance = Number(urlPoints.toFixed(2));
+                localStorage.setItem(storageKey, String(balance));
+            } else if (Number.isFinite(savedPoints) && savedPoints >= 0) {
+                balance = Number(savedPoints.toFixed(2));
+            } else {
+                balance = 50000;
+                localStorage.setItem(storageKey, String(balance));
+            }
+
+            const exitLinkEl = document.getElementById('dx-exit-link');
             const balanceEl = document.getElementById('dx-balance-text');
+            document.getElementById('dx-player-id').textContent = clientUser;
+
+            function syncExitUrl() {
+                exitLinkEl.href =
+                    '/dashboard?user=' +
+                    encodeURIComponent(clientUser) +
+                    '&points=' +
+                    encodeURIComponent(balance.toFixed(2));
+            }
+
             function renderBalance() {
+                if (!Number.isFinite(balance) || balance < 0) balance = 0;
+                balance = Number(balance.toFixed(2));
+                localStorage.setItem(storageKey, String(balance));
+                syncExitUrl();
                 balanceEl.textContent = balance.toLocaleString(undefined, {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2
                 });
             }
             renderBalance();
+
+            // Listen for updates from Super Admin panel or another tab
+            window.addEventListener('storage', (ev) => {
+                if (ev.key === storageKey && ev.newValue !== null) {
+                    const nextPts = Number(ev.newValue);
+                    if (Number.isFinite(nextPts) && nextPts >= 0) {
+                        balance = Number(nextPts.toFixed(2));
+                        renderBalance();
+                        syncSlotButtons(currentMult);
+                    }
+                }
+            });
 
             // Connecting screen -> Cashback popup before game lobby
             const connectingEl = document.getElementById('connecting-screen');
@@ -1199,8 +1233,8 @@
                     }
 
                     if (s.state === 'IDLE') {
-                        if (balance < stake) {
-                            alert('Insufficient virtual points balance.');
+                        if (balance <= 0 || balance < stake) {
+                            alert('Insufficient virtual points balance. Ask Super Admin to add points.');
                             return;
                         }
                         balance -= stake;
