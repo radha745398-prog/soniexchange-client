@@ -103,7 +103,7 @@
         </svg>
       </button>
 
-      <!-- Existing Virtual Points Balance (No auto bonus / no refill) -->
+      <!-- Existing Virtual Points Balance -->
       <div class="bg-[#1c202c] border border-gray-800 rounded-xl px-3 sm:px-4 py-1.5 flex items-center gap-2">
         <div class="flex flex-col text-right">
           <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Balance</span>
@@ -138,7 +138,7 @@
       </div>
 
       <div class="grid grid-cols-12 px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500 border-b border-gray-800/60">
-        <div class="col-span-5" id="col-header-1">Pilot</div>
+        <div class="col-span-5" id="col-header-1">Player</div>
         <div class="col-span-3 text-right">Bet PTS</div>
         <div class="col-span-2 text-center">Mult</div>
         <div class="col-span-2 text-right">Win PTS</div>
@@ -302,6 +302,19 @@
      * Purely virtual points (PTS) entertainment simulation.
      * Uses existing points passed from the panel; grants no free/refill points.
      */
+
+    function getPlayerName() {
+      const params = new URLSearchParams(window.location.search);
+      const raw = (
+        params.get('user') ||
+        params.get('username') ||
+        params.get('name') ||
+        localStorage.getItem('userName') ||
+        localStorage.getItem('username') ||
+        'Player'
+      ).trim();
+      return raw ? raw.slice(0, 20) : 'Player';
+    }
 
     function getInitialPoints() {
       const params = new URLSearchParams(window.location.search);
@@ -481,6 +494,7 @@
     // 2. GAME STATE & CONFIGURATION
     // ==========================================
     const STATE = {
+      playerName: getPlayerName(),
       balance: getInitialPoints(),
       phase: 'WAITING',
       multiplier: 1.00,
@@ -516,13 +530,13 @@
       particles: []
     };
 
-    const BOT_NAMES = [
-      'SkyRider_99', 'AeroKing', 'ViperPilot', 'CloudChaser', 'JetStream',
-      'NovaAce', 'TurboWing', 'ApexFlyer', 'Zenith_X', 'FalconOne',
-      'MachSpeed', 'CosmoJet', 'StratoPro', 'BlazePilot', 'OrbitRunner',
-      'Nimbus_7', 'SonicBoom', 'DriftWing', 'SolarFlare', 'HyperGlide',
-      'AetherAce', 'Vector_01', 'PulseJet', 'KiteMaster', 'Zephyr_IN',
-      'Starlight', 'CometTail', 'HorizonX'
+    const PLAYER_NAMES = [
+      'Aarav_S', 'RohanK', 'Vikram_99', 'Kabir_V', 'Devansh',
+      'Arjun_M', 'Nikhil_P', 'Siddharth', 'Karan_07', 'Harsh_T',
+      'Ananya_R', 'Priya_S', 'Neha_V', 'Pooja_M', 'Riya_K',
+      'Aman_J', 'Varun_D', 'Yash_G', 'Sahil_B', 'Tushar_N',
+      'Ishaan_C', 'Manav_L', 'Deepak_W', 'Rahul_Z', 'Sneha_A',
+      'Kunal_E', 'Pratik_H', 'Saurabh'
     ];
 
     // ==========================================
@@ -613,11 +627,11 @@
     }
 
     // ==========================================
-    // 5. SIMULATED LIVE PLAYERS & SIDEBAR FEED
+    // 5. LIVE PLAYERS & SIDEBAR FEED
     // ==========================================
     function generateSimulatedPlayers() {
       const count = 18 + Math.floor(Math.random() * 10);
-      const shuffled = [...BOT_NAMES].sort(() => 0.5 - Math.random()).slice(0, count);
+      const shuffled = [...PLAYER_NAMES].sort(() => 0.5 - Math.random()).slice(0, count);
       const betPresets = [50, 100, 150, 200, 250, 300, 500, 750, 1000, 1500, 2000];
 
       STATE.simulatedPlayers = shuffled.map((name) => {
@@ -629,8 +643,7 @@
           target,
           cashedOut: false,
           cashoutMult: null,
-          win: 0,
-          isUser: false
+          win: 0
         };
       });
     }
@@ -639,24 +652,23 @@
       myBetsCountEl.textContent = STATE.myBets.length;
 
       if (STATE.activeTab === 'ALL') {
-        colHeader1.textContent = 'Pilot';
+        colHeader1.textContent = 'Player';
         document.getElementById('all-bets-summary').classList.remove('hidden');
 
-        const userEntries = [];
+        const currentPlayerEntries = [];
         STATE.panels.forEach((p) => {
           if (p.status === 'QUEUED' || p.status === 'ACTIVE' || p.status === 'CASHED_OUT') {
-            userEntries.push({
-              name: `You (Panel ${p.id + 1})`,
+            currentPlayerEntries.push({
+              name: STATE.playerName,
               bet: p.amount,
               cashedOut: p.status === 'CASHED_OUT',
               cashoutMult: p.cashedOutAt,
-              win: p.winAmount,
-              isUser: true
+              win: p.winAmount
             });
           }
         });
 
-        const allEntries = [...userEntries, ...STATE.simulatedPlayers];
+        const allEntries = [...currentPlayerEntries, ...STATE.simulatedPlayers];
         livePlayersCountEl.textContent = allEntries.length;
         activePilotsText.textContent = allEntries.length;
 
@@ -664,7 +676,6 @@
         totalPoolText.textContent = `${formatPTS(totalPool)} PTS`;
 
         allEntries.sort((a, b) => {
-          if (a.isUser !== b.isUser) return a.isUser ? -1 : 1;
           if (a.cashedOut !== b.cashedOut) return a.cashedOut ? -1 : 1;
           return b.bet - a.bet;
         });
@@ -672,9 +683,7 @@
         sidebarFeed.innerHTML = allEntries.map((item) => {
           const rowBg = item.cashedOut
             ? 'bg-emerald-500/12 border border-emerald-500/30'
-            : item.isUser
-              ? 'bg-sky-500/10 border border-sky-500/25'
-              : 'bg-[#181c27]/60 border border-transparent';
+            : 'bg-[#181c27]/60 border border-transparent';
 
           const multBadge = item.cashedOut
             ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono-num text-[11px] font-bold">${item.cashoutMult.toFixed(2)}x</span>`
@@ -684,13 +693,15 @@
             ? `<span class="text-emerald-400 font-mono-num font-bold text-xs">+${formatPTS(item.win)}</span>`
             : `<span class="text-gray-500 font-mono-num text-xs">0</span>`;
 
+          const initials = String(item.name || 'PL').replace(/[^a-zA-Z0-9]/g, '').slice(0, 2).toUpperCase() || 'PL';
+
           return `
             <div class="grid grid-cols-12 items-center px-2.5 py-1.5 rounded-xl text-xs ${rowBg}">
               <div class="col-span-5 flex items-center gap-1.5 truncate">
-                <span class="w-5 h-5 rounded-full ${item.isUser ? 'bg-sky-500 text-white' : 'bg-gray-700 text-gray-300'} text-[10px] font-bold flex items-center justify-center shrink-0">
-                  ${item.name.slice(0, 2).toUpperCase()}
+                <span class="w-5 h-5 rounded-full bg-gray-700 text-gray-200 text-[10px] font-bold flex items-center justify-center shrink-0">
+                  ${initials}
                 </span>
-                <span class="truncate font-semibold ${item.isUser ? 'text-sky-300' : 'text-gray-300'}">${item.name}</span>
+                <span class="truncate font-semibold text-gray-200">${item.name}</span>
               </div>
               <div class="col-span-3 text-right font-mono-num text-gray-300">${formatPTS(item.bet)}</div>
               <div class="col-span-2 text-center">${multBadge}</div>
@@ -810,7 +821,7 @@
         p.cashedOutAt = null;
         p.winAmount = 0;
         sound.playBetClick();
-        showToast(`Bet of ${formatPTS(p.amount)} PTS placed on Panel ${panelIndex + 1}`, 'info');
+        showToast(`${STATE.playerName}: ${formatPTS(p.amount)} PTS placed`, 'info');
         updatePanelButtonsUI();
         renderSidebar();
       } else if (p.status === 'QUEUED') {
@@ -851,7 +862,7 @@
         win: winPts
       });
 
-      showToast(`Cashed out @ ${mult.toFixed(2)}x! Won +${formatPTS(winPts)} PTS`, 'success');
+      showToast(`${STATE.playerName} cashed out @ ${mult.toFixed(2)}x (+${formatPTS(winPts)} PTS)`, 'success');
       updatePanelButtonsUI();
       renderSidebar();
     }
