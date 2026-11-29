@@ -124,7 +124,7 @@
       <div class="p-2.5 bg-[#191d28] border-b border-gray-800 flex items-center justify-between gap-2">
         <div class="grid grid-cols-2 bg-[#0f1118] p-1 rounded-xl w-full">
           <button id="tab-all-bets" class="py-1.5 px-3 rounded-lg text-xs font-bold bg-[#252a3a] text-white shadow transition">
-            All Bets (<span id="live-players-count">24</span>)
+            All Bets (<span id="live-players-count">0</span>)
           </button>
           <button id="tab-my-bets" class="py-1.5 px-3 rounded-lg text-xs font-bold text-gray-400 hover:text-white transition">
             My Bets (<span id="my-bets-count">0</span>)
@@ -133,7 +133,7 @@
       </div>
 
       <div id="all-bets-summary" class="px-3.5 py-2 bg-[#12151e] border-b border-gray-800/80 flex items-center justify-between text-xs">
-        <span class="text-gray-400">Active Pilots: <strong id="active-pilots-text" class="text-white">24</strong></span>
+        <span class="text-gray-400">Active Players: <strong id="active-pilots-text" class="text-white">0</strong></span>
         <span class="text-gray-400">Total Pool: <strong id="total-pool-text" class="text-emerald-400 font-mono-num">0 PTS</strong></span>
       </div>
 
@@ -300,20 +300,22 @@
     /**
      * AVIATOR VIRTUAL POINTS CRASH GAME
      * Purely virtual points (PTS) entertainment simulation.
-     * Uses existing points passed from the panel; grants no free/refill points.
+     * No real money or real-money transactions.
      */
 
-    function getPlayerName() {
+    function getRealPlayerName() {
       const params = new URLSearchParams(window.location.search);
       const raw = (
         params.get('user') ||
         params.get('username') ||
+        params.get('id') ||
         params.get('name') ||
         localStorage.getItem('userName') ||
         localStorage.getItem('username') ||
+        localStorage.getItem('userId') ||
         'Player'
       ).trim();
-      return raw ? raw.slice(0, 20) : 'Player';
+      return raw ? raw.slice(0, 22) : 'Player';
     }
 
     function getInitialPoints() {
@@ -491,10 +493,10 @@
     const sound = new SoundEngine();
 
     // ==========================================
-    // 2. GAME STATE & CONFIGURATION
+    // 2. GAME STATE & DYNAMIC NAME GENERATOR (700-850 PLAYERS)
     // ==========================================
     const STATE = {
-      playerName: getPlayerName(),
+      playerName: getRealPlayerName(),
       balance: getInitialPoints(),
       phase: 'WAITING',
       multiplier: 1.00,
@@ -530,14 +532,50 @@
       particles: []
     };
 
-    const PLAYER_NAMES = [
-      'Aarav_S', 'RohanK', 'Vikram_99', 'Kabir_V', 'Devansh',
-      'Arjun_M', 'Nikhil_P', 'Siddharth', 'Karan_07', 'Harsh_T',
-      'Ananya_R', 'Priya_S', 'Neha_V', 'Pooja_M', 'Riya_K',
-      'Aman_J', 'Varun_D', 'Yash_G', 'Sahil_B', 'Tushar_N',
-      'Ishaan_C', 'Manav_L', 'Deepak_W', 'Rahul_Z', 'Sneha_A',
-      'Kunal_E', 'Pratik_H', 'Saurabh'
+    const FIRST_NAMES = [
+      'Aarav', 'Rohan', 'Vikram', 'Kabir', 'Devansh', 'Arjun', 'Nikhil', 'Siddharth',
+      'Karan', 'Harsh', 'Ananya', 'Priya', 'Neha', 'Pooja', 'Riya', 'Aman',
+      'Varun', 'Yash', 'Sahil', 'Tushar', 'Ishaan', 'Manav', 'Deepak', 'Rahul',
+      'Sneha', 'Kunal', 'Pratik', 'Saurabh', 'Aditya', 'Ankit', 'Akash', 'Ramesh',
+      'Suresh', 'Mohit', 'Rajat', 'Gaurav', 'Pankaj', 'Nitin', 'Vivek', 'Tarun',
+      'Divya', 'Kavita', 'Megha', 'Shruti', 'Simran', 'Kajal', 'Nidhi', 'Tanvi',
+      'Ritu', 'Payal', 'Abhishek', 'Ashish', 'Himanshu', 'Mayank', 'Pranav', 'Sumit'
     ];
+
+    const NAME_TAILS = [
+      '07', '11', '21', '45', '77', '88', '99', '101', '202', '303', '786',
+      '_k', '_s', '_r', '_v', '_m', '_p', '_pro', '_x', '_in', '_vip', '01', '24', '90'
+    ];
+
+    function generateDynamicPlayerNames(count) {
+      const used = new Set([STATE.playerName.toLowerCase()]);
+      const names = [];
+      let safety = 0;
+
+      while (names.length < count && safety < count * 5) {
+        safety++;
+        const fn = FIRST_NAMES[Math.floor(Math.random() * FIRST_NAMES.length)];
+        const style = Math.floor(Math.random() * 4);
+        let candidate = fn;
+
+        if (style === 1) {
+          const tail = NAME_TAILS[Math.floor(Math.random() * NAME_TAILS.length)];
+          candidate = `${fn}${tail}`;
+        } else if (style === 2) {
+          const fn2 = FIRST_NAMES[Math.floor(Math.random() * FIRST_NAMES.length)];
+          candidate = `${fn}_${fn2[0]}${Math.floor(Math.random() * 99)}`;
+        } else if (style === 3) {
+          candidate = `${fn}${Math.floor(10 + Math.random() * 989)}`;
+        }
+
+        const key = candidate.toLowerCase();
+        if (!used.has(key)) {
+          used.add(key);
+          names.push(candidate);
+        }
+      }
+      return names;
+    }
 
     // ==========================================
     // 3. DOM ELEMENT REFERENCES
@@ -627,23 +665,25 @@
     }
 
     // ==========================================
-    // 5. LIVE PLAYERS & SIDEBAR FEED
+    // 5. ROUND PLAYERS (700-850) & SIDEBAR FEED
     // ==========================================
-    function generateSimulatedPlayers() {
-      const count = 18 + Math.floor(Math.random() * 10);
-      const shuffled = [...PLAYER_NAMES].sort(() => 0.5 - Math.random()).slice(0, count);
-      const betPresets = [50, 100, 150, 200, 250, 300, 500, 750, 1000, 1500, 2000];
+    function generateRoundPlayers() {
+      // Har round mein ~700 se 850 players ke beech random count
+      const totalCount = 700 + Math.floor(Math.random() * 151);
+      const dynamicNames = generateDynamicPlayerNames(totalCount);
+      const betPresets = [50, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000];
 
-      STATE.simulatedPlayers = shuffled.map((name) => {
+      STATE.simulatedPlayers = dynamicNames.map((name) => {
         const bet = betPresets[Math.floor(Math.random() * betPresets.length)];
-        const target = +(1.15 + Math.pow(Math.random(), 2.2) * 8.5).toFixed(2);
+        const target = +(1.15 + Math.pow(Math.random(), 2.3) * 9.5).toFixed(2);
         return {
           name,
           bet,
           target,
           cashedOut: false,
           cashoutMult: null,
-          win: 0
+          win: 0,
+          isRealPlayer: false
         };
       });
     }
@@ -655,32 +695,38 @@
         colHeader1.textContent = 'Player';
         document.getElementById('all-bets-summary').classList.remove('hidden');
 
-        const currentPlayerEntries = [];
+        const realPlayerEntries = [];
         STATE.panels.forEach((p) => {
           if (p.status === 'QUEUED' || p.status === 'ACTIVE' || p.status === 'CASHED_OUT') {
-            currentPlayerEntries.push({
+            realPlayerEntries.push({
               name: STATE.playerName,
               bet: p.amount,
               cashedOut: p.status === 'CASHED_OUT',
               cashoutMult: p.cashedOutAt,
-              win: p.winAmount
+              win: p.winAmount,
+              isRealPlayer: true
             });
           }
         });
 
-        const allEntries = [...currentPlayerEntries, ...STATE.simulatedPlayers];
+        const allEntries = [...realPlayerEntries, ...STATE.simulatedPlayers];
         livePlayersCountEl.textContent = allEntries.length;
         activePilotsText.textContent = allEntries.length;
 
         const totalPool = allEntries.reduce((sum, item) => sum + item.bet, 0);
         totalPoolText.textContent = `${formatPTS(totalPool)} PTS`;
 
+        // Real player entries ko sabse upar rakho taaki apna naam aasani se dikhe, phir cashed out, phir bet size
         allEntries.sort((a, b) => {
+          if (a.isRealPlayer !== b.isRealPlayer) return a.isRealPlayer ? -1 : 1;
           if (a.cashedOut !== b.cashedOut) return a.cashedOut ? -1 : 1;
           return b.bet - a.bet;
         });
 
-        sidebarFeed.innerHTML = allEntries.map((item) => {
+        // Smooth UI rendering ke liye top 120 rows render karein (total count 700-850 hi rahega)
+        const visibleRows = allEntries.slice(0, 120);
+
+        sidebarFeed.innerHTML = visibleRows.map((item) => {
           const rowBg = item.cashedOut
             ? 'bg-emerald-500/12 border border-emerald-500/30'
             : 'bg-[#181c27]/60 border border-transparent';
@@ -880,7 +926,7 @@
       overlayFlying.classList.add('hidden');
       overlayCrashed.classList.add('hidden');
 
-      generateSimulatedPlayers();
+      generateRoundPlayers();
       updatePanelButtonsUI();
       renderSidebar();
     }
@@ -1158,6 +1204,8 @@
     // ==========================================
     // 9. MAIN ANIMATION LOOP
     // ==========================================
+    let lastSidebarRender = 0;
+
     function gameLoop(now) {
       if (STATE.phase === 'WAITING') {
         const elapsed = now - STATE.waitStartTime;
@@ -1198,7 +1246,8 @@
           });
 
           updatePanelButtonsUI();
-          if (botCashedOutThisFrame && STATE.activeTab === 'ALL') {
+          if (botCashedOutThisFrame && STATE.activeTab === 'ALL' && now - lastSidebarRender > 220) {
+            lastSidebarRender = now;
             renderSidebar();
           }
         }
@@ -1217,6 +1266,10 @@
       if (event.data && typeof event.data.points === 'number') {
         STATE.balance = persistPoints(event.data.points);
         updateBalanceUI();
+      }
+      if (event.data && typeof event.data.user === 'string' && event.data.user.trim()) {
+        STATE.playerName = event.data.user.trim().slice(0, 22);
+        renderSidebar();
       }
     });
 
