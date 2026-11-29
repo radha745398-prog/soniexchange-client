@@ -37,6 +37,32 @@
         .top-frame-title {
             color: #cbd5e1;
             letter-spacing: 0.3px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .top-right-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .sound-toggle-btn {
+            background: #0f2533;
+            color: #7dd3fc;
+            border: 1px solid #2b4c5e;
+            border-radius: 4px;
+            padding: 2px 8px;
+            font-size: 11px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .sound-toggle-btn.muted {
+            background: #2a1218;
+            color: #fda4af;
+            border-color: #7f1d1d;
         }
 
         .exit-btn {
@@ -66,7 +92,19 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 14px;
+            gap: 12px;
+        }
+
+        .dx-splash-gem {
+            width: 56px;
+            height: 56px;
+            filter: drop-shadow(0 0 18px rgba(56, 189, 248, 0.8));
+            animation: gemPulse 1.4s ease-in-out infinite;
+        }
+
+        @keyframes gemPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
         }
 
         .dx-splash-logo {
@@ -74,10 +112,9 @@
             font-weight: 900;
             font-style: italic;
             letter-spacing: 1.5px;
-            background: linear-gradient(90deg, #60a5fa 0%, #2563eb 55%, #38bdf8 100%);
+            background: linear-gradient(90deg, #7dd3fc 0%, #38bdf8 50%, #2563eb 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
-            text-shadow: 0 0 24px rgba(59, 130, 246, 0.45);
         }
 
         .dx-spinner {
@@ -229,11 +266,9 @@
         }
 
         .dx-wait-diamond {
-            width: 34px;
-            height: 34px;
-            background: linear-gradient(135deg, #38bdf8, #2563eb 65%, #1d4ed8);
-            clip-path: polygon(50% 0%, 100% 35%, 80% 100%, 20% 100%, 0% 35%);
-            box-shadow: 0 0 18px rgba(56, 189, 248, 0.7);
+            font-size: 32px;
+            line-height: 1;
+            filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.85));
         }
 
         .dx-wait-label {
@@ -466,7 +501,7 @@
             flex-shrink: 0;
         }
 
-        /* Cashback Popup Modal (Screenshot 3 style) */
+        /* Cashback Popup Modal */
         #cashback-modal {
             position: fixed;
             inset: 0;
@@ -494,16 +529,16 @@
         }
 
         .cb-badge-icon {
-            width: 44px;
-            height: 44px;
+            width: 48px;
+            height: 48px;
             margin: 0 auto 10px;
             border-radius: 999px;
-            background: radial-gradient(circle, #7dd3fc 0%, #2563eb 75%);
+            background: radial-gradient(circle, #bae6fd 0%, #2563eb 75%);
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 20px;
-            box-shadow: 0 0 18px rgba(56, 189, 248, 0.65);
+            font-size: 24px;
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.75);
         }
 
         .cb-sub {
@@ -599,12 +634,29 @@
 
     <!-- Top Strip -->
     <div class="top-frame-bar">
-        <span class="top-frame-title">DiamondX</span>
-        <a id="dx-exit-link" href="/dashboard" class="exit-btn">EXIT</a>
+        <span class="top-frame-title">💎 DiamondX</span>
+        <div class="top-right-actions">
+            <button type="button" id="sound-toggle-btn" class="sound-toggle-btn">🔊 Sound ON</button>
+            <a id="dx-exit-link" href="/dashboard" class="exit-btn">EXIT</a>
+        </div>
     </div>
 
     <!-- Step 1: Connecting Screen -->
     <div id="connecting-screen">
+        <svg class="dx-splash-gem" viewBox="0 0 64 64">
+            <defs>
+                <linearGradient id="splashGemGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#e0f2fe"/>
+                    <stop offset="40%" stop-color="#38bdf8"/>
+                    <stop offset="100%" stop-color="#1d4ed8"/>
+                </linearGradient>
+            </defs>
+            <polygon points="18,10 46,10 58,25 32,56 6,25" fill="url(#splashGemGrad)" stroke="#bae6fd" stroke-width="2.2"/>
+            <polygon points="18,10 46,10 39,25 25,25" fill="#ffffff" opacity="0.45"/>
+            <polyline points="6,25 58,25" fill="none" stroke="#e0f2fe" stroke-width="1.6"/>
+            <line x1="25" y1="25" x2="32" y2="56" stroke="#93c5fd" stroke-width="1.4"/>
+            <line x1="39" y1="25" x2="32" y2="56" stroke="#93c5fd" stroke-width="1.4"/>
+        </svg>
         <div class="dx-splash-logo">DIAMONDX</div>
         <div class="dx-spinner"></div>
         <div class="dx-connect-text">Connecting to game..</div>
@@ -613,7 +665,7 @@
     <!-- Step 2: Cashback Popup Modal Before Lobby -->
     <div id="cashback-modal">
         <div class="cb-card">
-            <div class="cb-badge-icon">★</div>
+            <div class="cb-badge-icon">💎</div>
             <div class="cb-sub">Cash Back Is On</div>
             <div class="cb-heading">Get up to 5% of your losses back</div>
             <div class="cb-desc">Every bet earns points. More points this month - a higher level and more cash back.</div>
@@ -637,7 +689,7 @@
     <!-- Main Game UI -->
     <header class="dx-header">
         <div class="dx-brand">
-            <span>DIAMONDX</span>
+            <span>💎 DIAMONDX</span>
         </div>
         <div class="dx-right-hud">
             <button type="button" id="open-cb-pill" class="dx-cashback-pill">CASHBACK Up to 5%</button>
@@ -653,7 +705,7 @@
         <canvas id="dx-canvas"></canvas>
         <div class="dx-center-overlay">
             <div id="dx-wait-box" class="dx-wait-box">
-                <div class="dx-wait-diamond"></div>
+                <div class="dx-wait-diamond">💎</div>
                 <div id="dx-wait-text" class="dx-wait-label">WAITING FOR NEXT ROUND</div>
                 <div class="dx-progress-track">
                     <div id="dx-progress-fill" class="dx-progress-fill"></div>
@@ -734,6 +786,137 @@
 
     <script>
         (function () {
+            // Web Audio Sound Engine (Bet, Cash Out, Flight Pulse, Crash Boom)
+            let soundEnabled = true;
+            let audioCtx = null;
+            let lastFlightPulseAt = 0;
+
+            const soundBtn = document.getElementById('sound-toggle-btn');
+
+            function ensureAudio() {
+                if (!soundEnabled) return null;
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!Ctx) return null;
+                if (!audioCtx) {
+                    audioCtx = new Ctx();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(() => {});
+                }
+                return audioCtx;
+            }
+
+            function playBetSound() {
+                const ctx = ensureAudio();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(520, now);
+                osc.frequency.exponentialRampToValueAtTime(840, now + 0.09);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.12);
+            }
+
+            function playCashOutSound() {
+                const ctx = ensureAudio();
+                if (!ctx) return;
+                const notes = [587.33, 783.99, 1046.5];
+                notes.forEach((freq, idx) => {
+                    const start = ctx.currentTime + idx * 0.065;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, start);
+                    gain.gain.setValueAtTime(0.16, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.24);
+                });
+            }
+
+            function playFlightPulse(mult) {
+                if (!soundEnabled) return;
+                const nowMs = performance.now();
+                if (nowMs - lastFlightPulseAt < 260) return;
+                lastFlightPulseAt = nowMs;
+
+                const ctx = ensureAudio();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                const baseFreq = Math.min(620, 210 + (mult - 1) * 75);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(baseFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.12, now + 0.06);
+                gain.gain.setValueAtTime(0.035, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.075);
+            }
+
+            function playCrashSound() {
+                const ctx = ensureAudio();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+
+                // Low crash thud
+                const osc = ctx.createOscillator();
+                const oscGain = ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(165, now);
+                osc.frequency.exponentialRampToValueAtTime(38, now + 0.45);
+                oscGain.gain.setValueAtTime(0.24, now);
+                oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+                osc.connect(oscGain);
+                oscGain.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.5);
+
+                // Noise burst for crash effect
+                const bufferSize = Math.floor(ctx.sampleRate * 0.35);
+                const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                const data = noiseBuffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+                }
+                const noise = ctx.createBufferSource();
+                noise.buffer = noiseBuffer;
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(950, now);
+                const nGain = ctx.createGain();
+                nGain.gain.setValueAtTime(0.18, now);
+                nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                noise.connect(filter);
+                filter.connect(nGain);
+                nGain.connect(ctx.destination);
+                noise.start(now);
+            }
+
+            soundBtn.addEventListener('click', () => {
+                soundEnabled = !soundEnabled;
+                if (soundEnabled) {
+                    soundBtn.textContent = '🔊 Sound ON';
+                    soundBtn.classList.remove('muted');
+                    ensureAudio();
+                    playBetSound();
+                } else {
+                    soundBtn.textContent = '🔇 Muted';
+                    soundBtn.classList.add('muted');
+                }
+            });
+
             const params = new URLSearchParams(window.location.search);
             const clientUser = (params.get('user') || 'Client').trim() || 'Client';
             const parsedPoints = Number(params.get('points'));
@@ -765,6 +948,8 @@
 
             gotItBtn.addEventListener('click', () => {
                 cashbackModal.classList.remove('show');
+                ensureAudio();
+                playBetSound();
             });
 
             detailsBtn.addEventListener('click', () => {
@@ -863,6 +1048,7 @@
                     mBtn.addEventListener('click', () => {
                         panel.querySelectorAll('.mode-btn').forEach(x => x.classList.remove('active'));
                         mBtn.classList.add('active');
+                        playBetSound();
                     });
                 });
 
@@ -872,6 +1058,7 @@
                         const nextVal = Math.max(1, (Number(input.value) || 25) + delta);
                         input.value = nextVal;
                         syncSlotButtons(currentMult);
+                        playBetSound();
                     });
                 });
 
@@ -879,6 +1066,7 @@
                     prBtn.addEventListener('click', () => {
                         input.value = Number(prBtn.getAttribute('data-val')) || 25;
                         syncSlotButtons(currentMult);
+                        playBetSound();
                     });
                 });
 
@@ -894,6 +1082,7 @@
                         s.state = 'CASHED';
                         s.winAmount = payout;
                         s.cashMult = currentMult;
+                        playCashOutSound();
                         renderBalance();
                         syncSlotButtons(currentMult);
                         renderBetsTable();
@@ -910,6 +1099,7 @@
                         s.winAmount = 0;
                         s.cashMult = 0;
                         s.state = phase === 'WAITING' ? 'ACTIVE' : 'QUEUED';
+                        playBetSound();
                         renderBalance();
                         syncSlotButtons(currentMult);
                         renderBetsTable();
@@ -1031,7 +1221,6 @@
                 ctx.translate(x, y);
                 ctx.rotate(angleRad);
 
-                // Propeller aircraft (distinct blue livery for DiamondX)
                 ctx.fillStyle = '#2563eb';
                 ctx.strokeStyle = '#bfdbfe';
                 ctx.lineWidth = 1.4;
@@ -1045,7 +1234,6 @@
                 ctx.fill();
                 ctx.stroke();
 
-                // Top & bottom wings
                 ctx.fillStyle = '#3b82f6';
                 ctx.beginPath();
                 ctx.moveTo(-4, -3);
@@ -1063,7 +1251,6 @@
                 ctx.fill();
                 ctx.stroke();
 
-                // Tail
                 ctx.fillStyle = '#60a5fa';
                 ctx.beginPath();
                 ctx.moveTo(-18, 0);
@@ -1080,7 +1267,6 @@
                 const h = canvas.clientHeight;
                 ctx.clearRect(0, 0, w, h);
 
-                // Radial background beams
                 const cx = w * 0.5;
                 const cy = h * 0.45;
                 const rays = 14;
@@ -1109,7 +1295,6 @@
                 const ctrlX = startX + (endX - startX) * 0.55;
                 const ctrlY = startY;
 
-                // Area fill under curve
                 const grad = ctx.createLinearGradient(0, endY, 0, startY);
                 grad.addColorStop(0, 'rgba(59, 130, 246, 0.45)');
                 grad.addColorStop(1, 'rgba(37, 99, 235, 0.04)');
@@ -1122,7 +1307,6 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // Curve stroke
                 ctx.strokeStyle = isCrashed ? '#f87171' : '#38bdf8';
                 ctx.lineWidth = 3.5;
                 ctx.beginPath();
@@ -1141,7 +1325,6 @@
                 phaseStart = performance.now();
                 roundBots = buildRoundBots();
 
-                // Promote queued bets to active
                 [1, 2].forEach(p => {
                     if (slots[p].state === 'QUEUED') {
                         slots[p].state = 'ACTIVE';
@@ -1164,7 +1347,6 @@
                 isCrashed = false;
                 currentMult = 1.0;
                 phaseStart = performance.now();
-                // Random crash between 1.15x and 8.5x
                 crashPoint = Number((1.15 + Math.pow(Math.random(), 2.2) * 7.5).toFixed(2));
                 waitBox.style.display = 'none';
                 multEl.style.display = 'block';
@@ -1178,12 +1360,12 @@
                 currentMult = crashPoint;
                 multEl.textContent = crashPoint.toFixed(2) + 'x';
                 multEl.classList.add('crashed');
+                playCrashSound();
 
                 historyList.unshift(crashPoint);
                 if (historyList.length > 24) historyList.pop();
                 renderHistory();
 
-                // Save previous round bets & user history
                 const currentAll = [];
                 [1, 2].forEach(p => {
                     const s = slots[p];
@@ -1242,6 +1424,7 @@
                     const nextMult = Number((1 + Math.pow(elapsedSec * 0.42, 1.35)).toFixed(2));
                     currentMult = Math.max(1.0, nextMult);
                     multEl.textContent = currentMult.toFixed(2) + 'x';
+                    playFlightPulse(currentMult);
                     const p01 = Math.min(1, (currentMult - 1) / 4);
                     drawStage(p01);
                     syncSlotButtons(currentMult);
