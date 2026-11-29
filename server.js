@@ -719,6 +719,11 @@ app.get('/aviator.html', (req, res) => {
     res.sendFile(path.join(__dirname, 'aviator.html'));
 });
 
+// DIAMONDX CRASH GAME PAGE
+app.get('/diamondx.html', (req, res) => {
+    res.sendFile(path.join(__dirname, 'diamondx.html'));
+});
+
 // SWITCH TO CLIENT
 app.get('/switch-to-client', (req, res) => {
     const targetUser = req.query.user || 'Client';
