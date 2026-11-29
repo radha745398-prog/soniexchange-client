@@ -287,46 +287,65 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                         <svg class="poster-bg" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice">
                             <defs>
                                 <linearGradient id="dmBg" x1="0" y1="0" x2="1" y2="1">
-                                    <stop offset="0%" stop-color="#051329"/>
-                                    <stop offset="55%" stop-color="#0d3b75"/>
-                                    <stop offset="100%" stop-color="#040b18"/>
+                                    <stop offset="0%" stop-color="#041024"/>
+                                    <stop offset="50%" stop-color="#0b3b78"/>
+                                    <stop offset="100%" stop-color="#040c1a"/>
                                 </linearGradient>
                                 <linearGradient id="dmGem" x1="0" y1="0" x2="1" y2="1">
                                     <stop offset="0%" stop-color="#7dd3fc"/>
-                                    <stop offset="50%" stop-color="#2563eb"/>
-                                    <stop offset="100%" stop-color="#1e1b4b"/>
+                                    <stop offset="45%" stop-color="#2563eb"/>
+                                    <stop offset="100%" stop-color="#172554"/>
                                 </linearGradient>
                             </defs>
                             <rect width="240" height="160" fill="url(#dmBg)"/>
-                            <polygon points="155,24 195,55 175,118 135,118 115,55" fill="url(#dmGem)" opacity="0.88"/>
-                            <polygon points="155,24 155,118 115,55" fill="#bae6fd" opacity="0.35"/>
-                            <path d="M24 128 L96 86 L132 96 L210 38" fill="none" stroke="#38bdf8" stroke-width="3"/>
-                            <circle cx="210" cy="38" r="5" fill="#fff"/>
-                            <text x="10" y="96" fill="#ffffff" font-family="Arial Black, sans-serif" font-style="italic" font-size="25" letter-spacing="0.5">DIAMONDX</text>
-                            <text x="12" y="114" fill="#67e8f9" font-family="Arial, sans-serif" font-weight="bold" font-size="11" letter-spacing="1">PREMIUM CRASH</text>
+                            <!-- Faceted Diamond -->
+                            <polygon points="168,18 206,48 184,116 146,116 124,48" fill="url(#dmGem)" stroke="#93c5fd" stroke-width="1.5"/>
+                            <polygon points="168,18 168,116 124,48" fill="#e0f2fe" opacity="0.32"/>
+                            <polyline points="124,48 206,48" fill="none" stroke="#bae6fd" stroke-width="1.5"/>
+                            <!-- Trajectory & Plane -->
+                            <path d="M18 130 Q 108 92 188 32" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="4 3"/>
+                            <g transform="translate(184,28) rotate(-28)">
+                                <polygon points="-14,0 14,-3 18,0 14,3" fill="#ffffff"/>
+                                <polygon points="-4,0 -10,-11 2,-2" fill="#7dd3fc"/>
+                                <polygon points="-4,0 -10,11 2,2" fill="#38bdf8"/>
+                            </g>
+                            <!-- Sparkles -->
+                            <circle cx="136" cy="136" r="2.2" fill="#7dd3fc"/>
+                            <circle cx="172" cy="142" r="1.8" fill="#bae6fd"/>
+                            <circle cx="204" cy="128" r="2.5" fill="#38bdf8"/>
+                            <!-- Bold Title -->
+                            <text x="8" y="88" fill="#ffffff" font-family="Arial Black, sans-serif" font-style="italic" font-weight="900" font-size="29" stroke="#030712" stroke-width="1.2">DIAMONDX</text>
+                            <text x="10" y="106" fill="#38bdf8" font-family="Arial Black, sans-serif" font-weight="bold" font-size="12" letter-spacing="0.8">PREMIUM CRASH</text>
                         </svg>
                     </button>
 
-                    <!-- 2. VIMAN 2.03x -->
+                    <!-- 2. VIMAN -->
                     <button type="button" data-crash-game="VIMAN" class="arcade-poster">
                         <svg class="poster-bg" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice">
                             <defs>
                                 <linearGradient id="vmBg" x1="0" y1="1" x2="1" y2="0">
-                                    <stop offset="0%" stop-color="#180408"/>
-                                    <stop offset="60%" stop-color="#5c0918"/>
-                                    <stop offset="100%" stop-color="#991b1b"/>
+                                    <stop offset="0%" stop-color="#140306"/>
+                                    <stop offset="55%" stop-color="#4c0814"/>
+                                    <stop offset="100%" stop-color="#7f1d1d"/>
                                 </linearGradient>
-                                <linearGradient id="vmCurve" x1="0" y1="1" x2="1" y2="0">
-                                    <stop offset="0%" stop-color="#991b1b" stop-opacity="0.2"/>
-                                    <stop offset="100%" stop-color="#ef4444" stop-opacity="0.85"/>
+                                <linearGradient id="vmArea" x1="0" y1="1" x2="1" y2="0">
+                                    <stop offset="0%" stop-color="#991b1b" stop-opacity="0.15"/>
+                                    <stop offset="100%" stop-color="#ef4444" stop-opacity="0.75"/>
                                 </linearGradient>
                             </defs>
                             <rect width="240" height="160" fill="url(#vmBg)"/>
-                            <path d="M0 160 Q 115 148 212 36 L212 160 Z" fill="url(#vmCurve)"/>
-                            <path d="M8 152 Q 118 142 210 38" fill="none" stroke="#f87171" stroke-width="4"/>
-                            <polygon points="205,33 220,30 214,45" fill="#fca5a5"/>
-                            <text x="95" y="42" fill="#ffffff" font-family="Arial, sans-serif" font-style="italic" font-weight="bold" font-size="24">Viman</text>
-                            <text x="108" y="62" fill="#fecaca" font-family="Arial, sans-serif" font-weight="bold" font-size="15">2.03x</text>
+                            <!-- Multiplier Graph -->
+                            <path d="M0 160 Q 112 146 196 54 L196 160 Z" fill="url(#vmArea)"/>
+                            <path d="M4 154 Q 114 142 194 56" fill="none" stroke="#f87171" stroke-width="3.5"/>
+                            <!-- Red Plane on Curve -->
+                            <g transform="translate(194,54) rotate(-32)">
+                                <polygon points="-16,0 16,-3 20,0 16,3" fill="#ef4444" stroke="#fecaca" stroke-width="1"/>
+                                <polygon points="-4,0 -11,-12 3,-2" fill="#dc2626"/>
+                                <polygon points="-4,0 -11,12 3,2" fill="#b91c1c"/>
+                            </g>
+                            <!-- Large Viman + Multiplier -->
+                            <text x="118" y="36" text-anchor="middle" fill="#ffffff" font-family="Georgia, serif" font-style="italic" font-weight="bold" font-size="27">Viman</text>
+                            <text x="118" y="56" text-anchor="middle" fill="#fecaca" font-family="Arial Black, sans-serif" font-weight="bold" font-size="16">1.64x</text>
                         </svg>
                     </button>
 
@@ -335,19 +354,26 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                         <svg class="poster-bg" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice">
                             <defs>
                                 <linearGradient id="jxBg" x1="0" y1="0" x2="1" y2="1">
-                                    <stop offset="0%" stop-color="#070d19"/>
-                                    <stop offset="60%" stop-color="#132238"/>
-                                    <stop offset="100%" stop-color="#060911"/>
+                                    <stop offset="0%" stop-color="#050914"/>
+                                    <stop offset="55%" stop-color="#0f1e36"/>
+                                    <stop offset="100%" stop-color="#050811"/>
                                 </linearGradient>
                             </defs>
                             <rect width="240" height="160" fill="url(#jxBg)"/>
-                            <circle cx="48" cy="30" r="1.5" fill="#fff" opacity="0.7"/>
-                            <circle cx="195" cy="24" r="2" fill="#7dd3fc" opacity="0.8"/>
-                            <circle cx="176" cy="52" r="1.2" fill="#fff" opacity="0.6"/>
-                            <polygon points="44,92 168,36 144,64 184,54 82,102 108,108 56,112" fill="#e2e8f0"/>
-                            <polygon points="44,92 168,36 144,64" fill="#38bdf8" opacity="0.7"/>
-                            <line x1="18" y1="114" x2="54" y2="96" stroke="#f97316" stroke-width="3"/>
-                            <text x="102" y="136" fill="#ffffff" font-family="Arial Black, sans-serif" font-style="italic" font-size="31" stroke="#0f172a" stroke-width="1.2">JetX</text>
+                            <circle cx="38" cy="24" r="1.5" fill="#e2e8f0" opacity="0.75"/>
+                            <circle cx="206" cy="22" r="2" fill="#7dd3fc" opacity="0.85"/>
+                            <circle cx="182" cy="46" r="1.3" fill="#fff" opacity="0.6"/>
+                            <!-- Fighter Jet Artwork -->
+                            <g transform="translate(118,64) rotate(-22)">
+                                <polygon points="-56,0 44,-6 62,0 44,6 -56,5" fill="#f1f5f9"/>
+                                <polygon points="-16,-4 12,-34 22,-4" fill="#cbd5e1"/>
+                                <polygon points="-24,4 16,32 28,4" fill="#94a3b8"/>
+                                <polygon points="-54,0 -68,-14 -44,0" fill="#38bdf8"/>
+                                <polygon points="6,-5 22,-7 14,-2" fill="#0284c7"/>
+                                <polygon points="-56,0 -76,-4 -72,0 -76,4" fill="#fb923c"/>
+                            </g>
+                            <!-- Large JetX Title -->
+                            <text x="122" y="136" fill="#ffffff" font-family="Arial Black, sans-serif" font-style="italic" font-weight="900" font-size="35" stroke="#090d16" stroke-width="1.5">JetX</text>
                         </svg>
                     </button>
 
@@ -355,22 +381,39 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                     <button type="button" data-crash-game="TRAINX" class="arcade-poster">
                         <svg class="poster-bg" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice">
                             <defs>
-                                <linearGradient id="txBg" x1="0" y1="0" x2="1" y2="1">
-                                    <stop offset="0%" stop-color="#3b1808"/>
-                                    <stop offset="55%" stop-color="#78350f"/>
-                                    <stop offset="100%" stop-color="#271005"/>
+                                <linearGradient id="txSky" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#451a03"/>
+                                    <stop offset="65%" stop-color="#9a3412"/>
+                                    <stop offset="100%" stop-color="#291206"/>
                                 </linearGradient>
                             </defs>
-                            <rect width="240" height="160" fill="url(#txBg)"/>
-                            <rect x="0" y="128" width="240" height="32" fill="#1c1917"/>
-                            <line x1="0" y1="133" x2="240" y2="133" stroke="#d97706" stroke-width="2.5"/>
-                            <rect x="52" y="74" width="136" height="52" rx="6" fill="#991b1b" stroke="#fbbf24" stroke-width="2"/>
-                            <rect x="158" y="48" width="18" height="28" fill="#451a03"/>
-                            <circle cx="167" cy="36" r="10" fill="#fde68a" opacity="0.35"/>
-                            <circle cx="82" cy="126" r="11" fill="#111827" stroke="#f59e0b" stroke-width="2.5"/>
-                            <circle cx="122" cy="126" r="11" fill="#111827" stroke="#f59e0b" stroke-width="2.5"/>
-                            <circle cx="162" cy="126" r="11" fill="#111827" stroke="#f59e0b" stroke-width="2.5"/>
-                            <text x="12" y="36" fill="#ffffff" font-family="Arial Black, sans-serif" font-size="24">Train<tspan fill="#ef4444">X</tspan></text>
+                            <rect width="240" height="160" fill="url(#txSky)"/>
+                            <!-- TrainX Header -->
+                            <text x="10" y="34" fill="#ffffff" font-family="Arial Black, sans-serif" font-weight="900" font-size="27" stroke="#1c1917" stroke-width="1">Train<tspan fill="#ef4444">X</tspan></text>
+                            <!-- Track -->
+                            <rect x="0" y="132" width="240" height="28" fill="#1c1917"/>
+                            <line x1="0" y1="135" x2="240" y2="135" stroke="#f59e0b" stroke-width="2.5"/>
+                            <!-- Coaches -->
+                            <rect x="14" y="88" width="54" height="36" rx="4" fill="#b45309" stroke="#fde68a" stroke-width="1.5"/>
+                            <rect x="21" y="95" width="11" height="11" rx="1.5" fill="#fef3c7"/>
+                            <rect x="36" y="95" width="11" height="11" rx="1.5" fill="#fef3c7"/>
+                            <rect x="51" y="95" width="11" height="11" rx="1.5" fill="#fef3c7"/>
+                            <rect x="74" y="88" width="54" height="36" rx="4" fill="#991b1b" stroke="#fde68a" stroke-width="1.5"/>
+                            <rect x="81" y="95" width="11" height="11" rx="1.5" fill="#fef3c7"/>
+                            <rect x="96" y="95" width="11" height="11" rx="1.5" fill="#fef3c7"/>
+                            <rect x="111" y="95" width="11" height="11" rx="1.5" fill="#fef3c7"/>
+                            <!-- Locomotive Engine -->
+                            <rect x="134" y="76" width="76" height="48" rx="6" fill="#dc2626" stroke="#fbbf24" stroke-width="1.8"/>
+                            <rect x="184" y="50" width="16" height="28" fill="#292524"/>
+                            <circle cx="192" cy="39" r="8" fill="#f5f5f4" opacity="0.55"/>
+                            <circle cx="204" cy="27" r="11" fill="#f5f5f4" opacity="0.35"/>
+                            <!-- Wheels -->
+                            <circle cx="34" cy="129" r="8" fill="#090d16" stroke="#fbbf24" stroke-width="2"/>
+                            <circle cx="56" cy="129" r="8" fill="#090d16" stroke="#fbbf24" stroke-width="2"/>
+                            <circle cx="92" cy="129" r="8" fill="#090d16" stroke="#fbbf24" stroke-width="2"/>
+                            <circle cx="114" cy="129" r="8" fill="#090d16" stroke="#fbbf24" stroke-width="2"/>
+                            <circle cx="152" cy="129" r="9" fill="#090d16" stroke="#fbbf24" stroke-width="2"/>
+                            <circle cx="188" cy="129" r="9" fill="#090d16" stroke="#fbbf24" stroke-width="2"/>
                         </svg>
                     </button>
 
@@ -378,16 +421,25 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                     <a href="${aviatorHref}" id="aviator-play-btn" class="arcade-poster">
                         <svg class="poster-bg" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice">
                             <defs>
-                                <radialGradient id="avGlow" cx="65%" cy="45%" r="65%">
+                                <radialGradient id="avGlow" cx="62%" cy="42%" r="68%">
                                     <stop offset="0%" stop-color="#dc2626"/>
                                     <stop offset="55%" stop-color="#5c0b14"/>
-                                    <stop offset="100%" stop-color="#140306"/>
+                                    <stop offset="100%" stop-color="#120205"/>
                                 </radialGradient>
                             </defs>
                             <rect width="240" height="160" fill="url(#avGlow)"/>
-                            <path d="M0 155 Q 110 135 205 32" fill="none" stroke="#fb7185" stroke-width="3" stroke-dasharray="5 4"/>
-                            <path d="M58 76 L192 26 L152 62 L188 68 L92 92 L114 106 L74 104 Z" fill="#e11d48" stroke="#fecdd3" stroke-width="2"/>
-                            <text x="14" y="138" fill="#f43f5e" font-family="Georgia, serif" font-style="italic" font-weight="bold" font-size="31">Aviator</text>
+                            <!-- Flight Path -->
+                            <path d="M8 148 Q 105 124 192 34" fill="none" stroke="#fb7185" stroke-width="2.5" stroke-dasharray="4 4"/>
+                            <!-- Aviator Plane -->
+                            <g transform="translate(152,58) rotate(-26)">
+                                <path d="M-38,0 L24,-5 L38,0 L24,5 L-38,4 Z" fill="#e11d48" stroke="#fecdd3" stroke-width="1.5"/>
+                                <polygon points="-8,-4 -24,-24 6,-4" fill="#f43f5e" stroke="#fecdd3" stroke-width="1.2"/>
+                                <polygon points="-8,4 -24,24 6,4" fill="#be123c" stroke="#fecdd3" stroke-width="1.2"/>
+                                <polygon points="-34,0 -46,-13 -26,0" fill="#fb7185"/>
+                                <line x1="39" y1="-12" x2="39" y2="12" stroke="#ffe4e6" stroke-width="2"/>
+                            </g>
+                            <!-- Large Aviator Title -->
+                            <text x="12" y="138" fill="#f43f5e" font-family="Georgia, serif" font-style="italic" font-weight="bold" font-size="35">Aviator</text>
                         </svg>
                     </a>
 
@@ -402,34 +454,55 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                                 </linearGradient>
                             </defs>
                             <rect width="240" height="160" fill="url(#crBg)"/>
-                            <ellipse cx="145" cy="78" rx="48" ry="18" transform="rotate(-28 145 78)" fill="none" stroke="#f472b6" stroke-width="3" opacity="0.75"/>
-                            <polygon points="122,82 178,26 164,86 134,96" fill="#f8fafc" stroke="#c084fc" stroke-width="2"/>
-                            <polygon points="122,82 108,108 134,96" fill="#fb7185"/>
-                            <text x="12" y="128" fill="#e879f9" font-family="Arial Black, sans-serif" font-style="italic" font-size="28" stroke="#3b0764" stroke-width="1">CRASH</text>
+                            <ellipse cx="152" cy="68" rx="46" ry="16" transform="rotate(-25 152 68)" fill="none" stroke="#f472b6" stroke-width="2.5" opacity="0.8"/>
+                            <!-- Rocket -->
+                            <g transform="translate(152,66) rotate(-35)">
+                                <polygon points="0,-28 14,8 0,4 -14,8" fill="#f8fafc" stroke="#e879f9" stroke-width="1.5"/>
+                                <circle cx="0" cy="-5" r="5.5" fill="#38bdf8"/>
+                                <polygon points="-13,6 -22,18 -8,12" fill="#ec4899"/>
+                                <polygon points="13,6 22,18 8,12" fill="#ec4899"/>
+                                <polygon points="-6,6 0,24 6,6" fill="#facc15"/>
+                            </g>
+                            <text x="10" y="132" fill="#f0abfc" font-family="Arial Black, sans-serif" font-style="italic" font-weight="900" font-size="32" stroke="#3b0764" stroke-width="1.3">CRASH</text>
                         </svg>
                     </button>
 
-                    <!-- 7. SPRIBE STYLE -->
+                    <!-- 7. SPRIBE -->
                     <button type="button" data-crash-game="SPRIBE" class="arcade-poster">
                         <svg class="poster-bg" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice">
                             <rect width="240" height="160" fill="#991b1b"/>
                             <polygon points="0,0 240,0 240,160" fill="#7f1d1d"/>
-                            <path d="M46 78 L184 30 L146 66 L182 70 L88 94 Z" fill="#ffffff"/>
-                            <text x="26" y="134" fill="#ffffff" font-family="Arial Black, sans-serif" font-style="italic" font-size="27" letter-spacing="1">SPRIBE</text>
+                            <g transform="translate(132,58) rotate(-22)">
+                                <path d="M-36,0 L24,-4 L36,0 L24,4 L-36,3 Z" fill="#ffffff"/>
+                                <polygon points="-8,-3 -22,-20 5,-3" fill="#fecaca"/>
+                                <polygon points="-8,3 -22,20 5,3" fill="#fca5a5"/>
+                            </g>
+                            <text x="18" y="134" fill="#ffffff" font-family="Arial Black, sans-serif" font-style="italic" font-weight="900" font-size="31" letter-spacing="0.8">SPRIBE</text>
                         </svg>
                     </button>
 
                     <!-- 8. MINES -->
                     <button type="button" data-crash-game="MINES" class="arcade-poster">
                         <svg class="poster-bg" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice">
-                            <rect width="240" height="160" fill="#0f294a"/>
-                            <rect x="116" y="24" width="32" height="32" rx="4" fill="#1d4ed8" stroke="#60a5fa"/>
-                            <rect x="154" y="24" width="32" height="32" rx="4" fill="#1e3a8a" stroke="#60a5fa"/>
-                            <rect x="192" y="24" width="32" height="32" rx="4" fill="#1d4ed8" stroke="#60a5fa"/>
-                            <rect x="116" y="62" width="32" height="32" rx="4" fill="#1e3a8a" stroke="#60a5fa"/>
-                            <rect x="154" y="62" width="32" height="32" rx="4" fill="#2563eb" stroke="#93c5fd"/>
-                            <rect x="192" y="62" width="32" height="32" rx="4" fill="#1e3a8a" stroke="#60a5fa"/>
-                            <text x="12" y="78" fill="#facc15" font-family="Arial Black, sans-serif" font-size="25">MINES</text>
+                            <defs>
+                                <linearGradient id="mnBg" x1="0" y1="0" x2="1" y2="1">
+                                    <stop offset="0%" stop-color="#0c4a6e"/>
+                                    <stop offset="100%" stop-color="#082f49"/>
+                                </linearGradient>
+                            </defs>
+                            <rect width="240" height="160" fill="url(#mnBg)"/>
+                            <text x="10" y="76" fill="#facc15" font-family="Arial Black, sans-serif" font-weight="900" font-size="29" stroke="#082f49" stroke-width="1">MINES</text>
+                            <rect x="12" y="84" width="68" height="4" rx="2" fill="#38bdf8"/>
+                            <!-- Mines Grid -->
+                            <rect x="118" y="22" width="32" height="32" rx="4" fill="#2563eb" stroke="#93c5fd" stroke-width="1.5"/>
+                            <rect x="156" y="22" width="32" height="32" rx="4" fill="#1d4ed8" stroke="#60a5fa" stroke-width="1.5"/>
+                            <rect x="194" y="22" width="32" height="32" rx="4" fill="#2563eb" stroke="#93c5fd" stroke-width="1.5"/>
+                            <rect x="118" y="60" width="32" height="32" rx="4" fill="#1e40af" stroke="#60a5fa" stroke-width="1.5"/>
+                            <rect x="156" y="60" width="32" height="32" rx="4" fill="#3b82f6" stroke="#bfdbfe" stroke-width="1.5"/>
+                            <rect x="194" y="60" width="32" height="32" rx="4" fill="#1d4ed8" stroke="#60a5fa" stroke-width="1.5"/>
+                            <rect x="118" y="98" width="32" height="32" rx="4" fill="#1d4ed8" stroke="#60a5fa" stroke-width="1.5"/>
+                            <rect x="156" y="98" width="32" height="32" rx="4" fill="#1e40af" stroke="#60a5fa" stroke-width="1.5"/>
+                            <rect x="194" y="98" width="32" height="32" rx="4" fill="#2563eb" stroke="#93c5fd" stroke-width="1.5"/>
                         </svg>
                     </button>
 
