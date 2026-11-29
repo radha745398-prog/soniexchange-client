@@ -6,6 +6,8 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
     const balance = rawPoints.toLocaleString();
     const exposure = Number(user.exposure || 0).toLocaleString();
 
+    const aviatorHref = `/aviator.html?user=${encodeURIComponent(username)}&points=${encodeURIComponent(rawPoints)}`;
+
     let tickerHTML = '';
     let liveMatchesHTML = '';
     let upcomingMatchesHTML = '';
@@ -150,6 +152,30 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
             .crash-slanted-tab.crash-selected {
                 filter: brightness(1.25) drop-shadow(0 0 12px rgba(251, 113, 133, 0.95));
             }
+
+            .crash-tile {
+                position: relative;
+                overflow: hidden;
+                border-radius: 10px;
+                border: 1px solid rgba(148, 163, 184, 0.22);
+                min-height: 112px;
+                display: flex;
+                flex-direction: column;
+                justify-content: flex-end;
+                padding: 10px;
+                transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+            }
+
+            .crash-tile:hover {
+                transform: translateY(-2px);
+                border-color: #fb7185;
+                box-shadow: 0 8px 20px rgba(225, 29, 72, 0.25);
+            }
+
+            .crash-tile-ready {
+                border-color: rgba(52, 211, 153, 0.65);
+                box-shadow: 0 0 14px rgba(16, 185, 129, 0.22);
+            }
         </style>
     </head>
     <body class="min-h-screen flex flex-col text-xs">
@@ -239,19 +265,82 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
         </div>
 
         <!-- MAIN CONTENT AREA -->
-        <main class="flex-1 p-4 max-w-7xl mx-auto w-full flex flex-col items-start justify-start">
+        <main class="flex-1 p-3 sm:p-4 max-w-7xl mx-auto w-full flex flex-col items-start justify-start">
             <div id="sports-matches-view" class="w-full">
                 ${liveMatchesHTML}
                 ${upcomingMatchesHTML}
             </div>
 
-            <!-- AVIATOR BANNER + PLAY BUTTON ONLY (Game code is in aviator.html) -->
-            <div id="crash-banner-box" class="hidden w-full max-w-xl mx-auto my-6 bg-gradient-to-br from-[#2b1124] via-[#16202c] to-[#0b1118] border border-rose-500/40 rounded-xl p-6 text-center shadow-xl">
-                <div class="text-xs font-extrabold uppercase tracking-widest text-rose-400 mb-2">CRASH GAME</div>
-                <div class="text-3xl font-black italic tracking-wider text-white mb-4">AVIATOR</div>
-                <a href="/aviator.html?user=${encodeURIComponent(username)}&points=${encodeURIComponent(rawPoints)}" id="aviator-play-btn" class="inline-block px-8 py-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm uppercase tracking-wider transition">
-                    Play
-                </a>
+            <!-- CRASH LOBBY GRID (Opens when CRASH tab is clicked) -->
+            <div id="crash-banner-box" class="hidden w-full space-y-4">
+                <div class="flex items-center justify-between bg-[#0b141d] border border-[#2b394a] rounded-lg px-3 py-2.5">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
+                        <h2 class="text-sm font-black uppercase tracking-wider text-white">Crash Games Lobby</h2>
+                    </div>
+                    <span class="text-[10px] font-bold text-rose-300 bg-rose-950/70 border border-rose-700/60 px-2 py-0.5 rounded">
+                        VIRTUAL POINTS
+                    </span>
+                </div>
+
+                <!-- 6 MARKED CRASH GAMES -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <!-- 1. DIAMONDX -->
+                    <button type="button" data-crash-game="DIAMONDX" class="crash-tile text-left bg-gradient-to-br from-[#0c2d57] via-[#091b38] to-[#050d1c]">
+                        <i class="fa-regular fa-gem text-3xl text-cyan-300/80 mb-auto mt-1"></i>
+                        <div class="text-base font-black italic tracking-wider text-white leading-none">DIAMONDX</div>
+                        <div class="text-[10px] font-bold text-cyan-300 uppercase mt-1">Premium Crash</div>
+                    </button>
+
+                    <!-- 2. VIMAN -->
+                    <button type="button" data-crash-game="VIMAN" class="crash-tile text-left bg-gradient-to-tr from-[#2d0912] via-[#5c0d1c] to-[#1a050a]">
+                        <div class="flex items-center justify-between w-full mb-auto mt-1">
+                            <i class="fa-solid fa-chart-line text-xl text-rose-300"></i>
+                            <span class="text-xs font-black text-amber-300 bg-black/40 px-2 py-0.5 rounded">2.03x</span>
+                        </div>
+                        <div class="text-lg font-black italic tracking-wide text-white leading-none">Viman</div>
+                        <div class="text-[10px] font-semibold text-rose-200/80 mt-1">Turbo Multiplier</div>
+                    </button>
+
+                    <!-- 3. JETX -->
+                    <button type="button" data-crash-game="JETX" class="crash-tile text-left bg-gradient-to-br from-[#131c31] via-[#1e293b] to-[#090d16]">
+                        <i class="fa-solid fa-jet-fighter text-3xl text-sky-400 mb-auto mt-1"></i>
+                        <div class="text-xl font-black italic tracking-wider text-white leading-none">JetX</div>
+                        <div class="text-[10px] font-bold text-sky-300 uppercase mt-1">Sky Rocket</div>
+                    </button>
+
+                    <!-- 4. TRAINX -->
+                    <button type="button" data-crash-game="TRAINX" class="crash-tile text-left bg-gradient-to-br from-[#3b1d0c] via-[#5c2d12] to-[#1c0e06]">
+                        <i class="fa-solid fa-train text-3xl text-amber-300 mb-auto mt-1"></i>
+                        <div class="text-lg font-black tracking-wide text-white leading-none">Train<span class="text-red-400">X</span></div>
+                        <div class="text-[10px] font-semibold text-amber-200/80 mt-1">High Speed Track</div>
+                    </button>
+
+                    <!-- 5. AVIATOR (BUILT BY US -> /aviator.html) -->
+                    <a href="${aviatorHref}" id="aviator-play-btn" class="crash-tile crash-tile-ready text-left bg-gradient-to-br from-[#7f1d1d] via-[#991b1b] to-[#2b090c]">
+                        <div class="flex items-center justify-between w-full mb-auto mt-1">
+                            <i class="fa-solid fa-plane-up text-2xl text-red-200"></i>
+                            <span class="text-[10px] font-black uppercase bg-emerald-500 text-slate-950 px-2 py-0.5 rounded">PLAY</span>
+                        </div>
+                        <div class="text-xl font-black italic tracking-wider text-white leading-none">Aviator</div>
+                        <div class="text-[10px] font-bold text-emerald-300 mt-1">Live Ready &rarr;</div>
+                    </a>
+
+                    <!-- 6. CRASH -->
+                    <button type="button" data-crash-game="CRASH" class="crash-tile text-left bg-gradient-to-br from-[#2e1065] via-[#4c1d95] to-[#170933]">
+                        <i class="fa-solid fa-rocket text-3xl text-fuchsia-300 mb-auto mt-1"></i>
+                        <div class="text-lg font-black italic tracking-wider text-fuchsia-200 leading-none">CRASH</div>
+                        <div class="text-[10px] font-semibold text-purple-200/80 mt-1">Multiplier Blast</div>
+                    </button>
+                </div>
+
+                <!-- NOTICE / TOAST AREA FOR NON-READY TILES -->
+                <div id="crash-notice-box" class="hidden bg-[#16202c] border border-amber-500/40 text-amber-200 px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between">
+                    <span id="crash-notice-text"></span>
+                    <a href="${aviatorHref}" class="ml-3 shrink-0 px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] uppercase">
+                        Open Aviator
+                    </a>
+                </div>
             </div>
         </main>
 
@@ -296,6 +385,8 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
             const sportsView = document.getElementById('sports-matches-view');
             const sportsSubNav = document.getElementById('sports-sub-nav');
             const crashBannerBox = document.getElementById('crash-banner-box');
+            const crashNoticeBox = document.getElementById('crash-notice-box');
+            const crashNoticeText = document.getElementById('crash-notice-text');
 
             navCrashTab.addEventListener('click', (e) => {
                 e.preventDefault();
@@ -315,6 +406,16 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                 navSportsTab.classList.add('active-tab');
                 navSportsTab.classList.remove('text-gray-400');
                 navCrashTab.classList.remove('crash-selected');
+            });
+
+            document.querySelectorAll('[data-crash-game]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const gameName = btn.getAttribute('data-crash-game') || 'Crash Game';
+                    if (crashNoticeBox && crashNoticeText) {
+                        crashNoticeText.textContent = gameName + ' is coming soon. Aviator is ready to play now.';
+                        crashNoticeBox.classList.remove('hidden');
+                    }
+                });
             });
         })();
         </script>
