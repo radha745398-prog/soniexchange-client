@@ -32,6 +32,7 @@ const MAX_FORWARD_BREAK_MS = 4 * 60 * 60 * 1000;
 const MARKET_404_COOLDOWN_MS = 30 * 1000;
 const marketNotFoundCache = new Map();
 const lastLoggedSnapshotByMatch = new Map();
+const lastLoggedMarketsByMatch = new Map();
 
 function detectMatchFormat(source) {
     const text = String(source || '').toUpperCase();
@@ -286,77 +287,146 @@ async function fetchCommentaryRaw(matchId) {
     return null;
 }
 
-// Fetch Live Markets safely with 404 cooldown so logs are not spammed
+// Fetch Live Markets safely with 404 cooldown + Render debug logs
 async function fetchMatchMarketsRaw(eventId, matchId) {
-    const cacheKey = `${String(eventId || '').trim()}|${String(matchId || '').trim()}`;
+    const cleanEventId = String(eventId || '').trim();
+    const cleanMatchId = String(matchId || '').trim();
+    const cacheKey = `${cleanEventId}|${cleanMatchId}`;
     const cached404Until = marketNotFoundCache.get(cacheKey);
-    if (cached404Until && cached404Until > Date.now()) {
-        return {
-            allOdds: [],
-            oddsData: null,
-            bookmaker: [],
-            fancy: []
-        };
-    }
+    const now = Date.now();
+    const isCoolingDown = Boolean(cached404Until && cached404Until > now);
 
     const targetIds = Array.from(new Set(
-        [eventId, matchId]
-            .map((v) => String(v || '').trim())
-            .filter(Boolean)
+        [cleanEventId, cleanMatchId].filter(Boolean)
     ));
 
+    const endpointAttempts = [];
     let hit404 = false;
 
-    for (const id of targetIds) {
-        const encId = encodeURIComponent(id);
-        const candidatePaths = [
-            `/api/odds/all-odds/${encId}`,
-            `/api/odds/v3/${encId}`,
-            `/api/markets/odds/${encId}`,
-            `/api/match/${encId}/odds`
-        ];
+    if (isCoolingDown) {
+        endpointAttempts.push({
+            skipped: true,
+            reason: '404_COOLDOWN_ACTIVE',
+            cooldownRemainingMs: cached404Until - now
+        });
+    } else {
+        for (const id of targetIds) {
+            const encId = encodeURIComponent(id);
+            const candidatePaths = [
+                `/api/odds/all-odds/${encId}`,
+                `/api/odds/v3/${encId}`,
+                `/api/markets/odds/${encId}`,
+                `/api/match/${encId}/odds`
+            ];
 
-        for (const reqPath of candidatePaths) {
-            try {
-                const res = await sbGet(reqPath, CACHE_TTL.LIVE_MS);
-                if (!res) continue;
-                if (res.status === 404 || res.error === 'Not Found') {
-                    hit404 = true;
-                    continue;
+            for (const reqPath of candidatePaths) {
+                try {
+                    const res = await sbGet(reqPath, CACHE_TTL.LIVE_MS);
+                    if (!res) {
+                        endpointAttempts.push({ path: reqPath, status: 'null_response' });
+                        continue;
+                    }
+                    if (res.status === 404 || res.error === 'Not Found') {
+                        hit404 = true;
+                        endpointAttempts.push({ path: reqPath, status: 404, error: res.error || 'Not Found' });
+                        continue;
+                    }
+                    if (res.error) {
+                        endpointAttempts.push({ path: reqPath, status: res.status || 'error', error: res.error });
+                        continue;
+                    }
+
+                    const payload = res?.data && typeof res.data === 'object' ? res.data : res;
+                    const list = Array.isArray(payload)
+                        ? payload
+                        : Array.isArray(payload?.data)
+                            ? payload.data
+                            : null;
+                    const fancyArr = Array.isArray(payload?.fancy) ? payload.fancy : null;
+                    const bookmakerArr = Array.isArray(payload?.bookmaker) ? payload.bookmaker : null;
+
+                    const hasData = Boolean(
+                        (list && list.length > 0) ||
+                        (fancyArr && fancyArr.length > 0) ||
+                        (bookmakerArr && bookmakerArr.length > 0) ||
+                        (payload && typeof payload === 'object' && Object.keys(payload).length > 0)
+                    );
+
+                    endpointAttempts.push({
+                        path: reqPath,
+                        status: res.status || 200,
+                        hasData,
+                        allOddsLen: list ? list.length : 0,
+                        bookmakerLen: bookmakerArr ? bookmakerArr.length : 0,
+                        fancyLen: fancyArr ? fancyArr.length : 0,
+                        payloadKeys: payload && typeof payload === 'object' ? Object.keys(payload).slice(0, 12) : []
+                    });
+
+                    if (hasData) {
+                        marketNotFoundCache.delete(cacheKey);
+                        const resultBundle = {
+                            allOdds: list || [],
+                            oddsData: payload,
+                            bookmaker: bookmakerArr || [],
+                            fancy: fancyArr || []
+                        };
+
+                        const sig = JSON.stringify({
+                            cacheKey,
+                            matchedPath: reqPath,
+                            allOddsLen: resultBundle.allOdds.length,
+                            bookmakerLen: resultBundle.bookmaker.length,
+                            fancyLen: resultBundle.fancy.length,
+                            keys: resultBundle.oddsData && typeof resultBundle.oddsData === 'object'
+                                ? Object.keys(resultBundle.oddsData).slice(0, 10)
+                                : []
+                        });
+                        if (lastLoggedMarketsByMatch.get(cacheKey) !== sig) {
+                            lastLoggedMarketsByMatch.set(cacheKey, sig);
+                            console.log('[SB MARKETS DEBUG]', JSON.stringify({
+                                matchId: cleanMatchId,
+                                eventId: cleanEventId || null,
+                                targetIds,
+                                matchedPath: reqPath,
+                                allOddsCount: resultBundle.allOdds.length,
+                                bookmakerCount: resultBundle.bookmaker.length,
+                                fancyCount: resultBundle.fancy.length,
+                                oddsDataPreview: JSON.stringify(resultBundle.oddsData).slice(0, 800),
+                                attempts: endpointAttempts
+                            }));
+                        }
+
+                        return resultBundle;
+                    }
+                } catch (err) {
+                    endpointAttempts.push({ path: reqPath, status: 'exception', error: err.message });
                 }
-                if (res.error) continue;
-
-                const payload = res?.data && typeof res.data === 'object' ? res.data : res;
-                const list = Array.isArray(payload)
-                    ? payload
-                    : Array.isArray(payload?.data)
-                        ? payload.data
-                        : null;
-                const fancyArr = Array.isArray(payload?.fancy) ? payload.fancy : null;
-                const bookmakerArr = Array.isArray(payload?.bookmaker) ? payload.bookmaker : null;
-
-                if (
-                    (list && list.length > 0) ||
-                    (fancyArr && fancyArr.length > 0) ||
-                    (bookmakerArr && bookmakerArr.length > 0) ||
-                    (payload && typeof payload === 'object' && Object.keys(payload).length > 0)
-                ) {
-                    marketNotFoundCache.delete(cacheKey);
-                    return {
-                        allOdds: list || [],
-                        oddsData: payload,
-                        bookmaker: bookmakerArr || [],
-                        fancy: fancyArr || []
-                    };
-                }
-            } catch (_) {
-                // Ignore unsupported endpoint path on trial API
             }
+        }
+
+        if (hit404 && cacheKey !== '|') {
+            marketNotFoundCache.set(cacheKey, Date.now() + MARKET_404_COOLDOWN_MS);
         }
     }
 
-    if (hit404 && cacheKey !== '|') {
-        marketNotFoundCache.set(cacheKey, Date.now() + MARKET_404_COOLDOWN_MS);
+    const emptySig = JSON.stringify({
+        cacheKey,
+        empty: true,
+        hit404,
+        isCoolingDown,
+        attempts: endpointAttempts.map(a => `${a.path || a.reason}:${a.status || ''}:${a.error || ''}`)
+    });
+    if (lastLoggedMarketsByMatch.get(cacheKey) !== emptySig) {
+        lastLoggedMarketsByMatch.set(cacheKey, emptySig);
+        console.log('[SB MARKETS DEBUG]', JSON.stringify({
+            matchId: cleanMatchId,
+            eventId: cleanEventId || null,
+            targetIds,
+            result: 'EMPTY_MARKETS',
+            hit404,
+            isCoolingDown,
+            attempts: endpointAttempts
+        }));
     }
 
     return {
@@ -486,6 +556,8 @@ function logApiRawSnapshot(matchId, rawLiveMatch, scoreObj, latestComm, scoreA, 
     console.log('[SB RAW SNAPSHOT]', JSON.stringify({
         matchId,
         fetchedAtIST: formatDateTimeIST(fetchedAtMs),
+        eventId: rawLiveMatch?.eventId || null,
+        marketId: rawLiveMatch?.marketId || null,
         liveStatus: rawLiveMatch?.status || null,
         sessionStatus: rawLiveMatch?.sessionStatus || null,
         scoreStatus: scoreObj?.status || null,
@@ -518,6 +590,16 @@ async function loadMatchData(matchId) {
     const rawLiveMatch = liveList.find(
         m => String(m._id || m.id || m.matchId || '').trim() === cleanId
     ) || null;
+
+    console.log('[SB MATCH CONTEXT]', JSON.stringify({
+        matchId: cleanId,
+        foundInLiveList: Boolean(rawLiveMatch),
+        hasCommentary: Boolean(commentary),
+        liveEventId: rawLiveMatch?.eventId || null,
+        liveMarketId: rawLiveMatch?.marketId || null,
+        liveKeys: rawLiveMatch && typeof rawLiveMatch === 'object' ? Object.keys(rawLiveMatch) : [],
+        commentaryKeys: commentary && typeof commentary === 'object' ? Object.keys(commentary) : []
+    }));
 
     if (!rawLiveMatch && !commentary) {
         try {
@@ -893,6 +975,7 @@ app.get('/api/match/:id', async (req, res) => {
     try {
         const match = await loadMatchData(req.params.id);
         if (!match) {
+            console.log('[SB API MATCH 404]', JSON.stringify({ matchId: req.params.id }));
             return res.status(404).json({
                 success: false,
                 message: 'Match data not available'
