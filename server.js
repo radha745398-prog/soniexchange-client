@@ -287,21 +287,112 @@ async function fetchCommentaryRaw(matchId) {
     return null;
 }
 
-// Fetch Live Markets safely with 404 cooldown + Render debug logs
-async function fetchMatchMarketsRaw(eventId, matchId) {
+function normalizeTeamTokens(name) {
+    return String(name || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter((t) => t && !['xi', 'women', 'w', 'u19', 'a', 'team', 'cricket', 'club'].includes(t));
+}
+
+function doesEventMatchTeams(eventName, teamA, teamB) {
+    const evLower = String(eventName || '').toLowerCase();
+    if (!evLower.trim()) return false;
+
+    const tokensA = normalizeTeamTokens(teamA);
+    const tokensB = normalizeTeamTokens(teamB);
+
+    const matchA = tokensA.length > 0 && tokensA.some((tk) => evLower.includes(tk));
+    const matchB = tokensB.length > 0 && tokensB.some((tk) => evLower.includes(tk));
+
+    if (matchA && matchB) return true;
+    if (teamA && evLower.includes(String(teamA).toLowerCase().trim())) return true;
+    if (teamB && evLower.includes(String(teamB).toLowerCase().trim())) return true;
+    return false;
+}
+
+// Try finding SportBex Betfair cricket eventId via /api/betfair/competition-list/4 -> /api/betfair/event-list/4/{compId}
+async function resolveBetfairCricketEventId(teamA, teamB, hintEventId) {
+    const cleanHint = String(hintEventId || '').trim();
+    if (cleanHint) {
+        return { resolvedEventId: cleanHint, source: 'match_hint' };
+    }
+
+    try {
+        const compRes = await sbGet('/api/betfair/competition-list/4', CACHE_TTL.LIVE_MS);
+        if (!compRes || compRes.error || compRes.status === 404) {
+            return {
+                resolvedEventId: '',
+                source: 'competition_list_unavailable',
+                compStatus: compRes?.status || null,
+                compError: compRes?.error || null
+            };
+        }
+
+        const compPayload = compRes?.data && typeof compRes.data === 'object' ? compRes.data : compRes;
+        const compList = Array.isArray(compPayload)
+            ? compPayload
+            : Array.isArray(compPayload?.data)
+                ? compPayload.data
+                : [];
+
+        const compIds = compList
+            .map((c) => String(c?.competition?.id || c?.id || c?.competitionId || '').trim())
+            .filter(Boolean)
+            .slice(0, 25);
+
+        for (const compId of compIds) {
+            const evRes = await sbGet(`/api/betfair/event-list/4/${encodeURIComponent(compId)}`, CACHE_TTL.LIVE_MS);
+            if (!evRes || evRes.error || evRes.status === 404) continue;
+
+            const evPayload = evRes?.data && typeof evRes.data === 'object' ? evRes.data : evRes;
+            const evList = Array.isArray(evPayload)
+                ? evPayload
+                : Array.isArray(evPayload?.data)
+                    ? evPayload.data
+                    : [];
+
+            for (const item of evList) {
+                const evObj = item?.event || item || {};
+                const evId = String(evObj?.id || evObj?.eventId || '').trim();
+                const evName = String(evObj?.name || evObj?.eventName || '').trim();
+                if (evId && doesEventMatchTeams(evName, teamA, teamB)) {
+                    return {
+                        resolvedEventId: evId,
+                        source: 'betfair_event_list',
+                        matchedEventName: evName,
+                        competitionId: compId
+                    };
+                }
+            }
+        }
+
+        return {
+            resolvedEventId: '',
+            source: 'not_found_in_betfair_events',
+            competitionsChecked: compIds.length
+        };
+    } catch (err) {
+        return {
+            resolvedEventId: '',
+            source: 'resolve_exception',
+            error: err.message
+        };
+    }
+}
+
+// Fetch Live Markets safely with 404 cooldown + Betfair eventId resolution + Render debug logs
+async function fetchMatchMarketsRaw(eventId, matchId, teamA = '', teamB = '') {
     const cleanEventId = String(eventId || '').trim();
     const cleanMatchId = String(matchId || '').trim();
-    const cacheKey = `${cleanEventId}|${cleanMatchId}`;
+    const cacheKey = `${cleanEventId}|${cleanMatchId}|${teamA}|${teamB}`;
     const cached404Until = marketNotFoundCache.get(cacheKey);
     const now = Date.now();
     const isCoolingDown = Boolean(cached404Until && cached404Until > now);
 
-    const targetIds = Array.from(new Set(
-        [cleanEventId, cleanMatchId].filter(Boolean)
-    ));
-
     const endpointAttempts = [];
     let hit404 = false;
+    let eventResolution = { resolvedEventId: cleanEventId, source: cleanEventId ? 'direct' : 'none' };
 
     if (isCoolingDown) {
         endpointAttempts.push({
@@ -310,16 +401,20 @@ async function fetchMatchMarketsRaw(eventId, matchId) {
             cooldownRemainingMs: cached404Until - now
         });
     } else {
-        for (const id of targetIds) {
-            const encId = encodeURIComponent(id);
-            const candidatePaths = [
-                `/api/odds/all-odds/${encId}`,
-                `/api/odds/v3/${encId}`,
-                `/api/markets/odds/${encId}`,
-                `/api/match/${encId}/odds`
+        eventResolution = await resolveBetfairCricketEventId(teamA, teamB, cleanEventId);
+        const resolvedEvId = String(eventResolution?.resolvedEventId || '').trim();
+
+        // 1) Bookmaker & Fancy endpoints strictly require SportBex eventId
+        if (resolvedEvId) {
+            const encEvId = encodeURIComponent(resolvedEvId);
+            const bookmakerPaths = [
+                `/api/betfair/fancy-bookmaker-odds/${encEvId}`,
+                `/api/betfair/fancy-all-bookmaker-odds-v2/${encEvId}`,
+                `/api/betfair/fancy-all-bookmaker-odds-v3/${encEvId}`,
+                `/api/betfair/market-all-list/${encEvId}`
             ];
 
-            for (const reqPath of candidatePaths) {
+            for (const reqPath of bookmakerPaths) {
                 try {
                     const res = await sbGet(reqPath, CACHE_TTL.LIVE_MS);
                     if (!res) {
@@ -374,19 +469,120 @@ async function fetchMatchMarketsRaw(eventId, matchId) {
                         const sig = JSON.stringify({
                             cacheKey,
                             matchedPath: reqPath,
+                            resolvedEvId,
                             allOddsLen: resultBundle.allOdds.length,
                             bookmakerLen: resultBundle.bookmaker.length,
-                            fancyLen: resultBundle.fancy.length,
-                            keys: resultBundle.oddsData && typeof resultBundle.oddsData === 'object'
-                                ? Object.keys(resultBundle.oddsData).slice(0, 10)
-                                : []
+                            fancyLen: resultBundle.fancy.length
                         });
                         if (lastLoggedMarketsByMatch.get(cacheKey) !== sig) {
                             lastLoggedMarketsByMatch.set(cacheKey, sig);
                             console.log('[SB MARKETS DEBUG]', JSON.stringify({
                                 matchId: cleanMatchId,
-                                eventId: cleanEventId || null,
-                                targetIds,
+                                resolvedEventId: resolvedEvId,
+                                eventResolution,
+                                matchedPath: reqPath,
+                                allOddsCount: resultBundle.allOdds.length,
+                                bookmakerCount: resultBundle.bookmaker.length,
+                                fancyCount: resultBundle.fancy.length,
+                                oddsDataPreview: JSON.stringify(resultBundle.oddsData).slice(0, 800),
+                                attempts: endpointAttempts
+                            }));
+                        }
+
+                        return resultBundle;
+                    }
+                } catch (err) {
+                    endpointAttempts.push({ path: reqPath, status: 'exception', error: err.message });
+                }
+            }
+        } else {
+            endpointAttempts.push({
+                path: '/api/betfair/fancy-bookmaker-odds/{eventId}',
+                status: 'missing_event_id',
+                error: 'Event ID required for Bookmaker/Fancy odds',
+                eventResolution
+            });
+        }
+
+        // 2) Fallback candidate paths
+        const targetIds = Array.from(new Set(
+            [resolvedEvId, cleanEventId, cleanMatchId].filter(Boolean)
+        ));
+
+        for (const id of targetIds) {
+            const encId = encodeURIComponent(id);
+            const candidatePaths = [
+                `/api/odds/all-odds/${encId}`,
+                `/api/odds/v3/${encId}`,
+                `/api/markets/odds/${encId}`,
+                `/api/match/${encId}/odds`
+            ];
+
+            for (const reqPath of candidatePaths) {
+                try {
+                    const res = await sbGet(reqPath, CACHE_TTL.LIVE_MS);
+                    if (!res) {
+                        endpointAttempts.push({ path: reqPath, status: 'null_response' });
+                        continue;
+                    }
+                    if (res.status === 404 || res.error === 'Not Found') {
+                        hit404 = true;
+                        endpointAttempts.push({ path: reqPath, status: 404, error: res.error || 'Not Found' });
+                        continue;
+                    }
+                    if (res.error) {
+                        endpointAttempts.push({ path: reqPath, status: res.status || 'error', error: res.error });
+                        continue;
+                    }
+
+                    const payload = res?.data && typeof res.data === 'object' ? res.data : res;
+                    const list = Array.isArray(payload)
+                        ? payload
+                        : Array.isArray(payload?.data)
+                            ? payload.data
+                            : null;
+                    const fancyArr = Array.isArray(payload?.fancy) ? payload.fancy : null;
+                    const bookmakerArr = Array.isArray(payload?.bookmaker) ? payload.bookmaker : null;
+
+                    const hasData = Boolean(
+                        (list && list.length > 0) ||
+                        (fancyArr && fancyArr.length > 0) ||
+                        (bookmakerArr && bookmakerArr.length > 0) ||
+                        (payload && typeof payload === 'object' && Object.keys(payload).length > 0)
+                    );
+
+                    endpointAttempts.push({
+                        path: reqPath,
+                        status: res.status || 200,
+                        hasData,
+                        allOddsLen: list ? list.length : 0,
+                        bookmakerLen: bookmakerArr ? bookmakerArr.length : 0,
+                        fancyLen: fancyArr ? fancyArr.length : 0
+                    });
+
+                    if (hasData) {
+                        marketNotFoundCache.delete(cacheKey);
+                        const resultBundle = {
+                            allOdds: list || [],
+                            oddsData: payload,
+                            bookmaker: bookmakerArr || [],
+                            fancy: fancyArr || []
+                        };
+
+                        const sig = JSON.stringify({
+                            cacheKey,
+                            matchedPath: reqPath,
+                            resolvedEvId,
+                            allOddsLen: resultBundle.allOdds.length,
+                            bookmakerLen: resultBundle.bookmaker.length,
+                            fancyLen: resultBundle.fancy.length
+                        });
+                        if (lastLoggedMarketsByMatch.get(cacheKey) !== sig) {
+                            lastLoggedMarketsByMatch.set(cacheKey, sig);
+                            console.log('[SB MARKETS DEBUG]', JSON.stringify({
+                                matchId: cleanMatchId,
+                                resolvedEventId: resolvedEvId || null,
+                                eventResolution,
                                 matchedPath: reqPath,
                                 allOddsCount: resultBundle.allOdds.length,
                                 bookmakerCount: resultBundle.bookmaker.length,
@@ -414,14 +610,15 @@ async function fetchMatchMarketsRaw(eventId, matchId) {
         empty: true,
         hit404,
         isCoolingDown,
+        resolvedEventId: eventResolution?.resolvedEventId || '',
         attempts: endpointAttempts.map(a => `${a.path || a.reason}:${a.status || ''}:${a.error || ''}`)
     });
     if (lastLoggedMarketsByMatch.get(cacheKey) !== emptySig) {
         lastLoggedMarketsByMatch.set(cacheKey, emptySig);
         console.log('[SB MARKETS DEBUG]', JSON.stringify({
             matchId: cleanMatchId,
-            eventId: cleanEventId || null,
-            targetIds,
+            resolvedEventId: eventResolution?.resolvedEventId || null,
+            eventResolution,
             result: 'EMPTY_MARKETS',
             hit404,
             isCoolingDown,
@@ -635,7 +832,12 @@ async function loadMatchData(matchId) {
                         upNorm.teamB
                     ].filter(Boolean).join(' '));
 
-                    const marketBundle = await fetchMatchMarketsRaw(upNorm.eventId, cleanId);
+                    const marketBundle = await fetchMatchMarketsRaw(
+                        upNorm.eventId,
+                        cleanId,
+                        upNorm.teamA,
+                        upNorm.teamB
+                    );
 
                     return {
                         id: esc(cleanId),
@@ -746,7 +948,12 @@ async function loadMatchData(matchId) {
         teamBName
     ].filter(Boolean).join(' '));
 
-    const marketBundle = await fetchMatchMarketsRaw(rawLiveMatch?.eventId, cleanId);
+    const marketBundle = await fetchMatchMarketsRaw(
+        rawLiveMatch?.eventId,
+        cleanId,
+        teamAName,
+        teamBName
+    );
 
     return {
         id: esc(cleanId),
