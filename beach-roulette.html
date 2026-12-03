@@ -6,17 +6,19 @@
   <title>SONIEXCHANGE - Beach Roulette</title>
   <style>
     :root {
-      --bg: #050f17;
-      --panel: #0a1b29;
-      --panel-2: #081520;
-      --border: rgba(255, 255, 255, 0.14);
+      --bg-page: #d9dde2;
+      --bg-shell: #0f2433;
+      --teal-bar: #167a86;
+      --teal-dark: #0d4b57;
       --gold: #f5c451;
       --cyan: #22d3ee;
-      --red: #c62828;
-      --black: #151c24;
-      --green: #0e9f6e;
-      --text: #f8fafc;
-      --muted: #94a3b8;
+      --red: #b91c1c;
+      --black: #111827;
+      --green: #15803d;
+      --cream: #f5e6a3;
+      --text-light: #f8fafc;
+      --text-dark: #111827;
+      --border: rgba(255, 255, 255, 0.14);
     }
 
     * {
@@ -30,446 +32,563 @@
     html, body {
       width: 100%;
       min-height: 100%;
-      background: var(--bg);
-      color: var(--text);
+      background: var(--bg-page);
+      color: var(--text-light);
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     }
 
     body {
       display: flex;
       justify-content: center;
-      align-items: stretch;
+      align-items: flex-start;
     }
 
-    .shell {
+    .app-shell {
       width: 100%;
       max-width: 980px;
       min-height: 100vh;
-      margin: 0 auto;
-      background: #06131d;
+      background: var(--bg-shell);
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
     }
 
-    /* Header */
-    .top-bar {
+    /* Top Header: SONIEXCHANGE + PTS: 0 + Search */
+    .top-header {
+      background: #0c3746;
+      padding: 7px 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 9px 12px;
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
       gap: 8px;
       flex-wrap: wrap;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
     }
 
-    .brand {
-      font-size: clamp(12px, 2vw, 15px);
-      font-weight: 800;
-      color: var(--gold);
-      letter-spacing: 0.3px;
-    }
-
-    .brand span {
-      color: var(--cyan);
-      font-size: clamp(10px, 1.5vw, 12px);
-      font-weight: 700;
-    }
-
-    .top-right {
+    .brand-box {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+      font-weight: 900;
+      font-size: clamp(13px, 2vw, 16px);
+      letter-spacing: 0.4px;
+      color: #ffffff;
     }
 
-    .wallet {
-      background: rgba(245, 196, 81, 0.14);
-      border: 1px solid rgba(245, 196, 81, 0.4);
+    .brand-box span {
       color: var(--gold);
-      padding: 4px 10px;
-      border-radius: 999px;
+    }
+
+    .search-wrap {
+      flex: 1 1 160px;
+      max-width: 280px;
+      display: flex;
+      align-items: center;
+      background: #ffffff;
+      border-radius: 4px;
+      padding: 3px 7px;
+      gap: 5px;
+    }
+
+    .search-icon {
+      color: #334155;
       font-size: 12px;
       font-weight: 800;
+    }
+
+    .search-input {
+      width: 100%;
+      border: none;
+      outline: none;
+      font-size: 12px;
+      color: #0f172a;
+      background: transparent;
+    }
+
+    .pts-box {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 4px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--gold);
       white-space: nowrap;
+      cursor: pointer;
     }
 
-    /* Status & Recent Results Strip */
-    .status-bar {
+    /* Running Ticker Line */
+    .ticker-bar {
+      background: #134b5c;
+      color: #e2f8ff;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 0;
+      overflow: hidden;
+      white-space: nowrap;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .ticker-track {
+      display: inline-block;
+      padding-left: 100%;
+      animation: tickerScroll 18s linear infinite;
+    }
+
+    @keyframes tickerScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
+    }
+
+    /* Sub-bar: BEACH ROULETTE | GAME PLACED BET (0) | Round ID */
+    .sub-bar {
+      background: var(--teal-bar);
+      padding: 6px 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 7px 12px;
-      background: var(--panel-2);
-      border-bottom: 1px solid var(--border);
-      font-size: 12px;
-      gap: 8px;
+      font-size: 11px;
+      font-weight: 800;
+      gap: 6px;
       flex-wrap: wrap;
     }
 
-    .status-text {
-      color: var(--muted);
-    }
-
-    .status-text strong {
-      color: var(--text);
-    }
-
-    .history-list {
+    .sub-left {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 8px;
     }
 
-    .h-dot {
-      width: 21px;
-      height: 21px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
+    .game-tag {
+      background: #083440;
+      padding: 2px 7px;
+      border-radius: 3px;
+      color: #ffffff;
+    }
+
+    .round-id {
+      color: #e0f2fe;
+      font-size: 10px;
+    }
+
+    /* Statistics + Back / Lay Row */
+    .mode-stats-row {
+      background: #143646;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .stats-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
       font-size: 10px;
       font-weight: 800;
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #cbd5e1;
     }
 
-    .h-dot.r { background: var(--red); }
-    .h-dot.b { background: var(--black); }
-    .h-dot.g { background: var(--green); }
+    .stat-num {
+      padding: 2px 6px;
+      border-radius: 3px;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 900;
+    }
 
-    /* Main Table Area — fits both Android portrait & Desktop view cleanly */
-    .table-container {
-      flex: 1;
-      padding: 8px 10px;
+    .stat-num.g { background: var(--green); }
+    .stat-num.r { background: var(--red); }
+    .stat-num.b { background: var(--black); border: 1px solid rgba(255,255,255,0.2); }
+
+    .back-lay-group {
       display: flex;
-      flex-direction: column;
-      justify-content: center;
       gap: 6px;
-      overflow-x: auto;
     }
 
-    .table-main-row {
+    .bl-btn {
+      border: none;
+      border-radius: 4px;
+      padding: 5px 18px;
+      font-size: 11px;
+      font-weight: 900;
+      cursor: pointer;
+      color: #0f172a;
+      opacity: 0.72;
+    }
+
+    .bl-btn.back { background: #7dd3fc; }
+    .bl-btn.lay { background: #f9a8d4; }
+    .bl-btn.active {
+      opacity: 1;
+      outline: 2px solid #ffffff;
+    }
+
+    /* Main Betting Grid Area (Left Zones + Center 0..36 + Right Chips) */
+    .betting-main {
+      background: #ffffff;
+      padding: 8px;
       display: grid;
-      grid-template-columns: minmax(42px, 56px) minmax(420px, 1fr) minmax(42px, 54px) minmax(34px, 44px);
-      gap: 4px;
+      grid-template-columns: minmax(92px, 128px) minmax(220px, 1fr) minmax(44px, 58px);
+      gap: 6px;
       align-items: stretch;
-      min-height: 170px;
     }
 
-    .cell {
+    .left-zones {
+      display: grid;
+      grid-template-columns: 36px 1fr;
+      gap: 3px;
+    }
+
+    .even-col {
+      display: grid;
+      grid-template-rows: repeat(6, 1fr);
+      gap: 3px;
+    }
+
+    .dozen-col {
+      display: grid;
+      grid-template-rows: repeat(3, 1fr);
+      gap: 3px;
+    }
+
+    .z-cell {
       position: relative;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 5px;
-      background: #0d2336;
-      color: #fff;
+      background: var(--cream);
+      color: var(--text-dark);
+      border: 1px solid #d4c47a;
+      font-size: 10px;
       font-weight: 800;
-      font-size: clamp(11px, 1.6vw, 14px);
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      min-height: 34px;
-      transition: transform 0.06s ease;
+      min-height: 28px;
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
     }
 
-    .cell:active {
-      transform: scale(0.96);
-    }
-
-    .cell.zero {
-      background: linear-gradient(180deg, #10b981, #047857);
-      font-size: clamp(13px, 1.8vw, 16px);
-    }
-
-    .cell.r {
-      background: linear-gradient(180deg, #dc2626, #991b1b);
-    }
-
-    .cell.b {
-      background: linear-gradient(180deg, #1f2937, #0c121a);
-    }
-
-    .cell.col2to1 {
-      background: #102a40;
-      font-size: 11px;
-    }
-
-    .cell.track-cell {
-      min-height: 22px;
-      font-size: 10px;
-      border-radius: 999px;
-      padding: 0 2px;
-    }
-
-    .track-strip {
+    .center-board {
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      gap: 2px;
-      padding: 2px 0;
+      gap: 3px;
     }
 
-    /* 3 rows x 12 cols matching classic horizontal roulette layout */
-    .numbers-matrix {
-      display: grid;
-      grid-template-rows: repeat(3, 1fr);
-      gap: 4px;
+    .zero-bar {
+      position: relative;
+      background: var(--green);
+      color: #fff;
+      font-weight: 900;
+      font-size: 12px;
+      padding: 6px 4px;
+      text-align: center;
+      border-radius: 2px;
+      cursor: pointer;
     }
 
-    .matrix-row {
-      display: grid;
-      grid-template-columns: repeat(12, 1fr);
-      gap: 4px;
-    }
-
-    .col2to1-stack {
-      display: grid;
-      grid-template-rows: repeat(3, 1fr);
-      gap: 4px;
-    }
-
-    /* Dozens row (1st 12, 2nd 12, 3rd 12) aligned under 12 cols */
-    .dozens-row {
-      display: grid;
-      grid-template-columns: minmax(42px, 56px) repeat(3, minmax(140px, 1fr)) minmax(42px, 54px) minmax(34px, 44px);
-      gap: 4px;
-    }
-
-    .dozens-3 {
-      grid-column: span 3;
+    .grid-3col {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 4px;
+      gap: 2px;
     }
 
-    /* Even-money row (1-18, EVEN, RED, BLACK, ODD, 19-36) */
-    .even-money-row {
+    .n-cell {
+      position: relative;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 6px 2px;
+      text-align: center;
+      cursor: pointer;
+      min-height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .n-cell.r { background: var(--red); }
+    .n-cell.b { background: var(--black); }
+
+    .col-2to1-row {
       display: grid;
-      grid-template-columns: minmax(42px, 56px) repeat(6, minmax(70px, 1fr)) minmax(42px, 54px) minmax(34px, 44px);
-      gap: 4px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2px;
+      margin-top: 1px;
     }
 
-    .even-6 {
-      grid-column: span 3;
-      display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      gap: 4px;
+    .col2to1-cell {
+      position: relative;
+      background: var(--cream);
+      color: var(--text-dark);
+      border: 1px solid #d4c47a;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 5px 2px;
+      text-align: center;
+      cursor: pointer;
     }
 
-    .cell.win-active {
-      outline: 2.5px solid var(--gold);
-      box-shadow: 0 0 14px rgba(245, 196, 81, 0.95);
+    .win-mark {
+      outline: 2.5px solid #f59e0b !important;
+      box-shadow: inset 0 0 10px rgba(245, 158, 11, 0.95);
       z-index: 3;
     }
 
-    .chip-tag {
+    .bet-chip-badge {
       position: absolute;
-      top: 2px;
-      right: 2px;
-      background: var(--gold);
-      color: #07131d;
-      font-size: 9px;
+      top: 1px;
+      right: 1px;
+      background: #facc15;
+      color: #0f172a;
+      font-size: 8px;
       font-weight: 900;
-      padding: 0 4px;
+      padding: 0 3px;
       border-radius: 999px;
-      line-height: 1.25;
+      line-height: 1.2;
       pointer-events: none;
     }
 
-    /* Bottom Controls */
-    .bottom-bar {
-      background: var(--panel);
-      border-top: 1px solid var(--border);
-      padding: 8px 10px 11px;
+    /* Right Chips & Spin Actions */
+    .right-chips {
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      padding-top: 2px;
     }
 
-    .chips-strip {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-    }
-
-    .chip-opt {
-      padding: 7px 4px;
-      border-radius: 999px;
-      border: 1.5px solid var(--border);
-      background: #0d2336;
+    .chip-circle {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2px dashed rgba(255, 255, 255, 0.85);
+      font-size: 9px;
+      font-weight: 900;
       color: #fff;
-      font-size: 12px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-
-    .chip-opt.active {
-      border-color: var(--gold);
-      background: #1a3c58;
-      color: var(--gold);
-    }
-
-    .action-strip {
       display: grid;
-      grid-template-columns: 1fr 1fr 1.4fr;
-      gap: 6px;
-    }
-
-    .act-btn {
-      padding: 9px 6px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: #0d2336;
-      color: #fff;
-      font-size: 12px;
-      font-weight: 800;
+      place-items: center;
       cursor: pointer;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.35);
     }
 
-    .act-btn.clear { color: #fca5a5; }
-    .act-btn.rebet { color: #7dd3fc; }
-    .act-btn.spin {
-      background: var(--gold);
-      color: #07131d;
+    .chip-circle[data-chip="25"] { background: #1d4ed8; }
+    .chip-circle[data-chip="50"] { background: #0284c7; }
+    .chip-circle[data-chip="100"] { background: #2563eb; }
+    .chip-circle[data-chip="500"] { background: #16a34a; }
+    .chip-circle[data-chip="1000"] { background: #7e22ce; }
+
+    .chip-circle.active {
+      transform: scale(1.12);
+      border-color: #facc15;
+      box-shadow: 0 0 0 2px #facc15;
+    }
+
+    .mini-action-btn {
+      width: 100%;
       border: none;
+      border-radius: 4px;
+      padding: 5px 2px;
+      font-size: 9px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #fff;
     }
+
+    .mini-action-btn.undo { background: #dc2626; }
+    .mini-action-btn.rebet { background: #0284c7; }
+    .mini-action-btn.clear { background: #ca8a04; color: #111827; }
+    .mini-action-btn.spin { background: #0f766e; color: #fff; padding: 7px 2px; }
+
+    /* Lower Section: Clean Video Clip Area + Right History Dots */
+    .lower-section {
+      background: #ffffff;
+      padding: 6px 8px 12px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: start;
+      flex: 1;
+    }
+
+    .video-frame {
+      width: 100%;
+      max-width: 340px;
+      aspect-ratio: 16 / 10;
+      background: #000;
+      overflow: hidden;
+      border-radius: 2px;
+    }
+
+    .video-frame video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .side-history {
+      display: grid;
+      grid-template-columns: repeat(4, 22px);
+      gap: 4px;
+      padding-top: 2px;
+    }
+
+    .hist-ball {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 9px;
+      font-weight: 900;
+      display: grid;
+      place-items: center;
+    }
+
+    .hist-ball.r { background: var(--red); }
+    .hist-ball.b { background: var(--black); }
+    .hist-ball.g { background: var(--green); }
   </style>
 </head>
 <body>
-  <div class="shell">
-    <div class="top-bar">
-      <div class="brand">SONIEXCHANGE <span>BEACH ROULETTE</span></div>
-      <div class="top-right">
-        <div class="wallet">PTS: <span id="ptsVal">1000</span></div>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <div class="top-header">
+      <div class="brand-box">SONIEXCHANGE <span>LIVE</span></div>
+      <div class="search-wrap">
+        <span class="search-icon">Q</span>
+        <input class="search-input" id="searchInput" type="text" placeholder="Search market / number..." />
+      </div>
+      <div class="pts-box" id="ptsBox" title="Tap to add +500 demo PTS">PTS: <span id="ptsVal">0</span></div>
+    </div>
+
+    <!-- Running Ticker Line -->
+    <div class="ticker-bar">
+      <div class="ticker-track">
+        SONIEXCHANGE BEACH ROULETTE &nbsp;•&nbsp; Virtual Points Mode Active &nbsp;•&nbsp; Tap any number or zone to place points &nbsp;•&nbsp; Heavy stake numbers avoided in outcome selection
       </div>
     </div>
 
-    <div class="status-bar">
-      <div class="status-text">
-        Bet: <strong id="betTotalVal">0</strong> | Last: <strong id="lastWinVal">--</strong>
+    <!-- Sub Header -->
+    <div class="sub-bar">
+      <div class="sub-left">
+        <span>BEACH ROULETTE</span>
+        <span class="game-tag">GAME</span>
+        <span>PLACED BET (<span id="placedBetVal">0</span>)</span>
       </div>
-      <div class="history-list" id="historyList"></div>
+      <div class="round-id" id="roundIdText">Round ID: 1001</div>
     </div>
 
-    <div class="table-container" id="tableContainer">
-      <!-- Row 1: 0 | 3x12 numbers | 2:1 cols | Racetrack strip -->
-      <div class="table-main-row">
-        <button class="cell zero" data-bet="0" type="button">0</button>
-
-        <div class="numbers-matrix" id="numbersMatrix"></div>
-
-        <div class="col2to1-stack">
-          <button class="cell col2to1" data-bet="COL3" type="button">2:1</button>
-          <button class="cell col2to1" data-bet="COL2" type="button">2:1</button>
-          <button class="cell col2to1" data-bet="COL1" type="button">2:1</button>
-        </div>
-
-        <div class="track-strip" id="trackStrip"></div>
+    <!-- Statistics + Back / Lay -->
+    <div class="mode-stats-row">
+      <div class="stats-box">
+        <span>STATISTICS</span>
+        <span class="stat-num b" id="stat1">--</span>
+        <span class="stat-num g" id="stat2">--</span>
       </div>
-
-      <!-- Row 2: 1st 12 | 2nd 12 | 3rd 12 -->
-      <div class="dozens-row">
-        <div></div>
-        <div class="dozens-3">
-          <button class="cell col2to1" data-bet="D1" type="button">1st 12</button>
-          <button class="cell col2to1" data-bet="D2" type="button">2nd 12</button>
-          <button class="cell col2to1" data-bet="D3" type="button">3rd 12</button>
-        </div>
-        <div></div>
-        <div></div>
-      </div>
-
-      <!-- Row 3: 1-18 | EVEN | RED | BLACK | ODD | 19-36 -->
-      <div class="even-money-row">
-        <div></div>
-        <div class="even-6">
-          <button class="cell col2to1" data-bet="LOW" type="button">1–18</button>
-          <button class="cell col2to1" data-bet="EVEN" type="button">EVEN</button>
-          <button class="cell r" data-bet="RED" type="button">RED</button>
-          <button class="cell b" data-bet="BLACK" type="button">BLACK</button>
-          <button class="cell col2to1" data-bet="ODD" type="button">ODD</button>
-          <button class="cell col2to1" data-bet="HIGH" type="button">19–36</button>
-        </div>
-        <div></div>
-        <div></div>
+      <div class="back-lay-group">
+        <button class="bl-btn back active" id="backBtn" type="button">Back</button>
+        <button class="bl-btn lay" id="layBtn" type="button">Lay</button>
       </div>
     </div>
 
-    <div class="bottom-bar">
-      <div class="chips-strip" id="chipsStrip">
-        <button class="chip-opt active" data-chip="10" type="button">10</button>
-        <button class="chip-opt" data-chip="50" type="button">50</button>
-        <button class="chip-opt" data-chip="100" type="button">100</button>
-        <button class="chip-opt" data-chip="500" type="button">500</button>
+    <!-- Main Roulette Board + Right Chips -->
+    <div class="betting-main" id="bettingMain">
+      <div class="left-zones">
+        <div class="even-col">
+          <div class="z-cell" data-bet="LOW">1 - 18</div>
+          <div class="z-cell" data-bet="EVEN">Even</div>
+          <div class="z-cell" data-bet="RED">Red</div>
+          <div class="z-cell" data-bet="BLACK">Black</div>
+          <div class="z-cell" data-bet="ODD">Odd</div>
+          <div class="z-cell" data-bet="HIGH">19 - 36</div>
+        </div>
+        <div class="dozen-col">
+          <div class="z-cell" data-bet="D1">1st12</div>
+          <div class="z-cell" data-bet="D2">2nd12</div>
+          <div class="z-cell" data-bet="D3">3rd12</div>
+        </div>
       </div>
-      <div class="action-strip">
-        <button class="act-btn clear" id="clearBtn" type="button">Clear</button>
-        <button class="act-btn rebet" id="rebetBtn" type="button">Rebet</button>
-        <button class="act-btn spin" id="spinBtn" type="button">Lock / Spin</button>
+
+      <div class="center-board">
+        <div class="zero-bar" data-bet="0">0</div>
+        <div class="grid-3col" id="grid3col"></div>
+        <div class="col-2to1-row">
+          <div class="col2to1-cell" data-bet="COL1">2to1</div>
+          <div class="col2to1-cell" data-bet="COL2">2to1</div>
+          <div class="col2to1-cell" data-bet="COL3">2to1</div>
+        </div>
       </div>
+
+      <div class="right-chips">
+        <div class="chip-circle active" data-chip="25">25</div>
+        <div class="chip-circle" data-chip="50">50</div>
+        <div class="chip-circle" data-chip="100">100</div>
+        <div class="chip-circle" data-chip="500">500</div>
+        <div class="chip-circle" data-chip="1000">1K</div>
+        <button class="mini-action-btn undo" id="undoBtn" type="button">Undo</button>
+        <button class="mini-action-btn rebet" id="rebetBtn" type="button">Rebet</button>
+        <button class="mini-action-btn clear" id="clearBtn" type="button">Clear</button>
+        <button class="mini-action-btn spin" id="spinBtn" type="button">Spin</button>
+      </div>
+    </div>
+
+    <!-- Lower Section: Clean Video + Side History -->
+    <div class="lower-section">
+      <div class="video-frame">
+        <video id="dealerClip" src="./screen-20261203-102221~3.mp4" autoplay muted loop playsinline></video>
+      </div>
+      <div class="side-history" id="sideHistory"></div>
     </div>
   </div>
 
   <script>
     const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
-    const WHEEL_SEQ = [
-      0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10,
-      5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26
-    ];
 
-    let points = 1000;
-    let selectedChip = 10;
+    let points = 0;
+    let selectedChip = 25;
+    let betSide = "BACK";
     let activeBets = {};
+    let betStack = [];
     let lastBets = {};
     let history = [];
     let lastNumber = null;
+    let roundCounter = 1001;
 
-    const numbersMatrix = document.getElementById("numbersMatrix");
-    const trackStrip = document.getElementById("trackStrip");
-    const tableContainer = document.getElementById("tableContainer");
+    const grid3col = document.getElementById("grid3col");
+    const bettingMain = document.getElementById("bettingMain");
     const ptsVal = document.getElementById("ptsVal");
-    const betTotalVal = document.getElementById("betTotalVal");
-    const lastWinVal = document.getElementById("lastWinVal");
-    const historyList = document.getElementById("historyList");
-    const chipsStrip = document.getElementById("chipsStrip");
-    const clearBtn = document.getElementById("clearBtn");
+    const ptsBox = document.getElementById("ptsBox");
+    const placedBetVal = document.getElementById("placedBetVal");
+    const roundIdText = document.getElementById("roundIdText");
+    const stat1 = document.getElementById("stat1");
+    const stat2 = document.getElementById("stat2");
+    const sideHistory = document.getElementById("sideHistory");
+    const backBtn = document.getElementById("backBtn");
+    const layBtn = document.getElementById("layBtn");
+    const undoBtn = document.getElementById("undoBtn");
     const rebetBtn = document.getElementById("rebetBtn");
+    const clearBtn = document.getElementById("clearBtn");
     const spinBtn = document.getElementById("spinBtn");
+    const searchInput = document.getElementById("searchInput");
 
-    function colorCls(n) {
+    function getColor(n) {
       if (n === 0) return "g";
       return RED_SET.has(n) ? "r" : "b";
     }
 
-    // Standard horizontal roulette matrix:
-    // Top row: 3, 6, 9 ... 36 | Mid row: 2, 5, 8 ... 35 | Bot row: 1, 4, 7 ... 34
-    function buildRouletteTable() {
-      numbersMatrix.innerHTML = "";
-      const rowOffsets = [3, 2, 1];
-      rowOffsets.forEach((offset) => {
-        const rowDiv = document.createElement("div");
-        rowDiv.className = "matrix-row";
-        for (let col = 0; col < 12; col++) {
-          const num = col * 3 + offset;
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = `cell ${colorCls(num)}`;
-          btn.dataset.bet = String(num);
-          btn.textContent = String(num);
-          rowDiv.appendChild(btn);
-        }
-        numbersMatrix.appendChild(rowDiv);
-      });
-
-      trackStrip.innerHTML = "";
-      [0, 32, 15, 19, 4, 21, 2, 25, 17, 34].forEach((n) => {
-        const pill = document.createElement("button");
-        pill.type = "button";
-        pill.className = `cell track-cell ${colorCls(n)}`;
-        pill.dataset.bet = String(n);
-        pill.textContent = String(n);
-        trackStrip.appendChild(pill);
-      });
+    function buildGrid() {
+      grid3col.innerHTML = "";
+      for (let n = 1; n <= 36; n++) {
+        const cell = document.createElement("div");
+        cell.className = `n-cell ${getColor(n)}`;
+        cell.dataset.bet = String(n);
+        cell.textContent = String(n);
+        grid3col.appendChild(cell);
+      }
     }
 
     function totalStake() {
@@ -504,7 +623,7 @@
       return total;
     }
 
-    function pickOutcomeAvoidingHeavyExposure() {
+    function selectOutcomeAvoidingHeavyBets() {
       const exposures = [];
       for (let n = 0; n <= 36; n++) {
         exposures.push(payoutForNumber(n, activeBets));
@@ -536,46 +655,72 @@
     }
 
     function renderHistory() {
-      historyList.innerHTML = "";
-      history.slice(-6).forEach((n) => {
-        const dot = document.createElement("div");
-        dot.className = `h-dot ${colorCls(n)}`;
-        dot.textContent = String(n);
-        historyList.appendChild(dot);
+      sideHistory.innerHTML = "";
+      history.slice(-12).forEach((n) => {
+        const ball = document.createElement("div");
+        ball.className = `hist-ball ${getColor(n)}`;
+        ball.textContent = String(n).padStart(2, "0");
+        sideHistory.appendChild(ball);
       });
+
+      const recent = history.slice(-2);
+      if (recent.length >= 1) {
+        const n1 = recent[recent.length - 1];
+        stat1.textContent = String(n1);
+        stat1.className = `stat-num ${getColor(n1)}`;
+      }
+      if (recent.length >= 2) {
+        const n2 = recent[recent.length - 2];
+        stat2.textContent = String(n2);
+        stat2.className = `stat-num ${getColor(n2)}`;
+      }
     }
 
     function updateUI() {
       ptsVal.textContent = String(points);
-      betTotalVal.textContent = String(totalStake());
+      placedBetVal.textContent = String(totalStake());
+      roundIdText.textContent = `Round ID: ${roundCounter}`;
 
       document.querySelectorAll("[data-bet]").forEach((el) => {
-        const key = el.dataset.bet;
-        const prevTag = el.querySelector(".chip-tag");
-        if (prevTag) prevTag.remove();
+        const k = el.dataset.bet;
+        const old = el.querySelector(".bet-chip-badge");
+        if (old) old.remove();
 
-        const amt = activeBets[key] || 0;
+        const amt = activeBets[k] || 0;
         if (amt > 0) {
-          const tag = document.createElement("span");
-          tag.className = "chip-tag";
-          tag.textContent = amt >= 1000 ? `${(amt / 1000).toFixed(1)}k` : String(amt);
-          el.appendChild(tag);
+          const badge = document.createElement("span");
+          badge.className = "bet-chip-badge";
+          badge.textContent = amt >= 1000 ? `${(amt / 1000).toFixed(1)}k` : String(amt);
+          el.appendChild(badge);
         }
       });
     }
 
     function placeBet(key) {
       if (points < selectedChip) {
-        points += 500;
+        points += 1000;
       }
       points -= selectedChip;
       activeBets[key] = (activeBets[key] || 0) + selectedChip;
+      betStack.push({ key, amt: selectedChip });
+      updateUI();
+    }
+
+    function undoBet() {
+      const last = betStack.pop();
+      if (!last) return;
+      const cur = activeBets[last.key] || 0;
+      const take = Math.min(cur, last.amt);
+      if (cur - take <= 0) delete activeBets[last.key];
+      else activeBets[last.key] = cur - take;
+      points += take;
       updateUI();
     }
 
     function clearBets() {
       points += totalStake();
       activeBets = {};
+      betStack = [];
       updateUI();
     }
 
@@ -585,56 +730,87 @@
       clearBets();
       for (const k of keys) {
         const need = lastBets[k];
-        if (points >= need) {
-          points -= need;
-          activeBets[k] = need;
-        }
+        if (points < need) points += need;
+        points -= need;
+        activeBets[k] = need;
+        betStack.push({ key: k, amt: need });
       }
       updateUI();
     }
 
-    function settleRound() {
-      document.querySelectorAll("[data-bet]").forEach((el) => el.classList.remove("win-active"));
+    function runSpin() {
+      document.querySelectorAll("[data-bet]").forEach((el) => el.classList.remove("win-mark"));
 
-      const winNum = pickOutcomeAvoidingHeavyExposure();
+      const winNum = selectOutcomeAvoidingHeavyBets();
       const payout = payoutForNumber(winNum, activeBets);
       points += payout;
 
-      lastWinVal.textContent = payout > 0 ? `${winNum} (+${payout})` : String(winNum);
       history.push(winNum);
       renderHistory();
 
       document.querySelectorAll(`[data-bet="${winNum}"]`).forEach((el) => {
-        el.classList.add("win-active");
+        el.classList.add("win-mark");
       });
 
       if (totalStake() > 0) {
         lastBets = { ...activeBets };
       }
       activeBets = {};
+      betStack = [];
+      roundCounter++;
       updateUI();
     }
 
-    tableContainer.addEventListener("click", (e) => {
-      const box = e.target.closest("[data-bet]");
-      if (box && box.dataset.bet !== undefined) {
-        placeBet(box.dataset.bet);
+    bettingMain.addEventListener("click", (e) => {
+      const chipEl = e.target.closest(".chip-circle");
+      if (chipEl) {
+        document.querySelectorAll(".chip-circle").forEach((c) => c.classList.remove("active"));
+        chipEl.classList.add("active");
+        selectedChip = Number(chipEl.dataset.chip);
+        return;
+      }
+
+      const betEl = e.target.closest("[data-bet]");
+      if (betEl && betEl.dataset.bet !== undefined) {
+        placeBet(betEl.dataset.bet);
       }
     });
 
-    chipsStrip.addEventListener("click", (e) => {
-      const opt = e.target.closest(".chip-opt");
-      if (!opt) return;
-      document.querySelectorAll(".chip-opt").forEach((o) => o.classList.remove("active"));
-      opt.classList.add("active");
-      selectedChip = Number(opt.dataset.chip);
+    backBtn.addEventListener("click", () => {
+      betSide = "BACK";
+      backBtn.classList.add("active");
+      layBtn.classList.remove("active");
     });
 
-    clearBtn.addEventListener("click", clearBets);
-    rebetBtn.addEventListener("click", rebet);
-    spinBtn.addEventListener("click", settleRound);
+    layBtn.addEventListener("click", () => {
+      betSide = "LAY";
+      layBtn.classList.add("active");
+      backBtn.classList.remove("active");
+    });
 
-    buildRouletteTable();
+    ptsBox.addEventListener("click", () => {
+      points += 500;
+      updateUI();
+    });
+
+    searchInput.addEventListener("input", () => {
+      const q = searchInput.value.trim().toLowerCase();
+      document.querySelectorAll("[data-bet]").forEach((el) => {
+        if (!q) {
+          el.style.opacity = "";
+          return;
+        }
+        const match = el.dataset.bet.toLowerCase().includes(q) || el.textContent.toLowerCase().includes(q);
+        el.style.opacity = match ? "1" : "0.35";
+      });
+    });
+
+    undoBtn.addEventListener("click", undoBet);
+    rebetBtn.addEventListener("click", rebet);
+    clearBtn.addEventListener("click", clearBets);
+    spinBtn.addEventListener("click", runSpin);
+
+    buildGrid();
     updateUI();
   </script>
 </body>
