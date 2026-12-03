@@ -7,14 +7,14 @@
   <style>
     :root {
       --bg-dark: #06131d;
-      --panel: rgba(8, 22, 34, 0.84);
+      --panel: rgba(8, 22, 34, 0.85);
       --panel-strong: #06121c;
       --border: rgba(255, 255, 255, 0.14);
       --gold: #f5c451;
       --cyan: #22d3ee;
-      --red: #c92a2a;
-      --black: #141c24;
-      --green: #0ca678;
+      --red: #b92b27;
+      --black: #16202a;
+      --green: #0d9468;
       --text: #f8fafc;
       --muted: #94a3b8;
     }
@@ -43,10 +43,12 @@
       background: #051018;
       display: flex;
       flex-direction: column;
+      justify-content: space-between;
       position: relative;
       overflow-x: hidden;
     }
 
+    /* Top Virtual Points Header */
     .top-bar {
       display: flex;
       align-items: center;
@@ -125,10 +127,11 @@
       white-space: nowrap;
     }
 
-    /* Game Container */
+    /* Live Game Stage (Opened on JPG Click) */
     .game-container {
       display: none;
       flex-direction: column;
+      justify-content: space-between;
       flex: 1;
     }
 
@@ -139,160 +142,142 @@
     .stage-box {
       position: relative;
       width: 100%;
-      aspect-ratio: 16 / 10;
+      aspect-ratio: 9 / 11;
       background: #000;
       overflow: hidden;
-      border-bottom: 1px solid var(--border);
     }
 
     video#dealerVideo {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: fill;
       display: block;
     }
 
+    /* Exact overlay layer aligned over video's existing 0-36 numbers in matching colors */
+    .video-number-overlay {
+      position: absolute;
+      left: 24.5%;
+      top: 12.2%;
+      width: 56.5%;
+      height: 29.8%;
+      z-index: 4;
+      display: grid;
+      grid-template-rows: 13% repeat(12, 1fr);
+      gap: 0;
+    }
+
+    .v-zero-cell {
+      position: relative;
+      background: var(--green);
+      opacity: 0.72;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 800;
+      color: #fff;
+      cursor: pointer;
+      border: 0.5px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .v-num-rows {
+      display: grid;
+      grid-template-rows: repeat(12, 1fr);
+      height: 100%;
+    }
+
+    .v-num-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      height: 100%;
+    }
+
+    .v-cell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 800;
+      color: #fff;
+      cursor: pointer;
+      opacity: 0.72;
+      border: 0.5px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .v-cell.r { background: var(--red); }
+    .v-cell.b { background: var(--black); }
+
+    .v-cell.winner-hit,
+    .v-zero-cell.winner-hit {
+      opacity: 0.95 !important;
+      outline: 2px solid var(--gold);
+      box-shadow: inset 0 0 10px rgba(245, 196, 81, 0.95);
+      z-index: 6;
+    }
+
+    .v-chip {
+      position: absolute;
+      top: 1px;
+      right: 2px;
+      background: var(--gold);
+      color: #07131d;
+      font-size: 8px;
+      font-weight: 900;
+      padding: 0 3px;
+      border-radius: 999px;
+      line-height: 1.25;
+      pointer-events: none;
+    }
+
+    /* Compact HUD on top-left so video & numbers stay clear */
     .stage-hud {
       position: absolute;
       top: 8px;
       left: 8px;
-      right: 8px;
+      z-index: 7;
       display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      z-index: 5;
-      pointer-events: none;
+      flex-direction: column;
+      gap: 6px;
     }
 
     .timer-card {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 6px 10px;
-      pointer-events: auto;
+      padding: 5px 9px;
     }
 
     .timer-label {
-      font-size: 10px;
+      font-size: 9px;
       color: var(--muted);
       text-transform: uppercase;
     }
 
     .timer-val {
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 800;
       color: var(--cyan);
     }
 
     .sound-btn {
-      margin-top: 6px;
       background: var(--panel);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 6px;
       padding: 4px 8px;
-      font-size: 11px;
-      cursor: pointer;
-      pointer-events: auto;
-      display: block;
-    }
-
-    .recent-history {
-      display: flex;
-      gap: 4px;
-      flex-wrap: wrap;
-      max-width: 175px;
-      justify-content: flex-end;
-    }
-
-    .hist-dot {
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
       font-size: 10px;
-      font-weight: 800;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-    }
-
-    .hist-dot.r { background: var(--red); }
-    .hist-dot.b { background: var(--black); }
-    .hist-dot.g { background: var(--green); }
-
-    /* Betting Grid */
-    .board-section {
-      padding: 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      flex: 1;
-    }
-
-    .zero-row {
-      display: grid;
-      grid-template-columns: 1fr;
-    }
-
-    .numbers-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 5px;
-    }
-
-    .bet-cell {
-      position: relative;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 6px;
-      padding: 9px 4px;
-      text-align: center;
-      font-weight: 800;
-      font-size: 13px;
+      font-weight: 700;
       cursor: pointer;
+      width: fit-content;
     }
 
-    .bet-cell.r { background: #b92b27; }
-    .bet-cell.b { background: #16202a; }
-    .bet-cell.g { background: #0d9468; }
-    .bet-cell.zone { background: #102436; font-size: 12px; }
-
-    .bet-cell.winner-highlight {
-      border: 2px solid var(--gold) !important;
-      box-shadow: 0 0 12px rgba(245, 196, 81, 0.9);
-    }
-
-    .chip-badge {
-      position: absolute;
-      top: 2px;
-      right: 3px;
-      background: var(--gold);
-      color: #09131c;
-      font-size: 10px;
-      font-weight: 900;
-      padding: 1px 5px;
-      border-radius: 999px;
-      line-height: 1.2;
-    }
-
-    .zones-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 5px;
-    }
-
-    .zones-3 {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 5px;
-    }
-
-    /* Bottom Controls */
+    /* Bottom Virtual Points Controls Only (No extra number grid below video) */
     .controls-bar {
-      position: sticky;
-      bottom: 0;
       background: var(--panel-strong);
       border-top: 1px solid var(--border);
-      padding: 8px;
+      padding: 8px 10px 12px;
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -349,8 +334,8 @@
     }
 
     .act-btn:disabled,
-    .bet-cell.locked {
-      opacity: 0.5;
+    .locked-cell {
+      opacity: 0.55;
       pointer-events: none;
     }
   </style>
@@ -365,53 +350,35 @@
       </div>
     </div>
 
-    <!-- JPG par click karne par hi game khulega -->
+    <!-- Upar JPG par click karne par hi game khulega -->
     <div class="jpg-launcher" id="jpgLauncher" title="Tap to open Beach Roulette">
       <img src="./beach-roulette.jpg" alt="Beach Roulette" />
       <div class="jpg-cta">TAP TO OPEN ROULETTE</div>
     </div>
 
+    <!-- Game Container -->
     <div class="game-container" id="gameContainer">
       <div class="stage-box">
         <video id="dealerVideo" playsinline muted loop preload="metadata">
           <source src="./screen-20261203-102221~3.mp4" type="video/mp4" />
         </video>
 
+        <!-- Exact same numbers & colors positioned right over the video's numbers -->
+        <div class="video-number-overlay" id="videoNumberOverlay">
+          <div class="v-zero-cell" data-bet="0">0</div>
+          <div class="v-num-rows" id="vNumRows"></div>
+        </div>
+
         <div class="stage-hud">
-          <div>
-            <div class="timer-card">
-              <div class="timer-label" id="timerLabel">Betting Time</div>
-              <div class="timer-val" id="timerVal">10s</div>
-            </div>
-            <button class="sound-btn" id="soundToggleBtn" type="button">Sound OFF</button>
+          <div class="timer-card">
+            <div class="timer-label" id="timerLabel">Betting Time</div>
+            <div class="timer-val" id="timerVal">10s</div>
           </div>
-          <div class="recent-history" id="historyStrip"></div>
+          <button class="sound-btn" id="soundToggleBtn" type="button">Sound OFF</button>
         </div>
       </div>
 
-      <div class="board-section" id="bettingBoard">
-        <div class="zero-row">
-          <div class="bet-cell g" data-bet="0">0 (35x)</div>
-        </div>
-
-        <div class="numbers-grid" id="numbersGrid"></div>
-
-        <div class="zones-grid">
-          <div class="bet-cell zone" data-bet="LOW">1 - 18 (1x)</div>
-          <div class="bet-cell zone" data-bet="HIGH">19 - 36 (1x)</div>
-          <div class="bet-cell zone" data-bet="EVEN">EVEN (1x)</div>
-          <div class="bet-cell zone" data-bet="ODD">ODD (1x)</div>
-          <div class="bet-cell zone" data-bet="RED">RED (1x)</div>
-          <div class="bet-cell zone" data-bet="BLACK">BLACK (1x)</div>
-        </div>
-
-        <div class="zones-3">
-          <div class="bet-cell zone" data-bet="D1">1st 12 (2x)</div>
-          <div class="bet-cell zone" data-bet="D2">2nd 12 (2x)</div>
-          <div class="bet-cell zone" data-bet="D3">3rd 12 (2x)</div>
-        </div>
-      </div>
-
+      <!-- Bottom Virtual Chip & Action Controls Only -->
       <div class="controls-bar">
         <div class="chips-row" id="chipsRow">
           <button class="chip-btn active" data-chip="10" type="button">10</button>
@@ -436,7 +403,6 @@
     let selectedChip = 10;
     let activeBets = {};
     let lastRoundBets = {};
-    let historyList = [];
     let isLocked = false;
     let countdown = 10;
 
@@ -448,25 +414,31 @@
     const phaseBadge = document.getElementById("phaseBadge");
     const timerLabel = document.getElementById("timerLabel");
     const timerVal = document.getElementById("timerVal");
-    const numbersGrid = document.getElementById("numbersGrid");
-    const historyStrip = document.getElementById("historyStrip");
+    const vNumRows = document.getElementById("vNumRows");
+    const videoNumberOverlay = document.getElementById("videoNumberOverlay");
     const clearBtn = document.getElementById("clearBtn");
     const rebetBtn = document.getElementById("rebetBtn");
     const lockNowBtn = document.getElementById("lockNowBtn");
 
     function getColorClass(num) {
-      if (num === 0) return "g";
       return RED_NUMBERS.has(num) ? "r" : "b";
     }
 
-    function buildNumbersGrid() {
-      numbersGrid.innerHTML = "";
-      for (let n = 1; n <= 36; n++) {
-        const div = document.createElement("div");
-        div.className = `bet-cell ${getColorClass(n)}`;
-        div.dataset.bet = String(n);
-        div.textContent = String(n);
-        numbersGrid.appendChild(div);
+    // Build 12 rows x 3 columns (1..36) matching video grid order
+    function buildOverlayGrid() {
+      vNumRows.innerHTML = "";
+      for (let row = 0; row < 12; row++) {
+        const rowDiv = document.createElement("div");
+        rowDiv.className = "v-num-row";
+        for (let col = 0; col < 3; col++) {
+          const num = row * 3 + col + 1;
+          const cell = document.createElement("div");
+          cell.className = `v-cell ${getColorClass(num)}`;
+          cell.dataset.bet = String(num);
+          cell.textContent = String(num);
+          rowDiv.appendChild(cell);
+        }
+        vNumRows.appendChild(rowDiv);
       }
     }
 
@@ -474,18 +446,18 @@
       pointsDisplay.textContent = String(virtualPoints);
     }
 
-    function renderBetChips() {
-      document.querySelectorAll(".bet-cell").forEach((cell) => {
+    function renderChips() {
+      document.querySelectorAll("[data-bet]").forEach((cell) => {
         const key = cell.dataset.bet;
-        const oldBadge = cell.querySelector(".chip-badge");
-        if (oldBadge) oldBadge.remove();
+        const oldTag = cell.querySelector(".v-chip");
+        if (oldTag) oldTag.remove();
 
         const amt = activeBets[key] || 0;
         if (amt > 0) {
-          const badge = document.createElement("span");
-          badge.className = "chip-badge";
-          badge.textContent = amt >= 1000 ? `${(amt / 1000).toFixed(1)}k` : String(amt);
-          cell.appendChild(badge);
+          const tag = document.createElement("span");
+          tag.className = "v-chip";
+          tag.textContent = amt >= 1000 ? `${(amt / 1000).toFixed(1)}k` : String(amt);
+          cell.appendChild(tag);
         }
       });
     }
@@ -496,8 +468,8 @@
       phaseBadge.classList.toggle("locked", locked);
       timerLabel.textContent = locked ? "Revealing..." : "Betting Time";
 
-      document.querySelectorAll(".bet-cell").forEach((cell) => {
-        cell.classList.toggle("locked", locked);
+      document.querySelectorAll("[data-bet]").forEach((cell) => {
+        cell.classList.toggle("locked-cell", locked);
       });
       clearBtn.disabled = locked;
       rebetBtn.disabled = locked;
@@ -513,7 +485,7 @@
       virtualPoints -= selectedChip;
       activeBets[betKey] = (activeBets[betKey] || 0) + selectedChip;
       updatePointsUI();
-      renderBetChips();
+      renderChips();
     }
 
     function clearBets() {
@@ -522,7 +494,7 @@
       virtualPoints += refund;
       activeBets = {};
       updatePointsUI();
-      renderBetChips();
+      renderChips();
     }
 
     function rebetLastRound() {
@@ -538,55 +510,22 @@
         }
       }
       updatePointsUI();
-      renderBetChips();
+      renderChips();
     }
 
     function calculatePayout(winningNum, betsObj) {
       let totalReturn = 0;
-      const isRed = winningNum !== 0 && RED_NUMBERS.has(winningNum);
-      const isBlack = winningNum !== 0 && !RED_NUMBERS.has(winningNum);
-      const isOdd = winningNum !== 0 && winningNum % 2 === 1;
-      const isEven = winningNum !== 0 && winningNum % 2 === 0;
-
       for (const [key, stake] of Object.entries(betsObj)) {
         if (key === String(winningNum)) {
           totalReturn += stake * 36;
-        } else if (key === "RED" && isRed) {
-          totalReturn += stake * 2;
-        } else if (key === "BLACK" && isBlack) {
-          totalReturn += stake * 2;
-        } else if (key === "EVEN" && isEven) {
-          totalReturn += stake * 2;
-        } else if (key === "ODD" && isOdd) {
-          totalReturn += stake * 2;
-        } else if (key === "LOW" && winningNum >= 1 && winningNum <= 18) {
-          totalReturn += stake * 2;
-        } else if (key === "HIGH" && winningNum >= 19 && winningNum <= 36) {
-          totalReturn += stake * 2;
-        } else if (key === "D1" && winningNum >= 1 && winningNum <= 12) {
-          totalReturn += stake * 3;
-        } else if (key === "D2" && winningNum >= 13 && winningNum <= 24) {
-          totalReturn += stake * 3;
-        } else if (key === "D3" && winningNum >= 25 && winningNum <= 36) {
-          totalReturn += stake * 3;
         }
       }
       return totalReturn;
     }
 
-    function renderHistory() {
-      historyStrip.innerHTML = "";
-      historyList.slice(-6).forEach((item) => {
-        const dot = document.createElement("div");
-        dot.className = `hist-dot ${getColorClass(item)}`;
-        dot.textContent = String(item);
-        historyStrip.appendChild(dot);
-      });
-    }
-
     function triggerSpinAndSettle() {
       setBettingLockState(true);
-      document.querySelectorAll(".bet-cell").forEach((c) => c.classList.remove("winner-highlight"));
+      document.querySelectorAll("[data-bet]").forEach((c) => c.classList.remove("winner-hit"));
 
       const winningNum = Math.floor(Math.random() * 37);
 
@@ -595,17 +534,14 @@
         virtualPoints += payout;
         updatePointsUI();
 
-        historyList.push(winningNum);
-        renderHistory();
-
-        const winCell = document.querySelector(`.bet-cell[data-bet="${winningNum}"]`);
-        if (winCell) winCell.classList.add("winner-highlight");
+        const winCell = document.querySelector(`[data-bet="${winningNum}"]`);
+        if (winCell) winCell.classList.add("winner-hit");
 
         if (Object.keys(activeBets).length > 0) {
           lastRoundBets = { ...activeBets };
         }
         activeBets = {};
-        renderBetChips();
+        renderChips();
       }, 2500);
     }
 
@@ -638,8 +574,8 @@
       videoEl.play().catch(() => {});
     });
 
-    document.getElementById("bettingBoard").addEventListener("click", (e) => {
-      const cell = e.target.closest(".bet-cell");
+    videoNumberOverlay.addEventListener("click", (e) => {
+      const cell = e.target.closest("[data-bet]");
       if (cell && cell.dataset.bet) {
         placeBet(cell.dataset.bet);
       }
@@ -668,7 +604,7 @@
       videoEl.play().catch(() => {});
     });
 
-    buildNumbersGrid();
+    buildOverlayGrid();
     updatePointsUI();
     startRoundLoop();
   </script>
