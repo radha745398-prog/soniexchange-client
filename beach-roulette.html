@@ -7,11 +7,14 @@
   <style>
     :root {
       --bg-dark: #06131d;
-      --panel: rgba(8, 22, 34, 0.86);
+      --panel: rgba(8, 22, 34, 0.88);
       --panel-strong: #06121c;
       --border: rgba(255, 255, 255, 0.14);
       --gold: #f5c451;
       --cyan: #22d3ee;
+      --red: #c92a2a;
+      --black: #141c24;
+      --green: #0ca678;
       --text: #f8fafc;
       --muted: #94a3b8;
     }
@@ -90,7 +93,7 @@
     .pill.phase-badge { color: #34d399; }
     .pill.phase-badge.locked { color: #f87171; }
 
-    /* Clickable JPG Launcher */
+    /* Clickable JPG Banner Launcher */
     .jpg-launcher {
       position: relative;
       width: 100%;
@@ -149,38 +152,204 @@
       display: block;
     }
 
-    /* Covers old "12" result text in center-top of video without blocking dealer/wheel */
-    .old-result-mask {
+    /* Own Realistic Roulette Wheel Positioned Over Video Wheel */
+    .own-wheel-stage {
       position: absolute;
-      left: 43%;
-      top: 16.5%;
-      width: 18%;
-      height: 7%;
-      background: rgba(12, 22, 32, 0.92);
-      border-radius: 6px;
+      left: 52.5%;
+      top: 57.5%;
+      width: 44%;
+      aspect-ratio: 1 / 1;
+      transform: translate(-50%, -50%) scale(1);
+      transform-origin: center center;
+      border-radius: 50%;
+      z-index: 5;
+      pointer-events: none;
+      display: grid;
+      place-items: center;
+      transition: transform 0.35s ease-out;
+      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.72));
+    }
+
+    .own-wheel-stage.zoomed {
+      transform: translate(-50%, -50%) scale(1.22);
+    }
+
+    .own-wheel-rim {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      padding: 6%;
+      background: radial-gradient(circle at 30% 30%, #f7d57e, #8d5b16 65%, #3a2306 100%);
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+
+    .own-wheel-rotor {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      position: relative;
+      background: conic-gradient(
+        var(--green) 0deg 9.73deg,
+        var(--red) 9.73deg 19.46deg,
+        var(--black) 19.46deg 29.19deg,
+        var(--red) 29.19deg 38.92deg,
+        var(--black) 38.92deg 48.65deg,
+        var(--red) 48.65deg 58.38deg,
+        var(--black) 58.38deg 68.11deg,
+        var(--red) 68.11deg 77.84deg,
+        var(--black) 77.84deg 87.57deg,
+        var(--red) 87.57deg 97.3deg,
+        var(--black) 97.3deg 107.03deg,
+        var(--red) 107.03deg 116.76deg,
+        var(--black) 116.76deg 126.49deg,
+        var(--red) 126.49deg 136.22deg,
+        var(--black) 136.22deg 145.95deg,
+        var(--red) 145.95deg 155.68deg,
+        var(--black) 155.68deg 165.41deg,
+        var(--red) 165.41deg 175.14deg,
+        var(--black) 175.14deg 184.87deg,
+        var(--red) 184.87deg 194.6deg,
+        var(--black) 194.6deg 204.33deg,
+        var(--red) 204.33deg 214.06deg,
+        var(--black) 214.06deg 223.79deg,
+        var(--red) 223.79deg 233.52deg,
+        var(--black) 233.52deg 243.25deg,
+        var(--red) 243.25deg 252.98deg,
+        var(--black) 252.98deg 262.71deg,
+        var(--red) 262.71deg 272.44deg,
+        var(--black) 272.44deg 282.17deg,
+        var(--red) 282.17deg 291.9deg,
+        var(--black) 291.9deg 301.63deg,
+        var(--red) 301.63deg 311.36deg,
+        var(--black) 311.36deg 321.09deg,
+        var(--red) 321.09deg 330.82deg,
+        var(--black) 330.82deg 340.55deg,
+        var(--red) 340.55deg 350.28deg,
+        var(--black) 350.28deg 360deg
+      );
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      border: 1.5px solid rgba(255, 223, 130, 0.65);
+    }
+
+    .own-wheel-pockets {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+    }
+
+    .wheel-num-label {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      font-size: 6.5px;
+      font-weight: 900;
+      color: #fff;
+      transform-origin: 0 0;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
+    }
+
+    .own-wheel-inner-ring {
+      width: 64%;
+      height: 64%;
+      border-radius: 50%;
+      background: radial-gradient(circle, #18232f 0%, #0b1118 75%, #2b1d0b 100%);
+      border: 2px solid #d4a64a;
+      display: grid;
+      place-items: center;
+      z-index: 2;
+      position: relative;
+    }
+
+    .own-wheel-turret {
+      width: 34%;
+      height: 34%;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #fce39c, #9e6b1b);
+      border: 1px solid #fff3c4;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+      display: grid;
+      place-items: center;
+      font-size: 9px;
+      font-weight: 900;
+      color: #140d04;
+    }
+
+    /* Spinning Ball Track & Ball */
+    .own-ball-orbit {
+      position: absolute;
+      inset: 11%;
+      border-radius: 50%;
       z-index: 4;
+    }
+
+    .own-ball {
+      position: absolute;
+      left: 50%;
+      top: 2%;
+      width: 8px;
+      height: 8px;
+      margin-left: -4px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #ffffff, #d1d5db 70%, #6b7280 100%);
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.9);
+    }
+
+    /* Top pointer showing active/landed number */
+    .own-pointer {
+      position: absolute;
+      top: -4px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-top: 11px solid var(--gold);
+      z-index: 6;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.8));
+    }
+
+    /* Covers old baked-in "12" result box in video */
+    .result-overlay-badge {
+      position: absolute;
+      left: 41%;
+      top: 16%;
+      width: 22%;
+      height: 8%;
+      border-radius: 7px;
+      z-index: 6;
       pointer-events: none;
       display: none;
       align-items: center;
       justify-content: center;
-      font-size: 12px;
+      font-size: 15px;
       font-weight: 900;
-      color: var(--gold);
-      border: 1px solid rgba(245, 196, 81, 0.5);
+      color: #fff;
+      border: 1.5px solid var(--gold);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.75);
+      background: #141c24;
     }
 
-    .old-result-mask.show {
+    .result-overlay-badge.show {
       display: flex;
     }
 
-    /* Invisible click zones directly over video's 0-36 numbers so video stays 100% clear */
+    .result-overlay-badge.r { background: var(--red); }
+    .result-overlay-badge.b { background: var(--black); }
+    .result-overlay-badge.g { background: var(--green); }
+
+    /* Invisible click zones directly over video numbers (0..36) */
     .video-number-overlay {
       position: absolute;
       left: 24.5%;
       top: 12.2%;
       width: 56.5%;
       height: 29.8%;
-      z-index: 5;
+      z-index: 4;
       display: grid;
       grid-template-rows: 13% 87%;
     }
@@ -213,7 +382,7 @@
     .v-zero-cell.winner-hit {
       outline: 2px solid var(--gold);
       box-shadow: inset 0 0 12px rgba(245, 196, 81, 0.95);
-      background: rgba(245, 196, 81, 0.22);
+      background: rgba(245, 196, 81, 0.25);
     }
 
     .v-chip {
@@ -333,9 +502,8 @@
       border: none;
     }
 
-    .act-btn:disabled,
-    .locked-cell {
-      opacity: 0.55;
+    .act-btn:disabled {
+      opacity: 0.5;
       pointer-events: none;
     }
   </style>
@@ -358,15 +526,31 @@
 
     <!-- Game Container -->
     <div class="game-container" id="gameContainer">
-      <div class="stage-box">
-        <video id="dealerVideo" playsinline muted loop preload="metadata">
+      <div class="stage-box" id="stageBox">
+        <video id="dealerVideo" playsinline muted loop preload="auto">
           <source src="./screen-20261203-102221~3.mp4" type="video/mp4" />
         </video>
 
-        <!-- Covers old background "12" during spin/reveal and shows live result -->
-        <div class="old-result-mask" id="oldResultMask">--</div>
+        <!-- Our Own Roulette Wheel Positioned Over Video Wheel -->
+        <div class="own-wheel-stage" id="ownWheelStage">
+          <div class="own-pointer"></div>
+          <div class="own-wheel-rim">
+            <div class="own-wheel-rotor" id="ownWheelRotor">
+              <div class="own-wheel-pockets" id="ownWheelPockets"></div>
+              <div class="own-wheel-inner-ring">
+                <div class="own-wheel-turret" id="ownWheelTurret">0</div>
+              </div>
+            </div>
+          </div>
+          <div class="own-ball-orbit" id="ownBallOrbit">
+            <div class="own-ball" id="ownBall"></div>
+          </div>
+        </div>
 
-        <!-- Exact click zones over video numbers (0..36) -->
+        <!-- Replaces baked-in result badge cleanly -->
+        <div class="result-overlay-badge" id="resultOverlayBadge">SPIN</div>
+
+        <!-- Invisible click zones directly over video numbers (0..36) -->
         <div class="video-number-overlay" id="videoNumberOverlay">
           <div class="v-zero-cell" data-bet="0"></div>
           <div class="v-num-rows" id="vNumRows"></div>
@@ -400,6 +584,12 @@
 
   <script>
     const RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+    const WHEEL_ORDER = [
+      0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10,
+      5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26
+    ];
+    const SLOT_DEG = 360 / WHEEL_ORDER.length;
+
     const BET_SECONDS = 20;
     const SPIN_SECONDS = 11;
 
@@ -408,13 +598,34 @@
     let selectedChip = 10;
     let activeBets = {};
     let lastRoundBets = {};
+    let lastWinningNum = null;
     let isLocked = false;
     let countdown = BET_SECONDS;
+
+    // Continuous wheel & ball animation angles
+    let wheelAngle = 0;
+    let ballAngle = 0;
+    let wheelVel = 1.1; // deg per frame (gentle idle rotation)
+    let ballVel = -1.8;
+    let isSpinningWheel = false;
+    let spinStartTime = 0;
+    let spinDurationMs = 5200;
+    let spinStartWheelAngle = 0;
+    let spinTargetWheelAngle = 0;
+    let spinStartBallAngle = 0;
+    let spinTargetBallAngle = 0;
+    let pendingWinningNum = null;
+    let settledThisSpin = false;
 
     const jpgLauncher = document.getElementById("jpgLauncher");
     const gameContainer = document.getElementById("gameContainer");
     const videoEl = document.getElementById("dealerVideo");
-    const oldResultMask = document.getElementById("oldResultMask");
+    const ownWheelStage = document.getElementById("ownWheelStage");
+    const ownWheelRotor = document.getElementById("ownWheelRotor");
+    const ownWheelPockets = document.getElementById("ownWheelPockets");
+    const ownWheelTurret = document.getElementById("ownWheelTurret");
+    const ownBallOrbit = document.getElementById("ownBallOrbit");
+    const resultOverlayBadge = document.getElementById("resultOverlayBadge");
     const soundBtn = document.getElementById("soundToggleBtn");
     const pointsDisplay = document.getElementById("pointsDisplay");
     const phaseBadge = document.getElementById("phaseBadge");
@@ -440,6 +651,18 @@
         }
         vNumRows.appendChild(rowDiv);
       }
+    }
+
+    function buildWheelNumberLabels() {
+      ownWheelPockets.innerHTML = "";
+      WHEEL_ORDER.forEach((num, idx) => {
+        const angle = idx * SLOT_DEG + SLOT_DEG / 2;
+        const lbl = document.createElement("span");
+        lbl.className = "wheel-num-label";
+        lbl.textContent = String(num);
+        lbl.style.transform = `rotate(${angle}deg) translateY(-38px) rotate(180deg)`;
+        ownWheelPockets.appendChild(lbl);
+      });
     }
 
     function updatePointsUI() {
@@ -468,9 +691,6 @@
       phaseBadge.classList.toggle("locked", locked);
       timerLabel.textContent = locked ? "Spin & Reveal" : "Betting Time";
 
-      document.querySelectorAll("[data-bet]").forEach((cell) => {
-        cell.classList.toggle("locked-cell", locked);
-      });
       clearBtn.disabled = locked;
       rebetBtn.disabled = locked;
       lockNowBtn.disabled = locked;
@@ -523,31 +743,127 @@
       return totalReturn;
     }
 
+    function pickFreshWinningNumber() {
+      let num = Math.floor(Math.random() * 37);
+      if (num === lastWinningNum) {
+        num = (num + 1 + Math.floor(Math.random() * 35)) % 37;
+      }
+      lastWinningNum = num;
+      return num;
+    }
+
+    function applyBadgeColor(num) {
+      resultOverlayBadge.classList.remove("r", "b", "g");
+      if (num === 0) resultOverlayBadge.classList.add("g");
+      else if (RED_NUMBERS.has(num)) resultOverlayBadge.classList.add("r");
+      else resultOverlayBadge.classList.add("b");
+    }
+
+    function settleNumber(winningNum) {
+      if (settledThisSpin) return;
+      settledThisSpin = true;
+
+      const payout = calculatePayout(winningNum, activeBets);
+      virtualPoints += payout;
+      updatePointsUI();
+
+      ownWheelTurret.textContent = String(winningNum);
+      applyBadgeColor(winningNum);
+      resultOverlayBadge.textContent = String(winningNum);
+      resultOverlayBadge.classList.add("show");
+
+      const winCell = document.querySelector(`[data-bet="${winningNum}"]`);
+      if (winCell) winCell.classList.add("winner-hit");
+
+      if (Object.keys(activeBets).length > 0) {
+        lastRoundBets = { ...activeBets };
+      }
+      activeBets = {};
+      renderChips();
+    }
+
+    // Syncs wheel scale & spin with dealer video spin/zoom moments
+    function syncWheelWithVideo() {
+      if (!gameStarted) return;
+      const t = videoEl.currentTime || 0;
+      const isZoomMoment = (t >= 25 && t <= 47);
+      ownWheelStage.classList.toggle("zoomed", isZoomMoment);
+    }
+
     function triggerSpinAndSettle() {
       setBettingLockState(true);
-      oldResultMask.textContent = "SPIN";
-      oldResultMask.classList.add("show");
+      settledThisSpin = false;
       document.querySelectorAll("[data-bet]").forEach((c) => c.classList.remove("winner-hit"));
 
-      const winningNum = Math.floor(Math.random() * 37);
+      // Cue video into dealer spin/zoom section if available
+      if (!Number.isNaN(videoEl.duration) && videoEl.duration > 30) {
+        videoEl.currentTime = 24.5;
+        videoEl.play().catch(() => {});
+      }
 
-      // Reveal around ~6.5s inside the 11s spin/reveal window
-      setTimeout(() => {
-        const payout = calculatePayout(winningNum, activeBets);
-        virtualPoints += payout;
-        updatePointsUI();
+      const winningNum = pickFreshWinningNumber();
+      pendingWinningNum = winningNum;
 
-        oldResultMask.textContent = String(winningNum);
+      resultOverlayBadge.classList.remove("r", "b", "g");
+      resultOverlayBadge.textContent = "SPIN";
+      resultOverlayBadge.classList.add("show");
 
-        const winCell = document.querySelector(`[data-bet="${winningNum}"]`);
-        if (winCell) winCell.classList.add("winner-hit");
+      const slotIdx = Math.max(0, WHEEL_ORDER.indexOf(winningNum));
+      const pocketCenterDeg = slotIdx * SLOT_DEG + SLOT_DEG / 2;
 
-        if (Object.keys(activeBets).length > 0) {
-          lastRoundBets = { ...activeBets };
+      // Compute final wheel angle so the winning slot aligns under top pointer (0 deg)
+      const extraTurnsWheel = 360 * 5;
+      spinStartWheelAngle = wheelAngle;
+      const currentModW = ((wheelAngle % 360) + 360) % 360;
+      const desiredModW = ((360 - pocketCenterDeg) % 360 + 360) % 360;
+      let deltaW = desiredModW - currentModW;
+      if (deltaW < 0) deltaW += 360;
+      spinTargetWheelAngle = wheelAngle + extraTurnsWheel + deltaW;
+
+      // Ball spins fast in opposite direction and lands right on the winning pocket
+      const extraTurnsBall = -360 * 7;
+      spinStartBallAngle = ballAngle;
+      const landingBallDeg = (spinTargetWheelAngle + pocketCenterDeg) % 360;
+      const currentModB = ((ballAngle % 360) + 360) % 360;
+      const desiredModB = ((landingBallDeg % 360) + 360) % 360;
+      let deltaB = desiredModB - currentModB;
+      if (deltaB > 0) deltaB -= 360;
+      spinTargetBallAngle = ballAngle + extraTurnsBall + deltaB;
+
+      spinStartTime = performance.now();
+      spinDurationMs = 5500;
+      isSpinningWheel = true;
+    }
+
+    function easeOutCubic(x) {
+      return 1 - Math.pow(1 - x, 3);
+    }
+
+    function animateWheelLoop(now) {
+      if (isSpinningWheel) {
+        const elapsed = now - spinStartTime;
+        const p = Math.min(1, elapsed / spinDurationMs);
+        const eased = easeOutCubic(p);
+
+        wheelAngle = spinStartWheelAngle + (spinTargetWheelAngle - spinStartWheelAngle) * eased;
+        ballAngle = spinStartBallAngle + (spinTargetBallAngle - spinStartBallAngle) * eased;
+
+        if (p >= 1) {
+          isSpinningWheel = false;
+          wheelAngle = spinTargetWheelAngle;
+          ballAngle = spinTargetBallAngle;
+          settleNumber(pendingWinningNum);
         }
-        activeBets = {};
-        renderChips();
-      }, 6500);
+      } else {
+        wheelAngle += wheelVel;
+        ballAngle += ballVel;
+      }
+
+      ownWheelRotor.style.transform = `rotate(${wheelAngle}deg)`;
+      ownBallOrbit.style.transform = `rotate(${ballAngle}deg)`;
+      syncWheelWithVideo();
+
+      requestAnimationFrame(animateWheelLoop);
     }
 
     function startRoundLoop() {
@@ -564,7 +880,7 @@
           timerVal.textContent = `${Math.max(0, countdown)}s`;
           if (countdown <= 0) {
             countdown = BET_SECONDS;
-            oldResultMask.classList.remove("show");
+            resultOverlayBadge.classList.remove("show");
             document.querySelectorAll("[data-bet]").forEach((c) => c.classList.remove("winner-hit"));
             setBettingLockState(false);
           }
@@ -614,8 +930,10 @@
     });
 
     buildOverlayGrid();
+    buildWheelNumberLabels();
     updatePointsUI();
     startRoundLoop();
+    requestAnimationFrame(animateWheelLoop);
   </script>
 </body>
 </html>
