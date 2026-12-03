@@ -1003,6 +1003,11 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
+// BEACH ROULETTE IMAGE
+app.get('/beach-roulette.jpg', (req, res) => {
+    res.sendFile(path.join(__dirname, 'beach-roulette.jpg'));
+});
+
 // AVIATOR CRASH GAME PAGE
 app.get('/aviator.html', (req, res) => {
     res.sendFile(path.join(__dirname, 'aviator.html'));
