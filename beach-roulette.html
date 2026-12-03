@@ -230,29 +230,29 @@
     /* Main Betting Grid Area */
     .betting-main {
       background: var(--bg-shell);
-      padding: 8px 10px;
+      padding: 8px 8px;
       display: grid;
-      grid-template-columns: minmax(90px, 150px) 1fr minmax(52px, 76px);
-      gap: 8px;
+      grid-template-columns: minmax(84px, 144px) 1fr minmax(48px, 68px);
+      gap: 6px;
       align-items: stretch;
     }
 
     .left-zones {
       display: grid;
-      grid-template-columns: 36px 1fr;
-      gap: 3px;
+      grid-template-columns: 34px 1fr;
+      gap: 2px;
     }
 
     .even-col {
       display: grid;
       grid-template-rows: repeat(6, 1fr);
-      gap: 3px;
+      gap: 2px;
     }
 
     .dozen-col {
       display: grid;
       grid-template-rows: repeat(3, 1fr);
-      gap: 3px;
+      gap: 2px;
     }
 
     .z-cell {
@@ -356,55 +356,77 @@
       pointer-events: none;
     }
 
-    /* Right Coins / Chips & Actions */
+    /* Right Coins Column: exact 25, 50, 100, 200, 500, 1K + Undo Bet, Repeat, Clear with tight reference spacing */
     .right-chips {
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: space-between;
-      gap: 6px;
+      justify-content: flex-start;
+      gap: 7px;
+      padding-top: 2px;
     }
 
     .chip-circle {
-      width: clamp(32px, 4vw, 42px);
-      height: clamp(32px, 4vw, 42px);
+      width: 34px;
+      height: 34px;
       border-radius: 50%;
-      border: 2px dashed rgba(255, 255, 255, 0.85);
-      font-size: clamp(9px, 1.2vw, 11px);
+      border: 2.5px dashed rgba(255, 255, 255, 0.9);
+      font-size: 9px;
       font-weight: 900;
       color: #fff;
       display: grid;
       place-items: center;
       cursor: pointer;
-      box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+      box-shadow: 0 2px 5px rgba(0,0,0,0.45);
+      flex-shrink: 0;
     }
 
     .chip-circle[data-chip="25"] { background: #1d4ed8; }
     .chip-circle[data-chip="50"] { background: #0284c7; }
     .chip-circle[data-chip="100"] { background: #2563eb; }
-    .chip-circle[data-chip="500"] { background: #16a34a; }
+    .chip-circle[data-chip="200"] { background: #16a34a; }
+    .chip-circle[data-chip="500"] { background: #15803d; }
     .chip-circle[data-chip="1000"] { background: #7e22ce; }
 
     .chip-circle.active {
-      transform: scale(1.1);
+      transform: scale(1.08);
       border-color: var(--gold);
       box-shadow: 0 0 0 2px var(--gold);
     }
 
-    .mini-action-btn {
-      width: 100%;
-      border: none;
-      border-radius: 4px;
-      padding: 6px 3px;
-      font-size: clamp(9px, 1.2vw, 11px);
-      font-weight: 800;
+    .side-ctrl-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
       cursor: pointer;
-      color: #fff;
+      margin-top: 2px;
     }
 
-    .mini-action-btn.undo { background: #dc2626; }
-    .mini-action-btn.rebet { background: #0284c7; }
-    .mini-action-btn.clear { background: #ca8a04; color: #07131d; }
+    .side-ctrl-circle {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 900;
+      color: #fff;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+    }
+
+    .side-ctrl-item.undo .side-ctrl-circle { background: #dc2626; }
+    .side-ctrl-item.repeat .side-ctrl-circle { background: #0284c7; }
+    .side-ctrl-item.clear .side-ctrl-circle { background: #eab308; color: #07131d; }
+
+    .side-ctrl-label {
+      font-size: 9px;
+      font-weight: 700;
+      color: #e2e8f0;
+      line-height: 1.1;
+      text-align: center;
+      white-space: nowrap;
+    }
 
     /* Bottom Result & History Bar */
     .history-footer {
@@ -519,11 +541,24 @@
         <div class="chip-circle active" data-chip="25">25</div>
         <div class="chip-circle" data-chip="50">50</div>
         <div class="chip-circle" data-chip="100">100</div>
+        <div class="chip-circle" data-chip="200">200</div>
         <div class="chip-circle" data-chip="500">500</div>
         <div class="chip-circle" data-chip="1000">1K</div>
-        <button class="mini-action-btn undo" id="undoBtn" type="button">Undo</button>
-        <button class="mini-action-btn rebet" id="rebetBtn" type="button">Rebet</button>
-        <button class="mini-action-btn clear" id="clearBtn" type="button">Clear</button>
+
+        <div class="side-ctrl-item undo" id="undoBtn" role="button" tabindex="0">
+          <div class="side-ctrl-circle">↺</div>
+          <div class="side-ctrl-label">Undo Bet</div>
+        </div>
+
+        <div class="side-ctrl-item repeat" id="rebetBtn" role="button" tabindex="0">
+          <div class="side-ctrl-circle">↻</div>
+          <div class="side-ctrl-label">Repeat</div>
+        </div>
+
+        <div class="side-ctrl-item clear" id="clearBtn" role="button" tabindex="0">
+          <div class="side-ctrl-circle">🗑</div>
+          <div class="side-ctrl-label">Clear</div>
+        </div>
       </div>
     </div>
 
