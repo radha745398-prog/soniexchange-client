@@ -41,12 +41,12 @@
     body {
       display: flex;
       justify-content: center;
-      align-items: stretch;
+      align-items: flex-start;
     }
 
     .app-shell {
       width: 100%;
-      max-width: 1200px;
+      max-width: 1120px;
       min-height: 100vh;
       background: var(--bg-shell);
       display: flex;
@@ -232,7 +232,7 @@
       background: var(--bg-shell);
       padding: 8px 8px;
       display: grid;
-      grid-template-columns: minmax(84px, 144px) 1fr minmax(48px, 68px);
+      grid-template-columns: minmax(84px, 150px) 1fr minmax(48px, 68px);
       gap: 6px;
       align-items: stretch;
     }
@@ -356,7 +356,7 @@
       pointer-events: none;
     }
 
-    /* Right Coins Column: exact 25, 50, 100, 200, 500, 1K + Undo Bet, Repeat, Clear with tight reference spacing */
+    /* Right Coins Column */
     .right-chips {
       display: flex;
       flex-direction: column;
@@ -430,15 +430,14 @@
 
     /* Bottom Result & History Bar */
     .history-footer {
-      background: var(--panel-dark);
+      background: var(--panel-slate);
       border-top: 1px solid var(--border);
-      padding: 9px 12px 13px;
+      padding: 8px 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
       flex-wrap: wrap;
-      flex: 1;
     }
 
     .history-label {
@@ -468,6 +467,125 @@
     .hist-ball.r { background: var(--red); }
     .hist-ball.b { background: var(--black); }
     .hist-ball.g { background: var(--green); }
+
+    /* Terms & Support Footer matching reference structure in SONIEXCHANGE theme */
+    .exchange-footer {
+      background: var(--panel-dark);
+      border-top: 1px solid var(--border);
+      color: #cbd5e1;
+    }
+
+    .footer-links-bar {
+      background: var(--teal-bar);
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .footer-links-bar span {
+      text-decoration: underline;
+      color: #ffffff;
+      cursor: pointer;
+    }
+
+    .support-banner {
+      background: #0b2638;
+      padding: 10px 12px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--gold);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .legal-box {
+      background: #07141f;
+      padding: 12px 14px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      text-align: center;
+    }
+
+    .ssl-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .ssl-badge {
+      background: #15803d;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 900;
+      padding: 5px 8px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+
+    .ssl-copy {
+      text-align: left;
+      font-size: 11px;
+      line-height: 1.3;
+    }
+
+    .ssl-copy strong {
+      color: var(--cyan);
+      display: block;
+    }
+
+    .badges-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .age-pill {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--red);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 900;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(255,255,255,0.25);
+    }
+
+    .copy-text {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    /* Desktop mode refinement */
+    @media (min-width: 768px) {
+      .betting-main {
+        padding: 10px 14px;
+        gap: 10px;
+      }
+      .zero-bar {
+        height: 32px;
+      }
+      .n-cell, .col2to1-cell {
+        height: 30px;
+      }
+      .chip-circle {
+        width: 38px;
+        height: 38px;
+        font-size: 10px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -567,6 +685,29 @@
       <div class="history-label" id="lastResultText">Last Result: --</div>
       <div class="side-history" id="sideHistory"></div>
     </div>
+
+    <!-- Terms & Support Footer -->
+    <footer class="exchange-footer">
+      <div class="footer-links-bar">
+        <span>Terms and Conditions</span>
+        <span>Responsible Gaming</span>
+      </div>
+      <div class="support-banner">24X7 Support</div>
+      <div class="legal-box">
+        <div class="ssl-row">
+          <div class="ssl-badge">100% SAFE</div>
+          <div class="ssl-copy">
+            <strong>SSL ENCRYPTION</strong>
+            <span>Protected connection and encrypted data.</span>
+          </div>
+        </div>
+        <div class="badges-row">
+          <div class="age-pill">18+</div>
+          <div class="age-pill" style="background:#0e2436;">SX</div>
+        </div>
+        <div class="copy-text">© Copyright 2026. All Rights Reserved. Powered by SONIEXCHANGE.</div>
+      </div>
+    </footer>
   </div>
 
   <script>
