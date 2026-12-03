@@ -152,12 +152,12 @@
       display: block;
     }
 
-    /* Own Realistic Roulette Wheel Positioned Over Video Wheel */
+    /* Wheel tracked directly to video's wheel position & zoom */
     .own-wheel-stage {
       position: absolute;
-      left: 52.5%;
-      top: 57.5%;
-      width: 44%;
+      left: 52%;
+      top: 58%;
+      width: 42%;
       aspect-ratio: 1 / 1;
       transform: translate(-50%, -50%) scale(1);
       transform-origin: center center;
@@ -166,20 +166,16 @@
       pointer-events: none;
       display: grid;
       place-items: center;
-      transition: transform 0.35s ease-out;
-      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.72));
-    }
-
-    .own-wheel-stage.zoomed {
-      transform: translate(-50%, -50%) scale(1.22);
+      will-change: left, top, transform;
     }
 
     .own-wheel-rim {
       width: 100%;
       height: 100%;
       border-radius: 50%;
-      padding: 6%;
-      background: radial-gradient(circle at 30% 30%, #f7d57e, #8d5b16 65%, #3a2306 100%);
+      padding: 6.5%;
+      background: radial-gradient(circle at 32% 28%, #f6d584, #8c5a14 68%, #341f05 100%);
+      box-shadow: inset 0 1px 3px rgba(255, 255, 255, 0.45), 0 4px 12px rgba(0, 0, 0, 0.55);
       display: grid;
       place-items: center;
       position: relative;
@@ -232,7 +228,7 @@
       display: grid;
       place-items: center;
       overflow: hidden;
-      border: 1.5px solid rgba(255, 223, 130, 0.65);
+      border: 1px solid rgba(255, 226, 138, 0.6);
     }
 
     .own-wheel-pockets {
@@ -245,7 +241,7 @@
       position: absolute;
       left: 50%;
       top: 50%;
-      font-size: 6.5px;
+      font-size: 6px;
       font-weight: 900;
       color: #fff;
       transform-origin: 0 0;
@@ -253,35 +249,32 @@
     }
 
     .own-wheel-inner-ring {
-      width: 64%;
-      height: 64%;
+      width: 63%;
+      height: 63%;
       border-radius: 50%;
-      background: radial-gradient(circle, #18232f 0%, #0b1118 75%, #2b1d0b 100%);
-      border: 2px solid #d4a64a;
+      background: radial-gradient(circle, #18232f 0%, #0b1118 76%, #2b1d0b 100%);
+      border: 1.5px solid #d4a64a;
       display: grid;
       place-items: center;
       z-index: 2;
-      position: relative;
     }
 
     .own-wheel-turret {
-      width: 34%;
-      height: 34%;
+      width: 36%;
+      height: 36%;
       border-radius: 50%;
       background: linear-gradient(145deg, #fce39c, #9e6b1b);
       border: 1px solid #fff3c4;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
       display: grid;
       place-items: center;
-      font-size: 9px;
+      font-size: 8.5px;
       font-weight: 900;
       color: #140d04;
     }
 
-    /* Spinning Ball Track & Ball */
     .own-ball-orbit {
       position: absolute;
-      inset: 11%;
+      inset: 11.5%;
       border-radius: 50%;
       z-index: 4;
     }
@@ -290,30 +283,28 @@
       position: absolute;
       left: 50%;
       top: 2%;
-      width: 8px;
-      height: 8px;
-      margin-left: -4px;
+      width: 7.5px;
+      height: 7.5px;
+      margin-left: -3.75px;
       border-radius: 50%;
       background: radial-gradient(circle at 30% 30%, #ffffff, #d1d5db 70%, #6b7280 100%);
-      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.9);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
     }
 
-    /* Top pointer showing active/landed number */
     .own-pointer {
       position: absolute;
-      top: -4px;
+      top: -3px;
       left: 50%;
       transform: translateX(-50%);
       width: 0;
       height: 0;
-      border-left: 6px solid transparent;
-      border-right: 6px solid transparent;
-      border-top: 11px solid var(--gold);
+      border-left: 5.5px solid transparent;
+      border-right: 5.5px solid transparent;
+      border-top: 10px solid var(--gold);
       z-index: 6;
-      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.8));
     }
 
-    /* Covers old baked-in "12" result box in video */
+    /* Replaces baked-in result badge cleanly */
     .result-overlay-badge {
       position: absolute;
       left: 41%;
@@ -334,10 +325,7 @@
       background: #141c24;
     }
 
-    .result-overlay-badge.show {
-      display: flex;
-    }
-
+    .result-overlay-badge.show { display: flex; }
     .result-overlay-badge.r { background: var(--red); }
     .result-overlay-badge.b { background: var(--black); }
     .result-overlay-badge.g { background: var(--green); }
@@ -400,7 +388,6 @@
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
     }
 
-    /* Countdown & Sound HUD */
     .stage-hud {
       position: absolute;
       top: 8px;
@@ -442,7 +429,6 @@
       width: fit-content;
     }
 
-    /* Bottom Virtual Points Controls */
     .controls-bar {
       background: var(--panel-strong);
       border-top: 1px solid var(--border);
@@ -531,7 +517,7 @@
           <source src="./screen-20261203-102221~3.mp4" type="video/mp4" />
         </video>
 
-        <!-- Our Own Roulette Wheel Positioned Over Video Wheel -->
+        <!-- Wheel synced to video's camera position & zoom -->
         <div class="own-wheel-stage" id="ownWheelStage">
           <div class="own-pointer"></div>
           <div class="own-wheel-rim">
@@ -590,6 +576,17 @@
     ];
     const SLOT_DEG = 360 / WHEEL_ORDER.length;
 
+    // Keyframes [timeSec, leftPercent, topPercent, scale] to follow camera zoom & wheel position
+    const WHEEL_KEYFRAMES = [
+      [0,  52.0, 58.0, 1.00],
+      [20, 52.0, 58.0, 1.00],
+      [25, 50.0, 55.0, 1.35],
+      [35, 50.0, 54.0, 1.55],
+      [45, 50.0, 54.0, 1.50],
+      [48, 52.0, 58.0, 1.00],
+      [56, 52.0, 58.0, 1.00]
+    ];
+
     const BET_SECONDS = 20;
     const SPIN_SECONDS = 11;
 
@@ -602,14 +599,13 @@
     let isLocked = false;
     let countdown = BET_SECONDS;
 
-    // Continuous wheel & ball animation angles
     let wheelAngle = 0;
     let ballAngle = 0;
-    let wheelVel = 1.1; // deg per frame (gentle idle rotation)
-    let ballVel = -1.8;
+    let wheelVel = 1.0;
+    let ballVel = -1.7;
     let isSpinningWheel = false;
     let spinStartTime = 0;
-    let spinDurationMs = 5200;
+    let spinDurationMs = 5500;
     let spinStartWheelAngle = 0;
     let spinTargetWheelAngle = 0;
     let spinStartBallAngle = 0;
@@ -660,9 +656,38 @@
         const lbl = document.createElement("span");
         lbl.className = "wheel-num-label";
         lbl.textContent = String(num);
-        lbl.style.transform = `rotate(${angle}deg) translateY(-38px) rotate(180deg)`;
+        lbl.style.transform = `rotate(${angle}deg) translateY(-35px) rotate(180deg)`;
         ownWheelPockets.appendChild(lbl);
       });
+    }
+
+    function getTrackedTransform(timeSec) {
+      const kfs = WHEEL_KEYFRAMES;
+      if (timeSec <= kfs[0][0]) return { x: kfs[0][1], y: kfs[0][2], s: kfs[0][3] };
+      for (let i = 0; i < kfs.length - 1; i++) {
+        const [t0, x0, y0, s0] = kfs[i];
+        const [t1, x1, y1, s1] = kfs[i + 1];
+        if (timeSec >= t0 && timeSec <= t1) {
+          const span = Math.max(0.001, t1 - t0);
+          const ratio = (timeSec - t0) / span;
+          return {
+            x: x0 + (x1 - x0) * ratio,
+            y: y0 + (y1 - y0) * ratio,
+            s: s0 + (s1 - s0) * ratio
+          };
+        }
+      }
+      const last = kfs[kfs.length - 1];
+      return { x: last[1], y: last[2], s: last[3] };
+    }
+
+    function syncWheelTransformWithVideo() {
+      if (!gameStarted) return;
+      const t = videoEl.currentTime || 0;
+      const tr = getTrackedTransform(t);
+      ownWheelStage.style.left = `${tr.x}%`;
+      ownWheelStage.style.top = `${tr.y}%`;
+      ownWheelStage.style.transform = `translate(-50%, -50%) scale(${tr.s})`;
     }
 
     function updatePointsUI() {
@@ -782,20 +807,11 @@
       renderChips();
     }
 
-    // Syncs wheel scale & spin with dealer video spin/zoom moments
-    function syncWheelWithVideo() {
-      if (!gameStarted) return;
-      const t = videoEl.currentTime || 0;
-      const isZoomMoment = (t >= 25 && t <= 47);
-      ownWheelStage.classList.toggle("zoomed", isZoomMoment);
-    }
-
     function triggerSpinAndSettle() {
       setBettingLockState(true);
       settledThisSpin = false;
       document.querySelectorAll("[data-bet]").forEach((c) => c.classList.remove("winner-hit"));
 
-      // Cue video into dealer spin/zoom section if available
       if (!Number.isNaN(videoEl.duration) && videoEl.duration > 30) {
         videoEl.currentTime = 24.5;
         videoEl.play().catch(() => {});
@@ -811,7 +827,6 @@
       const slotIdx = Math.max(0, WHEEL_ORDER.indexOf(winningNum));
       const pocketCenterDeg = slotIdx * SLOT_DEG + SLOT_DEG / 2;
 
-      // Compute final wheel angle so the winning slot aligns under top pointer (0 deg)
       const extraTurnsWheel = 360 * 5;
       spinStartWheelAngle = wheelAngle;
       const currentModW = ((wheelAngle % 360) + 360) % 360;
@@ -820,7 +835,6 @@
       if (deltaW < 0) deltaW += 360;
       spinTargetWheelAngle = wheelAngle + extraTurnsWheel + deltaW;
 
-      // Ball spins fast in opposite direction and lands right on the winning pocket
       const extraTurnsBall = -360 * 7;
       spinStartBallAngle = ballAngle;
       const landingBallDeg = (spinTargetWheelAngle + pocketCenterDeg) % 360;
@@ -861,7 +875,7 @@
 
       ownWheelRotor.style.transform = `rotate(${wheelAngle}deg)`;
       ownBallOrbit.style.transform = `rotate(${ballAngle}deg)`;
-      syncWheelWithVideo();
+      syncWheelTransformWithVideo();
 
       requestAnimationFrame(animateWheelLoop);
     }
