@@ -10,6 +10,7 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
 
     const aviatorHref = `/aviator.html?user=${encodeURIComponent(username)}&points=${encodeURIComponent(initialPoints)}`;
     const diamondxHref = `/diamondx.html?user=${encodeURIComponent(username)}&points=${encodeURIComponent(initialPoints)}`;
+    const beachRouletteHref = `/beach-roulette.html?user=${encodeURIComponent(username)}&points=${encodeURIComponent(initialPoints)}`;
 
     let tickerHTML = '';
     let liveMatchesHTML = '';
@@ -186,6 +187,26 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                 transform: scale(1.04);
                 transition: transform 0.2s ease;
             }
+
+            .beach-roulette-card {
+                width: 170px;
+                max-width: 100%;
+                aspect-ratio: 1 / 1;
+                border-radius: 8px;
+                overflow: hidden;
+                border: 2px solid #00c0FF;
+                background: #0b1118;
+                position: relative;
+                display: block;
+                box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+            }
+
+            .beach-roulette-card img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                display: block;
+            }
         </style>
     </head>
     <body class="min-h-screen flex flex-col text-xs">
@@ -223,7 +244,7 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
             <a href="#" class="py-2.5 text-gray-400 hover:text-white">Lottery</a>
             <a href="#sports" id="nav-sports-tab" class="py-2.5 active-tab">Sports</a>
             <a href="#" class="py-2.5 text-gray-400 hover:text-white">Our Casino</a>
-            <a href="#" class="py-2.5 text-gray-400 hover:text-white">Live Casino</a>
+            <a href="#live-casino" id="nav-live-casino-tab" class="py-2.5 text-gray-400 hover:text-white">Live Casino</a>
             <a href="#" class="py-2.5 text-gray-400 hover:text-white">Slots</a>
             <a href="#" class="py-2.5 text-gray-400 hover:text-white">Fantasy</a>
         </nav>
@@ -281,6 +302,25 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                 ${upcomingMatchesHTML}
             </div>
 
+            <!-- LIVE CASINO LOBBY (Sirf Beach Roulette) -->
+            <div id="live-casino-lobby-box" class="hidden w-full">
+                <div class="bg-custom-navy border border-[#2b394a] rounded-lg p-3">
+                    <div class="text-xs font-black uppercase tracking-wider text-[#00c0FF] mb-3">
+                        Live Casino Lobby
+                    </div>
+                    <a href="${beachRouletteHref}" id="beach-roulette-play-btn" class="beach-roulette-card" title="Beach Roulette">
+                        <img
+                            src="/images/beach-roulette.jpg"
+                            alt="Beach Roulette"
+                            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+                        />
+                        <div style="display:none;" class="w-full h-full items-center justify-center bg-[#16202c] text-[#00c0FF] font-black text-xs text-center p-2">
+                            BEACH ROULETTE
+                        </div>
+                    </a>
+                </div>
+            </div>
+
             <!-- CRASH LOBBY POSTER GRID (Opens when CRASH tab is clicked) -->
             <div id="crash-banner-box" class="hidden w-full">
                 <div class="arcade-grid">
@@ -301,22 +341,18 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                                 </linearGradient>
                             </defs>
                             <rect width="240" height="160" fill="url(#dmBg)"/>
-                            <!-- Faceted Diamond -->
                             <polygon points="168,18 206,48 184,116 146,116 124,48" fill="url(#dmGem)" stroke="#93c5fd" stroke-width="1.5"/>
                             <polygon points="168,18 168,116 124,48" fill="#e0f2fe" opacity="0.32"/>
                             <polyline points="124,48 206,48" fill="none" stroke="#bae6fd" stroke-width="1.5"/>
-                            <!-- Trajectory & Plane -->
                             <path d="M18 130 Q 108 92 188 32" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="4 3"/>
                             <g transform="translate(184,28) rotate(-28)">
                                 <polygon points="-14,0 14,-3 18,0 14,3" fill="#ffffff"/>
                                 <polygon points="-4,0 -10,-11 2,-2" fill="#7dd3fc"/>
                                 <polygon points="-4,0 -10,11 2,2" fill="#38bdf8"/>
                             </g>
-                            <!-- Sparkles -->
                             <circle cx="136" cy="136" r="2.2" fill="#7dd3fc"/>
                             <circle cx="172" cy="142" r="1.8" fill="#bae6fd"/>
                             <circle cx="204" cy="128" r="2.5" fill="#38bdf8"/>
-                            <!-- Bold Title -->
                             <text x="8" y="88" fill="#ffffff" font-family="Arial Black, sans-serif" font-style="italic" font-weight="900" font-size="29" stroke="#030712" stroke-width="1.2">DIAMONDX</text>
                             <text x="10" y="106" fill="#38bdf8" font-family="Arial Black, sans-serif" font-weight="bold" font-size="12" letter-spacing="0.8">PREMIUM CRASH</text>
                         </svg>
@@ -337,16 +373,13 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                                 </linearGradient>
                             </defs>
                             <rect width="240" height="160" fill="url(#vmBg)"/>
-                            <!-- Multiplier Graph -->
                             <path d="M0 160 Q 112 146 196 54 L196 160 Z" fill="url(#vmArea)"/>
                             <path d="M4 154 Q 114 142 194 56" fill="none" stroke="#f87171" stroke-width="3.5"/>
-                            <!-- Red Plane on Curve -->
                             <g transform="translate(194,54) rotate(-32)">
                                 <polygon points="-16,0 16,-3 20,0 16,3" fill="#ef4444" stroke="#fecaca" stroke-width="1"/>
                                 <polygon points="-4,0 -11,-12 3,-2" fill="#dc2626"/>
                                 <polygon points="-4,0 -11,12 3,2" fill="#b91c1c"/>
                             </g>
-                            <!-- Large Viman + Multiplier -->
                             <text x="118" y="36" text-anchor="middle" fill="#ffffff" font-family="Georgia, serif" font-style="italic" font-weight="bold" font-size="27">Viman</text>
                             <text x="118" y="56" text-anchor="middle" fill="#fecaca" font-family="Arial Black, sans-serif" font-weight="bold" font-size="16">1.64x</text>
                         </svg>
@@ -366,7 +399,6 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                             <circle cx="38" cy="24" r="1.5" fill="#e2e8f0" opacity="0.75"/>
                             <circle cx="206" cy="22" r="2" fill="#7dd3fc" opacity="0.85"/>
                             <circle cx="182" cy="46" r="1.3" fill="#fff" opacity="0.6"/>
-                            <!-- Fighter Jet Artwork -->
                             <g transform="translate(118,64) rotate(-22)">
                                 <polygon points="-56,0 44,-6 62,0 44,6 -56,5" fill="#f1f5f9"/>
                                 <polygon points="-16,-4 12,-34 22,-4" fill="#cbd5e1"/>
@@ -375,7 +407,6 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                                 <polygon points="6,-5 22,-7 14,-2" fill="#0284c7"/>
                                 <polygon points="-56,0 -76,-4 -72,0 -76,4" fill="#fb923c"/>
                             </g>
-                            <!-- Large JetX Title -->
                             <text x="122" y="136" fill="#ffffff" font-family="Arial Black, sans-serif" font-style="italic" font-weight="900" font-size="35" stroke="#090d16" stroke-width="1.5">JetX</text>
                         </svg>
                     </button>
@@ -391,12 +422,9 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                                 </linearGradient>
                             </defs>
                             <rect width="240" height="160" fill="url(#txSky)"/>
-                            <!-- TrainX Header -->
                             <text x="10" y="34" fill="#ffffff" font-family="Arial Black, sans-serif" font-weight="900" font-size="27" stroke="#1c1917" stroke-width="1">Train<tspan fill="#ef4444">X</tspan></text>
-                            <!-- Track -->
                             <rect x="0" y="132" width="240" height="28" fill="#1c1917"/>
                             <line x1="0" y1="135" x2="240" y2="135" stroke="#f59e0b" stroke-width="2.5"/>
-                            <!-- Coaches -->
                             <rect x="14" y="88" width="54" height="36" rx="4" fill="#b45309" stroke="#fde68a" stroke-width="1.5"/>
                             <rect x="21" y="95" width="11" height="11" rx="1.5" fill="#fef3c7"/>
                             <rect x="36" y="95" width="11" height="11" rx="1.5" fill="#fef3c7"/>
@@ -405,12 +433,10 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                             <rect x="81" y="95" width="11" height="11" rx="1.5" fill="#fef3c7"/>
                             <rect x="96" y="95" width="11" height="11" rx="1.5" fill="#fef3c7"/>
                             <rect x="111" y="95" width="11" height="11" rx="1.5" fill="#fef3c7"/>
-                            <!-- Locomotive Engine -->
                             <rect x="134" y="76" width="76" height="48" rx="6" fill="#dc2626" stroke="#fbbf24" stroke-width="1.8"/>
                             <rect x="184" y="50" width="16" height="28" fill="#292524"/>
                             <circle cx="192" cy="39" r="8" fill="#f5f5f4" opacity="0.55"/>
                             <circle cx="204" cy="27" r="11" fill="#f5f5f4" opacity="0.35"/>
-                            <!-- Wheels -->
                             <circle cx="34" cy="129" r="8" fill="#090d16" stroke="#fbbf24" stroke-width="2"/>
                             <circle cx="56" cy="129" r="8" fill="#090d16" stroke="#fbbf24" stroke-width="2"/>
                             <circle cx="92" cy="129" r="8" fill="#090d16" stroke="#fbbf24" stroke-width="2"/>
@@ -431,9 +457,7 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                                 </radialGradient>
                             </defs>
                             <rect width="240" height="160" fill="url(#avGlow)"/>
-                            <!-- Flight Path -->
                             <path d="M8 148 Q 105 124 192 34" fill="none" stroke="#fb7185" stroke-width="2.5" stroke-dasharray="4 4"/>
-                            <!-- Aviator Plane -->
                             <g transform="translate(152,58) rotate(-26)">
                                 <path d="M-38,0 L24,-5 L38,0 L24,5 L-38,4 Z" fill="#e11d48" stroke="#fecdd3" stroke-width="1.5"/>
                                 <polygon points="-8,-4 -24,-24 6,-4" fill="#f43f5e" stroke="#fecdd3" stroke-width="1.2"/>
@@ -441,7 +465,6 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                                 <polygon points="-34,0 -46,-13 -26,0" fill="#fb7185"/>
                                 <line x1="39" y1="-12" x2="39" y2="12" stroke="#ffe4e6" stroke-width="2"/>
                             </g>
-                            <!-- Large Aviator Title -->
                             <text x="12" y="138" fill="#f43f5e" font-family="Georgia, serif" font-style="italic" font-weight="bold" font-size="35">Aviator</text>
                         </svg>
                     </a>
@@ -458,7 +481,6 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                             </defs>
                             <rect width="240" height="160" fill="url(#crBg)"/>
                             <ellipse cx="152" cy="68" rx="46" ry="16" transform="rotate(-25 152 68)" fill="none" stroke="#f472b6" stroke-width="2.5" opacity="0.8"/>
-                            <!-- Rocket -->
                             <g transform="translate(152,66) rotate(-35)">
                                 <polygon points="0,-28 14,8 0,4 -14,8" fill="#f8fafc" stroke="#e879f9" stroke-width="1.5"/>
                                 <circle cx="0" cy="-5" r="5.5" fill="#38bdf8"/>
@@ -496,7 +518,6 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                             <rect width="240" height="160" fill="url(#mnBg)"/>
                             <text x="10" y="76" fill="#facc15" font-family="Arial Black, sans-serif" font-weight="900" font-size="29" stroke="#082f49" stroke-width="1">MINES</text>
                             <rect x="12" y="84" width="68" height="4" rx="2" fill="#38bdf8"/>
-                            <!-- Mines Grid -->
                             <rect x="118" y="22" width="32" height="32" rx="4" fill="#2563eb" stroke="#93c5fd" stroke-width="1.5"/>
                             <rect x="156" y="22" width="32" height="32" rx="4" fill="#1d4ed8" stroke="#60a5fa" stroke-width="1.5"/>
                             <rect x="194" y="22" width="32" height="32" rx="4" fill="#2563eb" stroke="#93c5fd" stroke-width="1.5"/>
@@ -572,6 +593,11 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                     avBtn.href = '/aviator.html?user=' + encodeURIComponent(currentUser) + '&points=' + encodeURIComponent(safePts);
                 }
 
+                const brBtn = document.getElementById('beach-roulette-play-btn');
+                if (brBtn) {
+                    brBtn.href = '/beach-roulette.html?user=' + encodeURIComponent(currentUser) + '&points=' + encodeURIComponent(safePts);
+                }
+
                 const noticeAvLink = document.getElementById('crash-notice-aviator-link');
                 if (noticeAvLink) {
                     noticeAvLink.href = '/aviator.html?user=' + encodeURIComponent(currentUser) + '&points=' + encodeURIComponent(safePts);
@@ -580,7 +606,6 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
 
             applyPointsToUI(getActivePoints());
 
-            // Page back/restore ya admin se points badalne par turant sync kare
             window.addEventListener('pageshow', () => {
                 const latestRaw = localStorage.getItem(ptsKey);
                 if (latestRaw !== null && Number.isFinite(Number(latestRaw)) && Number(latestRaw) >= 0) {
@@ -629,31 +654,57 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
 
             const navCrashTab = document.getElementById('nav-crash-tab');
             const navSportsTab = document.getElementById('nav-sports-tab');
+            const navLiveCasinoTab = document.getElementById('nav-live-casino-tab');
             const sportsView = document.getElementById('sports-matches-view');
             const sportsSubNav = document.getElementById('sports-sub-nav');
             const crashBannerBox = document.getElementById('crash-banner-box');
+            const liveCasinoLobbyBox = document.getElementById('live-casino-lobby-box');
             const crashNoticeBox = document.getElementById('crash-notice-box');
             const crashNoticeText = document.getElementById('crash-notice-text');
 
-            navCrashTab.addEventListener('click', (e) => {
-                e.preventDefault();
-                sportsView.classList.add('hidden');
-                sportsSubNav.classList.add('hidden');
-                crashBannerBox.classList.remove('hidden');
-                navCrashTab.classList.add('crash-selected');
+            function resetTopTabs() {
                 navSportsTab.classList.remove('active-tab');
                 navSportsTab.classList.add('text-gray-400');
+                navCrashTab.classList.remove('crash-selected');
+                if (navLiveCasinoTab) {
+                    navLiveCasinoTab.classList.remove('active-tab');
+                    navLiveCasinoTab.classList.add('text-gray-400');
+                }
+            }
+
+            navCrashTab.addEventListener('click', (e) => {
+                e.preventDefault();
+                resetTopTabs();
+                sportsView.classList.add('hidden');
+                sportsSubNav.classList.add('hidden');
+                liveCasinoLobbyBox.classList.add('hidden');
+                crashBannerBox.classList.remove('hidden');
+                navCrashTab.classList.add('crash-selected');
             });
 
             navSportsTab.addEventListener('click', (e) => {
                 e.preventDefault();
+                resetTopTabs();
                 crashBannerBox.classList.add('hidden');
+                liveCasinoLobbyBox.classList.add('hidden');
                 sportsView.classList.remove('hidden');
                 sportsSubNav.classList.remove('hidden');
                 navSportsTab.classList.add('active-tab');
                 navSportsTab.classList.remove('text-gray-400');
-                navCrashTab.classList.remove('crash-selected');
             });
+
+            if (navLiveCasinoTab) {
+                navLiveCasinoTab.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    resetTopTabs();
+                    sportsView.classList.add('hidden');
+                    sportsSubNav.classList.add('hidden');
+                    crashBannerBox.classList.add('hidden');
+                    liveCasinoLobbyBox.classList.remove('hidden');
+                    navLiveCasinoTab.classList.add('active-tab');
+                    navLiveCasinoTab.classList.remove('text-gray-400');
+                });
+            }
 
             document.querySelectorAll('[data-crash-game]').forEach((btn) => {
                 btn.addEventListener('click', () => {
