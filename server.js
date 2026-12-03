@@ -1003,9 +1003,21 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-// BEACH ROULETTE IMAGE
+// BEACH ROULETTE ASSETS & PAGE
 app.get('/beach-roulette.jpg', (req, res) => {
     res.sendFile(path.join(__dirname, 'beach-roulette.jpg'));
+});
+
+app.get('/screen-20261203-102221~3.mp4', (req, res) => {
+    res.sendFile(path.join(__dirname, 'screen-20261203-102221~3.mp4'));
+});
+
+app.get('/beach-roulette.html', (req, res) => {
+    res.sendFile(path.join(__dirname, 'beach-roulette.html'));
+});
+
+app.get('/beach-roulette', (req, res) => {
+    res.sendFile(path.join(__dirname, 'beach-roulette.html'));
 });
 
 // AVIATOR CRASH GAME PAGE
