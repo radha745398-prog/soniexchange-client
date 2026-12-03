@@ -310,7 +310,7 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
                     </div>
                     <a href="${beachRouletteHref}" id="beach-roulette-play-btn" class="beach-roulette-card" title="Beach Roulette">
                         <img
-                            src="/images/beach-roulette.jpg"
+                            src="/beach-roulette.jpg"
                             alt="Beach Roulette"
                             onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
                         />
