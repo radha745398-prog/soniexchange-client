@@ -227,19 +227,19 @@
       outline: 2px solid var(--gold);
     }
 
-    /* Main Betting Grid Area */
+    /* Main Betting Grid Area — larger numbers + scroll feel on Android */
     .betting-main {
       background: var(--bg-shell);
-      padding: 8px 8px;
+      padding: 8px 8px 14px;
       display: grid;
-      grid-template-columns: minmax(84px, 150px) 1fr minmax(48px, 68px);
+      grid-template-columns: minmax(86px, 156px) 1fr minmax(48px, 72px);
       gap: 6px;
       align-items: stretch;
     }
 
     .left-zones {
       display: grid;
-      grid-template-columns: 34px 1fr;
+      grid-template-columns: 36px 1fr;
       gap: 2px;
     }
 
@@ -260,7 +260,7 @@
       background: var(--cream);
       color: var(--text-dark);
       border: 1px solid #d4c47a;
-      font-size: clamp(10px, 1.3vw, 12px);
+      font-size: clamp(11px, 1.4vw, 13px);
       font-weight: 800;
       display: flex;
       align-items: center;
@@ -269,7 +269,7 @@
       writing-mode: vertical-rl;
       text-orientation: mixed;
       border-radius: 2px;
-      min-height: 26px;
+      min-height: 30px;
     }
 
     .center-board {
@@ -283,8 +283,8 @@
       background: var(--green);
       color: #fff;
       font-weight: 900;
-      font-size: clamp(12px, 1.5vw, 14px);
-      height: 28px;
+      font-size: clamp(14px, 1.8vw, 17px);
+      height: 34px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -302,9 +302,9 @@
     .n-cell {
       position: relative;
       color: #fff;
-      font-size: clamp(11px, 1.4vw, 14px);
-      font-weight: 800;
-      height: 26px;
+      font-size: clamp(13px, 1.7vw, 16px);
+      font-weight: 900;
+      height: 32px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -326,9 +326,9 @@
       background: var(--cream);
       color: var(--text-dark);
       border: 1px solid #d4c47a;
-      font-size: clamp(10px, 1.3vw, 12px);
+      font-size: clamp(11px, 1.4vw, 13px);
       font-weight: 800;
-      height: 26px;
+      height: 32px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -362,13 +362,13 @@
       flex-direction: column;
       align-items: center;
       justify-content: flex-start;
-      gap: 7px;
+      gap: 8px;
       padding-top: 2px;
     }
 
     .chip-circle {
-      width: 34px;
-      height: 34px;
+      width: 35px;
+      height: 35px;
       border-radius: 50%;
       border: 2.5px dashed rgba(255, 255, 255, 0.9);
       font-size: 9px;
@@ -428,7 +428,7 @@
       white-space: nowrap;
     }
 
-    /* Bottom Result & History Bar */
+    /* Bottom Result & History Strip */
     .history-footer {
       background: var(--panel-slate);
       border-top: 1px solid var(--border);
@@ -468,8 +468,16 @@
     .hist-ball.b { background: var(--black); }
     .hist-ball.g { background: var(--green); }
 
-    /* Terms & Support Footer matching reference structure in SONIEXCHANGE theme */
+    /* Open space before footer so footer sits at the bottom with breathing room */
+    .bottom-spacer {
+      flex: 1;
+      min-height: 120px;
+      background: var(--bg-shell);
+    }
+
+    /* Terms & Support Footer anchored at the bottom */
     .exchange-footer {
+      margin-top: auto;
       background: var(--panel-dark);
       border-top: 1px solid var(--border);
       color: #cbd5e1;
@@ -571,19 +579,22 @@
     /* Desktop mode refinement */
     @media (min-width: 768px) {
       .betting-main {
-        padding: 10px 14px;
+        padding: 10px 14px 18px;
         gap: 10px;
       }
       .zero-bar {
-        height: 32px;
+        height: 38px;
       }
       .n-cell, .col2to1-cell {
-        height: 30px;
+        height: 36px;
       }
       .chip-circle {
-        width: 38px;
-        height: 38px;
+        width: 40px;
+        height: 40px;
         font-size: 10px;
+      }
+      .bottom-spacer {
+        min-height: 190px;
       }
     }
   </style>
@@ -686,7 +697,9 @@
       <div class="side-history" id="sideHistory"></div>
     </div>
 
-    <!-- Terms & Support Footer -->
+    <div class="bottom-spacer"></div>
+
+    <!-- Terms & Support Footer anchored at bottom -->
     <footer class="exchange-footer">
       <div class="footer-links-bar">
         <span>Terms and Conditions</span>
