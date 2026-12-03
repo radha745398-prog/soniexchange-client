@@ -6,12 +6,13 @@
   <title>SONIEXCHANGE - Beach Roulette</title>
   <style>
     :root {
-      --bg-page: #d9dde2;
-      --bg-shell: #0f2433;
-      --teal-bar: #167a86;
-      --teal-dark: #0d4b57;
-      --gold: #f5c451;
+      --bg-page: #050f17;
+      --bg-shell: #081826;
+      --panel-dark: #06121c;
+      --panel-slate: #0e2436;
+      --teal-bar: #0c4a5e;
       --cyan: #22d3ee;
+      --gold: #f5c451;
       --red: #b91c1c;
       --black: #111827;
       --green: #15803d;
@@ -40,7 +41,7 @@
     body {
       display: flex;
       justify-content: center;
-      align-items: flex-start;
+      align-items: stretch;
     }
 
     .app-shell {
@@ -50,19 +51,21 @@
       background: var(--bg-shell);
       display: flex;
       flex-direction: column;
-      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+      justify-content: space-between;
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
     }
 
-    /* Top Header: SONIEXCHANGE + PTS: 0 + Search */
+    /* Top Header: SONIEXCHANGE + Search + PTS: 0 */
     .top-header {
-      background: #0c3746;
-      padding: 7px 10px;
+      background: var(--panel-dark);
+      padding: 8px 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
       flex-wrap: wrap;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      border-bottom: 1px solid var(--border);
     }
 
     .brand-box {
@@ -71,8 +74,8 @@
       gap: 6px;
       font-weight: 900;
       font-size: clamp(13px, 2vw, 16px);
-      letter-spacing: 0.4px;
-      color: #ffffff;
+      letter-spacing: 0.5px;
+      color: var(--cyan);
     }
 
     .brand-box span {
@@ -80,20 +83,21 @@
     }
 
     .search-wrap {
-      flex: 1 1 160px;
+      flex: 1 1 150px;
       max-width: 280px;
       display: flex;
       align-items: center;
-      background: #ffffff;
-      border-radius: 4px;
-      padding: 3px 7px;
-      gap: 5px;
+      background: var(--panel-slate);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 4px 8px;
+      gap: 6px;
     }
 
     .search-icon {
-      color: #334155;
-      font-size: 12px;
-      font-weight: 800;
+      color: var(--cyan);
+      font-size: 11px;
+      font-weight: 900;
     }
 
     .search-input {
@@ -101,15 +105,19 @@
       border: none;
       outline: none;
       font-size: 12px;
-      color: #0f172a;
+      color: var(--text-light);
       background: transparent;
     }
 
+    .search-input::placeholder {
+      color: #94a3b8;
+    }
+
     .pts-box {
-      background: rgba(255, 255, 255, 0.12);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: 4px;
-      padding: 4px 9px;
+      background: rgba(34, 211, 238, 0.12);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      border-radius: 5px;
+      padding: 4px 10px;
       font-size: 12px;
       font-weight: 800;
       color: var(--gold);
@@ -119,28 +127,28 @@
 
     /* Running Ticker Line */
     .ticker-bar {
-      background: #134b5c;
-      color: #e2f8ff;
+      background: #0b2638;
+      color: #bae6fd;
       font-size: 11px;
       font-weight: 600;
-      padding: 4px 0;
+      padding: 5px 0;
       overflow: hidden;
       white-space: nowrap;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      border-bottom: 1px solid var(--border);
     }
 
     .ticker-track {
       display: inline-block;
       padding-left: 100%;
-      animation: tickerScroll 18s linear infinite;
+      animation: tickerMove 18s linear infinite;
     }
 
-    @keyframes tickerScroll {
+    @keyframes tickerMove {
       0% { transform: translateX(0); }
       100% { transform: translateX(-100%); }
     }
 
-    /* Sub-bar: BEACH ROULETTE | GAME PLACED BET (0) | Round ID */
+    /* Sub-bar */
     .sub-bar {
       background: var(--teal-bar);
       padding: 6px 10px;
@@ -151,29 +159,32 @@
       font-weight: 800;
       gap: 6px;
       flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
     }
 
     .sub-left {
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-wrap: wrap;
     }
 
     .game-tag {
-      background: #083440;
+      background: var(--panel-dark);
+      color: var(--cyan);
       padding: 2px 7px;
       border-radius: 3px;
-      color: #ffffff;
+      border: 1px solid rgba(34, 211, 238, 0.3);
     }
 
     .round-id {
-      color: #e0f2fe;
+      color: #e2e8f0;
       font-size: 10px;
     }
 
-    /* Statistics + Back / Lay Row */
+    /* Statistics + Back / Lay */
     .mode-stats-row {
-      background: #143646;
+      background: var(--panel-slate);
       padding: 6px 10px;
       display: flex;
       align-items: center;
@@ -198,11 +209,13 @@
       color: #fff;
       font-size: 11px;
       font-weight: 900;
+      min-width: 22px;
+      text-align: center;
     }
 
     .stat-num.g { background: var(--green); }
     .stat-num.r { background: var(--red); }
-    .stat-num.b { background: var(--black); border: 1px solid rgba(255,255,255,0.2); }
+    .stat-num.b { background: var(--black); border: 1px solid rgba(255,255,255,0.25); }
 
     .back-lay-group {
       display: flex;
@@ -224,22 +237,23 @@
     .bl-btn.lay { background: #f9a8d4; }
     .bl-btn.active {
       opacity: 1;
-      outline: 2px solid #ffffff;
+      outline: 2px solid var(--gold);
     }
 
-    /* Main Betting Grid Area (Left Zones + Center 0..36 + Right Chips) */
+    /* Main Betting Grid Area */
     .betting-main {
-      background: #ffffff;
+      background: var(--bg-shell);
       padding: 8px;
       display: grid;
-      grid-template-columns: minmax(92px, 128px) minmax(220px, 1fr) minmax(44px, 58px);
+      grid-template-columns: minmax(86px, 124px) minmax(210px, 1fr) minmax(44px, 58px);
       gap: 6px;
       align-items: stretch;
+      flex: 1;
     }
 
     .left-zones {
       display: grid;
-      grid-template-columns: 36px 1fr;
+      grid-template-columns: 34px 1fr;
       gap: 3px;
     }
 
@@ -266,15 +280,16 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      min-height: 28px;
+      min-height: 26px;
       writing-mode: vertical-rl;
       text-orientation: mixed;
+      border-radius: 2px;
     }
 
     .center-board {
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 2px;
     }
 
     .zero-bar {
@@ -287,26 +302,29 @@
       text-align: center;
       border-radius: 2px;
       cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.16);
     }
 
     .grid-3col {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 2px;
+      flex: 1;
     }
 
     .n-cell {
       position: relative;
       color: #fff;
-      font-size: 11px;
+      font-size: clamp(11px, 1.5vw, 13px);
       font-weight: 800;
-      padding: 6px 2px;
+      padding: 5px 2px;
       text-align: center;
       cursor: pointer;
-      min-height: 24px;
+      min-height: 22px;
       display: flex;
       align-items: center;
       justify-content: center;
+      border: 1px solid rgba(255,255,255,0.12);
     }
 
     .n-cell.r { background: var(--red); }
@@ -329,11 +347,12 @@
       padding: 5px 2px;
       text-align: center;
       cursor: pointer;
+      border-radius: 2px;
     }
 
     .win-mark {
-      outline: 2.5px solid #f59e0b !important;
-      box-shadow: inset 0 0 10px rgba(245, 158, 11, 0.95);
+      outline: 2.5px solid var(--gold) !important;
+      box-shadow: 0 0 12px rgba(245, 196, 81, 0.95);
       z-index: 3;
     }
 
@@ -341,8 +360,8 @@
       position: absolute;
       top: 1px;
       right: 1px;
-      background: #facc15;
-      color: #0f172a;
+      background: var(--gold);
+      color: #07131d;
       font-size: 8px;
       font-weight: 900;
       padding: 0 3px;
@@ -351,7 +370,7 @@
       pointer-events: none;
     }
 
-    /* Right Chips & Spin Actions */
+    /* Right Coins / Chips & Actions */
     .right-chips {
       display: flex;
       flex-direction: column;
@@ -372,7 +391,7 @@
       display: grid;
       place-items: center;
       cursor: pointer;
-      box-shadow: 0 2px 5px rgba(0,0,0,0.35);
+      box-shadow: 0 2px 5px rgba(0,0,0,0.4);
     }
 
     .chip-circle[data-chip="25"] { background: #1d4ed8; }
@@ -383,8 +402,8 @@
 
     .chip-circle.active {
       transform: scale(1.12);
-      border-color: #facc15;
-      box-shadow: 0 0 0 2px #facc15;
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px var(--gold);
     }
 
     .mini-action-btn {
@@ -400,41 +419,31 @@
 
     .mini-action-btn.undo { background: #dc2626; }
     .mini-action-btn.rebet { background: #0284c7; }
-    .mini-action-btn.clear { background: #ca8a04; color: #111827; }
-    .mini-action-btn.spin { background: #0f766e; color: #fff; padding: 7px 2px; }
+    .mini-action-btn.clear { background: #ca8a04; color: #07131d; }
+    .mini-action-btn.spin { background: var(--gold); color: #07131d; padding: 7px 2px; font-weight: 900; }
 
-    /* Lower Section: Clean Video Clip Area + Right History Dots */
-    .lower-section {
-      background: #ffffff;
-      padding: 6px 8px 12px;
-      display: grid;
-      grid-template-columns: 1fr auto;
+    /* Bottom History Strip (No Video) */
+    .history-footer {
+      background: var(--panel-dark);
+      border-top: 1px solid var(--border);
+      padding: 8px 10px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 8px;
-      align-items: start;
-      flex: 1;
+      flex-wrap: wrap;
     }
 
-    .video-frame {
-      width: 100%;
-      max-width: 340px;
-      aspect-ratio: 16 / 10;
-      background: #000;
-      overflow: hidden;
-      border-radius: 2px;
-    }
-
-    .video-frame video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
+    .history-label {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--cyan);
     }
 
     .side-history {
-      display: grid;
-      grid-template-columns: repeat(4, 22px);
+      display: flex;
+      flex-wrap: wrap;
       gap: 4px;
-      padding-top: 2px;
     }
 
     .hist-ball {
@@ -446,6 +455,7 @@
       font-weight: 900;
       display: grid;
       place-items: center;
+      border: 1px solid rgba(255,255,255,0.2);
     }
 
     .hist-ball.r { background: var(--red); }
@@ -457,18 +467,18 @@
   <div class="app-shell">
     <!-- Top Header -->
     <div class="top-header">
-      <div class="brand-box">SONIEXCHANGE <span>LIVE</span></div>
+      <div class="brand-box">SONIEXCHANGE <span>ROULETTE</span></div>
       <div class="search-wrap">
         <span class="search-icon">Q</span>
         <input class="search-input" id="searchInput" type="text" placeholder="Search market / number..." />
       </div>
-      <div class="pts-box" id="ptsBox" title="Tap to add +500 demo PTS">PTS: <span id="ptsVal">0</span></div>
+      <div class="pts-box" id="ptsBox" title="Tap to add +500 PTS">PTS: <span id="ptsVal">0</span></div>
     </div>
 
     <!-- Running Ticker Line -->
     <div class="ticker-bar">
       <div class="ticker-track">
-        SONIEXCHANGE BEACH ROULETTE &nbsp;•&nbsp; Virtual Points Mode Active &nbsp;•&nbsp; Tap any number or zone to place points &nbsp;•&nbsp; Heavy stake numbers avoided in outcome selection
+        SONIEXCHANGE BEACH ROULETTE &nbsp;•&nbsp; Virtual Points Mode Active &nbsp;•&nbsp; Tap any coin &amp; place bets on 0–36 or zones &nbsp;•&nbsp; Heavy point numbers avoided in selection
       </div>
     </div>
 
@@ -495,7 +505,7 @@
       </div>
     </div>
 
-    <!-- Main Roulette Board + Right Chips -->
+    <!-- Main Roulette Board + Right Coins -->
     <div class="betting-main" id="bettingMain">
       <div class="left-zones">
         <div class="even-col">
@@ -536,11 +546,9 @@
       </div>
     </div>
 
-    <!-- Lower Section: Clean Video + Side History -->
-    <div class="lower-section">
-      <div class="video-frame">
-        <video id="dealerClip" src="./screen-20261203-102221~3.mp4" autoplay muted loop playsinline></video>
-      </div>
+    <!-- Bottom History Strip -->
+    <div class="history-footer">
+      <div class="history-label" id="lastResultText">Last Result: --</div>
       <div class="side-history" id="sideHistory"></div>
     </div>
   </div>
@@ -564,6 +572,7 @@
     const ptsBox = document.getElementById("ptsBox");
     const placedBetVal = document.getElementById("placedBetVal");
     const roundIdText = document.getElementById("roundIdText");
+    const lastResultText = document.getElementById("lastResultText");
     const stat1 = document.getElementById("stat1");
     const stat2 = document.getElementById("stat2");
     const sideHistory = document.getElementById("sideHistory");
@@ -745,6 +754,7 @@
       const payout = payoutForNumber(winNum, activeBets);
       points += payout;
 
+      lastResultText.textContent = payout > 0 ? `Last Result: ${winNum} (+${payout} PTS)` : `Last Result: ${winNum}`;
       history.push(winNum);
       renderHistory();
 
