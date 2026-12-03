@@ -55,7 +55,7 @@
       border-right: 1px solid var(--border);
     }
 
-    /* Top Header: SONIEXCHANGE + Search + PTS: 0 */
+    /* Top Header: SONIEXCHANGE + Search */
     .top-header {
       background: var(--panel-dark);
       padding: 8px 12px;
@@ -83,7 +83,7 @@
 
     .search-wrap {
       flex: 1;
-      max-width: 340px;
+      max-width: 380px;
       display: flex;
       align-items: center;
       background: var(--panel-slate);
@@ -91,7 +91,7 @@
       border-radius: 5px;
       padding: 4px 8px;
       gap: 6px;
-      min-width: 110px;
+      min-width: 120px;
     }
 
     .search-icon {
@@ -111,18 +111,6 @@
 
     .search-input::placeholder {
       color: #94a3b8;
-    }
-
-    .pts-box {
-      background: rgba(34, 211, 238, 0.12);
-      border: 1px solid rgba(34, 211, 238, 0.35);
-      border-radius: 5px;
-      padding: 4px 10px;
-      font-size: clamp(11px, 1.5vw, 13px);
-      font-weight: 800;
-      color: var(--gold);
-      white-space: nowrap;
-      cursor: pointer;
     }
 
     /* Running Ticker Line */
@@ -374,7 +362,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      gap: 5px;
+      gap: 6px;
     }
 
     .chip-circle {
@@ -417,7 +405,6 @@
     .mini-action-btn.undo { background: #dc2626; }
     .mini-action-btn.rebet { background: #0284c7; }
     .mini-action-btn.clear { background: #ca8a04; color: #07131d; }
-    .mini-action-btn.spin { background: var(--gold); color: #07131d; padding: 7px 3px; font-weight: 900; }
 
     /* Bottom Result & History Bar */
     .history-footer {
@@ -470,7 +457,6 @@
         <span class="search-icon">Q</span>
         <input class="search-input" id="searchInput" type="text" placeholder="Search market / number..." />
       </div>
-      <div class="pts-box" id="ptsBox" title="Tap to add +500 PTS">PTS: <span id="ptsVal">0</span></div>
     </div>
 
     <!-- Running Ticker Line -->
@@ -538,7 +524,6 @@
         <button class="mini-action-btn undo" id="undoBtn" type="button">Undo</button>
         <button class="mini-action-btn rebet" id="rebetBtn" type="button">Rebet</button>
         <button class="mini-action-btn clear" id="clearBtn" type="button">Clear</button>
-        <button class="mini-action-btn spin" id="spinBtn" type="button">Spin</button>
       </div>
     </div>
 
@@ -564,8 +549,6 @@
 
     const grid3col = document.getElementById("grid3col");
     const bettingMain = document.getElementById("bettingMain");
-    const ptsVal = document.getElementById("ptsVal");
-    const ptsBox = document.getElementById("ptsBox");
     const placedBetVal = document.getElementById("placedBetVal");
     const roundIdText = document.getElementById("roundIdText");
     const lastResultText = document.getElementById("lastResultText");
@@ -577,7 +560,6 @@
     const undoBtn = document.getElementById("undoBtn");
     const rebetBtn = document.getElementById("rebetBtn");
     const clearBtn = document.getElementById("clearBtn");
-    const spinBtn = document.getElementById("spinBtn");
     const searchInput = document.getElementById("searchInput");
 
     function getColor(n) {
@@ -682,7 +664,6 @@
     }
 
     function updateUI() {
-      ptsVal.textContent = String(points);
       placedBetVal.textContent = String(totalStake());
       roundIdText.textContent = `Round ID: ${roundCounter}`;
 
@@ -743,7 +724,7 @@
       updateUI();
     }
 
-    function runSpin() {
+    window.settleBeachRoulette = function settleBeachRoulette() {
       document.querySelectorAll("[data-bet]").forEach((el) => el.classList.remove("win-mark"));
 
       const winNum = selectOutcomeAvoidingHeavyBets();
@@ -765,7 +746,8 @@
       betStack = [];
       roundCounter++;
       updateUI();
-    }
+      return winNum;
+    };
 
     bettingMain.addEventListener("click", (e) => {
       const chipEl = e.target.closest(".chip-circle");
@@ -794,11 +776,6 @@
       backBtn.classList.remove("active");
     });
 
-    ptsBox.addEventListener("click", () => {
-      points += 500;
-      updateUI();
-    });
-
     searchInput.addEventListener("input", () => {
       const q = searchInput.value.trim().toLowerCase();
       document.querySelectorAll("[data-bet]").forEach((el) => {
@@ -814,7 +791,6 @@
     undoBtn.addEventListener("click", undoBet);
     rebetBtn.addEventListener("click", rebet);
     clearBtn.addEventListener("click", clearBets);
-    spinBtn.addEventListener("click", runSpin);
 
     buildGrid();
     updateUI();
