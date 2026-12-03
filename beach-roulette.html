@@ -7,8 +7,8 @@
   <style>
     :root {
       --bg-dark: #06131d;
-      --panel: rgba(8, 22, 34, 0.84);
-      --panel-strong: rgba(5, 15, 25, 0.95);
+      --panel: rgba(8, 22, 34, 0.86);
+      --panel-strong: rgba(5, 15, 25, 0.96);
       --border: rgba(255, 255, 255, 0.14);
       --gold: #f5c451;
       --cyan: #22d3ee;
@@ -89,19 +89,54 @@
       white-space: nowrap;
     }
 
-    .pill.points {
-      color: var(--gold);
+    .pill.points { color: var(--gold); }
+    .pill.phase-badge { color: #34d399; }
+    .pill.phase-badge.locked { color: #f87171; }
+
+    /* Clickable JPG Banner Launcher */
+    .jpg-launcher {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: #071521;
+      cursor: pointer;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border);
     }
 
-    .pill.phase-badge {
-      color: #34d399;
+    .jpg-launcher img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
     }
 
-    .pill.phase-badge.locked {
-      color: #f87171;
+    .jpg-cta {
+      position: absolute;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      background: linear-gradient(135deg, #f5c451, #d97706);
+      color: #07131d;
+      font-weight: 900;
+      font-size: 13px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.7);
+      white-space: nowrap;
     }
 
-    /* Dealer Video Stage - Dealer movement clearly visible, old UI & old result masked */
+    /* Live Game Stage (Visible only after clicking JPG) */
+    .game-container {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .game-container.active {
+      display: flex;
+    }
+
     .stage-box {
       position: relative;
       width: 100%;
@@ -118,18 +153,17 @@
       display: block;
     }
 
-    /* Subtle edge mask so old side numbers/results stay hidden while dealer stays clear */
+    /* Edge mask to hide old numbers/results while keeping dealer movement clear */
     .mask-old-results {
       position: absolute;
       inset: 0;
       pointer-events: none;
       background:
-        linear-gradient(to right, rgba(4, 13, 20, 0.92) 0%, rgba(4, 13, 20, 0.25) 14%, transparent 24%, transparent 76%, rgba(4, 13, 20, 0.25) 86%, rgba(4, 13, 20, 0.92) 100%),
+        linear-gradient(to right, rgba(4, 13, 20, 0.92) 0%, rgba(4, 13, 20, 0.22) 14%, transparent 24%, transparent 76%, rgba(4, 13, 20, 0.22) 86%, rgba(4, 13, 20, 0.92) 100%),
         linear-gradient(to bottom, rgba(4, 13, 20, 0.72) 0%, transparent 18%, transparent 82%, rgba(4, 13, 20, 0.88) 100%);
       z-index: 3;
     }
 
-    /* Live HUD over top of stage without blocking dealer */
     .stage-hud {
       position: absolute;
       top: 8px;
@@ -180,14 +214,13 @@
       font-size: 11px;
       font-weight: 800;
       border: 1px solid rgba(255, 255, 255, 0.28);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
     }
 
     .hist-dot.r { background: var(--red); }
     .hist-dot.b { background: var(--black); }
     .hist-dot.g { background: var(--green); }
 
-    /* Dynamic Virtual Roulette Wheel Overlay (Bottom-right corner so dealer stays front & center) */
+    /* Dynamic Wheel Overlay */
     .wheel-overlay {
       position: absolute;
       right: 10px;
@@ -277,7 +310,7 @@
       z-index: 3;
     }
 
-    /* Dynamic New Result Banner (Covers old result cleanly upon reveal) */
+    /* Dynamic New Result Banner */
     .result-banner {
       position: absolute;
       left: 10px;
@@ -289,7 +322,6 @@
       z-index: 8;
       display: none;
       min-width: 155px;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.75);
     }
 
     .result-banner.show {
@@ -314,7 +346,6 @@
       margin-top: 2px;
     }
 
-    /* Tap-to-unmute helper if browser blocks autoplay sound */
     .sound-btn {
       position: absolute;
       left: 10px;
@@ -329,7 +360,7 @@
       cursor: pointer;
     }
 
-    /* Custom 0-36 Betting Board */
+    /* 0-36 Betting Board */
     .board-section {
       padding: 10px;
       display: flex;
@@ -358,7 +389,7 @@
       font-weight: 800;
       font-size: 14px;
       cursor: pointer;
-      transition: transform 0.08s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+      transition: transform 0.08s ease, box-shadow 0.15s ease;
     }
 
     .bet-cell:active {
@@ -373,7 +404,6 @@
     .bet-cell.winner-highlight {
       border: 2px solid var(--gold) !important;
       box-shadow: 0 0 14px rgba(245, 196, 81, 0.95);
-      transform: scale(1.03);
     }
 
     .chip-badge {
@@ -386,7 +416,6 @@
       font-weight: 900;
       padding: 1px 5px;
       border-radius: 999px;
-      line-height: 1.2;
     }
 
     .zones-grid {
@@ -401,7 +430,6 @@
       gap: 6px;
     }
 
-    /* Chip Selector & Actions */
     .controls-bar {
       position: sticky;
       bottom: 0;
@@ -477,78 +505,81 @@
       <div class="brand">SONIEXCHANGE <span>BEACH ROULETTE</span></div>
       <div class="stats-row">
         <div class="pill points">PTS: <span id="pointsDisplay">1000</span></div>
-        <div class="pill phase-badge" id="phaseBadge">BET OPEN</div>
+        <div class="pill phase-badge" id="phaseBadge">READY</div>
       </div>
     </div>
 
-    <!-- Dealer Video Stage -->
-    <div class="stage-box">
-      <video id="dealerVideo" playsinline autoplay muted loop preload="auto">
-        <!-- Agar GitHub mein file ka naam alag hai to src badal dena -->
-        <source src="./screen-20261203-102221~3.mp4" type="video/mp4" />
-      </video>
+    <!-- Clickable JPG Launcher -->
+    <div class="jpg-launcher" id="jpgLauncher" title="Tap to open Beach Roulette">
+      <img src="./beach-roulette.jpg" alt="Beach Roulette" />
+      <div class="jpg-cta">TAP TO OPEN ROULETTE</div>
+    </div>
 
-      <div class="mask-old-results"></div>
-      <button class="sound-btn" id="soundToggleBtn" type="button">Sound OFF</button>
+    <!-- Live Game Container (Opened on JPG Click) -->
+    <div class="game-container" id="gameContainer">
+      <div class="stage-box">
+        <video id="dealerVideo" playsinline muted loop preload="metadata">
+          <source src="./screen-20261203-102221~3.mp4" type="video/mp4" />
+        </video>
 
-      <div class="stage-hud">
-        <div class="timer-card">
-          <div class="timer-label" id="timerLabel">Betting Time</div>
-          <div class="timer-val" id="timerVal">10s</div>
+        <div class="mask-old-results"></div>
+        <button class="sound-btn" id="soundToggleBtn" type="button">Sound OFF</button>
+
+        <div class="stage-hud">
+          <div class="timer-card">
+            <div class="timer-label" id="timerLabel">Betting Time</div>
+            <div class="timer-val" id="timerVal">10s</div>
+          </div>
+          <div class="recent-history" id="historyStrip"></div>
         </div>
-        <div class="recent-history" id="historyStrip"></div>
+
+        <div class="result-banner" id="resultBanner">
+          <div class="result-num" id="resultNumText">--</div>
+          <div class="result-msg" id="resultMsgText">Virtual Settlement Ready</div>
+        </div>
+
+        <div class="wheel-overlay" aria-label="Dynamic Roulette Wheel">
+          <div class="wheel-pointer"></div>
+          <div class="wheel-disc" id="wheelDisc"></div>
+          <div class="wheel-center" id="wheelCenter">0</div>
+        </div>
       </div>
 
-      <!-- Dynamic New Result Box (Hides any old result visual) -->
-      <div class="result-banner" id="resultBanner">
-        <div class="result-num" id="resultNumText">--</div>
-        <div class="result-msg" id="resultMsgText">Virtual Settlement Ready</div>
+      <div class="board-section" id="bettingBoard">
+        <div class="zero-row">
+          <div class="bet-cell g" data-bet="0">0 (35x)</div>
+        </div>
+
+        <div class="numbers-grid" id="numbersGrid"></div>
+
+        <div class="zones-grid">
+          <div class="bet-cell zone" data-bet="LOW">1 - 18 (1x)</div>
+          <div class="bet-cell zone" data-bet="HIGH">19 - 36 (1x)</div>
+          <div class="bet-cell zone" data-bet="EVEN">EVEN (1x)</div>
+          <div class="bet-cell zone" data-bet="ODD">ODD (1x)</div>
+          <div class="bet-cell zone r" data-bet="RED">RED (1x)</div>
+          <div class="bet-cell zone b" data-bet="BLACK">BLACK (1x)</div>
+        </div>
+
+        <div class="zones-3">
+          <div class="bet-cell zone" data-bet="D1">1st 12 (2x)</div>
+          <div class="bet-cell zone" data-bet="D2">2nd 12 (2x)</div>
+          <div class="bet-cell zone" data-bet="D3">3rd 12 (2x)</div>
+        </div>
       </div>
 
-      <!-- Dynamic Wheel -->
-      <div class="wheel-overlay" aria-label="Dynamic Roulette Wheel">
-        <div class="wheel-pointer"></div>
-        <div class="wheel-disc" id="wheelDisc"></div>
-        <div class="wheel-center" id="wheelCenter">0</div>
-      </div>
-    </div>
-
-    <!-- Custom 0-36 Betting Board -->
-    <div class="board-section" id="bettingBoard">
-      <div class="zero-row">
-        <div class="bet-cell g" data-bet="0">0 (35x)</div>
-      </div>
-
-      <div class="numbers-grid" id="numbersGrid"></div>
-
-      <div class="zones-grid">
-        <div class="bet-cell zone" data-bet="LOW">1 - 18 (1x)</div>
-        <div class="bet-cell zone" data-bet="HIGH">19 - 36 (1x)</div>
-        <div class="bet-cell zone" data-bet="EVEN">EVEN (1x)</div>
-        <div class="bet-cell zone" data-bet="ODD">ODD (1x)</div>
-        <div class="bet-cell zone r" data-bet="RED">RED (1x)</div>
-        <div class="bet-cell zone b" data-bet="BLACK">BLACK (1x)</div>
-      </div>
-
-      <div class="zones-3">
-        <div class="bet-cell zone" data-bet="D1">1st 12 (2x)</div>
-        <div class="bet-cell zone" data-bet="D2">2nd 12 (2x)</div>
-        <div class="bet-cell zone" data-bet="D3">3rd 12 (2x)</div>
-      </div>
-    </div>
-
-    <!-- Virtual Chip Controls -->
-    <div class="controls-bar">
-      <div class="chips-row" id="chipsRow">
-        <button class="chip-btn active" data-chip="10" type="button">10</button>
-        <button class="chip-btn" data-chip="50" type="button">50</button>
-        <button class="chip-btn" data-chip="100" type="button">100</button>
-        <button class="chip-btn" data-chip="500" type="button">500</button>
-      </div>
-      <div class="action-row">
-        <button class="act-btn clear" id="clearBtn" type="button">Clear</button>
-        <button class="act-btn rebet" id="rebetBtn" type="button">Rebet</button>
-        <button class="act-btn spin-now" id="lockNowBtn" type="button">Lock / Spin</button>
+      <div class="controls-bar">
+        <div class="chips-row" id="chipsRow">
+          <button class="chip-btn active" data-chip="10" type="button">10</button>
+          <button class="chip-btn" data-chip="50" type="button">50</button>
+          <button class="chip-btn" data-chip="100" type="button">100</button>
+          <button class="chip-btn" data-chip="500" type="button">500</button>
+        </div>
+        <div class="action-row">
+          <button class="act-btn clear" id="clearBtn" type="button">Clear</button>
+          <button class="act-btn rebet" id="rebetBtn" type="button">Rebet</button>
+          <button class="act-btn spin-now" id="lockNowBtn" type="button">Lock / Spin</button>
+        </div>
       </div>
     </div>
   </div>
@@ -560,15 +591,18 @@
       5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26
     ];
 
+    let gameStarted = false;
     let virtualPoints = 1000;
     let selectedChip = 10;
-    let activeBets = {};     // { betKey: points }
-    let lastRoundBets = {};  // For Rebet
+    let activeBets = {};
+    let lastRoundBets = {};
     let historyList = [];
     let isLocked = false;
     let countdown = 10;
     let wheelRotation = 0;
 
+    const jpgLauncher = document.getElementById("jpgLauncher");
+    const gameContainer = document.getElementById("gameContainer");
     const videoEl = document.getElementById("dealerVideo");
     const soundBtn = document.getElementById("soundToggleBtn");
     const pointsDisplay = document.getElementById("pointsDisplay");
@@ -683,7 +717,7 @@
 
       for (const [key, stake] of Object.entries(betsObj)) {
         if (key === String(winningNum)) {
-          totalReturn += stake * 36; // 35:1 + stake
+          totalReturn += stake * 36;
         } else if (key === "RED" && isRed) {
           totalReturn += stake * 2;
         } else if (key === "BLACK" && isBlack) {
@@ -722,7 +756,6 @@
       resultBanner.classList.remove("show");
       document.querySelectorAll(".bet-cell").forEach((c) => c.classList.remove("winner-highlight"));
 
-      // Jump video near dealer spin moment if available
       if (!Number.isNaN(videoEl.duration) && videoEl.duration > 12) {
         videoEl.currentTime = 10.5;
         videoEl.play().catch(() => {});
@@ -760,7 +793,36 @@
       }, 3300);
     }
 
-    // Event Listeners
+    function startRoundLoop() {
+      setInterval(() => {
+        if (!gameStarted) return;
+        countdown--;
+        if (!isLocked) {
+          timerVal.textContent = `${Math.max(0, countdown)}s`;
+          if (countdown <= 0) {
+            countdown = 6;
+            triggerSpinAndSettle();
+          }
+        } else {
+          timerVal.textContent = `${Math.max(0, countdown)}s`;
+          if (countdown <= 0) {
+            countdown = 10;
+            resultBanner.classList.remove("show");
+            setBettingLockState(false);
+          }
+        }
+      }, 1000);
+    }
+
+    jpgLauncher.addEventListener("click", () => {
+      if (gameStarted) return;
+      gameStarted = true;
+      jpgLauncher.style.display = "none";
+      gameContainer.classList.add("active");
+      setBettingLockState(false);
+      videoEl.play().catch(() => {});
+    });
+
     document.getElementById("bettingBoard").addEventListener("click", (e) => {
       const cell = e.target.closest(".bet-cell");
       if (cell && cell.dataset.bet) {
@@ -791,29 +853,9 @@
       videoEl.play().catch(() => {});
     });
 
-    // Round Loop: 10s Bet Open -> 6s Locked/Spin/Reveal
-    setInterval(() => {
-      countdown--;
-      if (!isLocked) {
-        timerVal.textContent = `${Math.max(0, countdown)}s`;
-        if (countdown <= 0) {
-          countdown = 6;
-          triggerSpinAndSettle();
-        }
-      } else {
-        timerVal.textContent = `${Math.max(0, countdown)}s`;
-        if (countdown <= 0) {
-          countdown = 10;
-          resultBanner.classList.remove("show");
-          setBettingLockState(false);
-        }
-      }
-    }, 1000);
-
-    // Init
     buildNumbersGrid();
     updatePointsUI();
-    videoEl.play().catch(() => {});
+    startRoundLoop();
   </script>
 </body>
 </html>
