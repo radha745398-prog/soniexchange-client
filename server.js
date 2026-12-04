@@ -57,7 +57,7 @@ function detectMatchFormat(source) {
     if (
         /\bODI\b/.test(text) ||
         /\bONE\s*DAY\b/.test(text) ||
-        /\b50\s*OVER/.test(text) ||
+        /\b50\s*OVER\b/.test(text) ||
         /\bLIST\s*A\b/.test(text)
     ) {
         return 'ODI';
@@ -1008,8 +1008,9 @@ app.get('/beach-roulette.jpg', (req, res) => {
     res.sendFile(path.join(__dirname, 'beach-roulette.jpg'));
 });
 
-app.get('/screen-20261203-102221~3.mp4', (req, res) => {
-    res.sendFile(path.join(__dirname, 'screen-20261203-102221~3.mp4'));
+// New root video route (handles both raw ~ and encoded %7E URLs)
+app.get(['/screen-20261204-114337~2.mp4', '/screen-20261204-114337%7E2.mp4'], (req, res) => {
+    res.sendFile(path.join(__dirname, 'screen-20261204-114337~2.mp4'));
 });
 
 app.get('/beach-roulette.html', (req, res) => {
