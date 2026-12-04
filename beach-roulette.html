@@ -977,6 +977,7 @@
     let bettingCountdown = 20;
     let prevTens = "2";
     let prevOnes = "0";
+    let countdownTimerId = null;
 
     const grid3col = document.getElementById("grid3col");
     const bettingMain = document.getElementById("bettingMain");
@@ -1033,13 +1034,24 @@
     }
 
     function startBettingCountdownLoop() {
+      if (countdownTimerId) {
+        clearInterval(countdownTimerId);
+        countdownTimerId = null;
+      }
+
       bettingCountdown = 20;
       prevTens = "2";
       prevOnes = "0";
       if (flipTens) flipTens.textContent = "2";
       if (flipOnes) flipOnes.textContent = "0";
 
-      setInterval(() => {
+      let lastTickTime = Date.now();
+
+      countdownTimerId = setInterval(() => {
+        const now = Date.now();
+        if (now - lastTickTime < 950) return;
+        lastTickTime = now;
+
         if (bettingCountdown > 0) {
           bettingCountdown -= 1;
           renderFlipCountdown(bettingCountdown);
