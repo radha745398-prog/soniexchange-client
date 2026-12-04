@@ -86,10 +86,6 @@
       flex-shrink: 0;
     }
 
-    .home-btn:active {
-      transform: scale(0.95);
-    }
-
     .brand-box {
       display: flex;
       align-items: center;
@@ -145,7 +141,7 @@
       font-weight: 800;
     }
 
-    /* Search Trigger Row (Search icon + Plus icon on left, ticker on right) */
+    /* Search + Plus Trigger & Running Ticker Line */
     .search-ticker-row {
       background: #0b2638;
       border-bottom: 1px solid var(--border);
@@ -204,7 +200,7 @@
       100% { transform: translateX(-100%); }
     }
 
-    /* Collapsible Search Drawer (hidden until search/plus icon is clicked) */
+    /* Collapsible Search Bar */
     .search-drawer {
       display: none;
       background: var(--panel-dark);
@@ -278,13 +274,13 @@
       font-size: clamp(10px, 1.3vw, 12px);
     }
 
-    /* Statistics + Back / Lay */
+    /* Statistics + Centered Back / Lay */
     .mode-stats-row {
       background: var(--panel-slate);
       padding: 6px 12px;
-      display: flex;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
       align-items: center;
-      justify-content: space-between;
       gap: 8px;
       border-bottom: 1px solid var(--border);
     }
@@ -296,6 +292,7 @@
       font-size: clamp(10px, 1.3vw, 12px);
       font-weight: 800;
       color: #cbd5e1;
+      justify-self: start;
     }
 
     .stat-num {
@@ -314,31 +311,37 @@
 
     .back-lay-group {
       display: flex;
-      gap: 8px;
+      gap: 6px;
+      justify-self: center;
     }
 
     .bl-btn {
       border: none;
-      border-radius: 4px;
-      padding: 5px 18px;
-      font-size: clamp(11px, 1.4vw, 13px);
-      font-weight: 900;
+      border-radius: 10px;
+      padding: 6px 22px;
+      font-size: 13px;
+      font-weight: 800;
       cursor: pointer;
-      color: #0f172a;
-      opacity: 0.72;
+      color: #111827;
+      transition: filter 0.15s ease;
     }
 
-    .bl-btn.back { background: #7dd3fc; }
-    .bl-btn.lay { background: #f9a8d4; }
-    .bl-btn.active {
-      opacity: 1;
-      outline: 2px solid var(--gold);
+    .bl-btn.back {
+      background: #72b5e8;
     }
 
-    /* Main Betting Grid Area */
+    .bl-btn.lay {
+      background: #f49ac2;
+    }
+
+    .bl-btn:not(.active) {
+      filter: brightness(0.86);
+    }
+
+    /* Main Betting Grid Area — larger numbers & 2to1 fitting cleanly on Android */
     .betting-main {
       background: var(--bg-shell);
-      padding: 8px 8px 14px;
+      padding: 8px 8px 12px;
       display: grid;
       grid-template-columns: minmax(86px, 156px) 1fr minmax(48px, 72px);
       gap: 6px;
@@ -368,7 +371,7 @@
       background: var(--cream);
       color: var(--text-dark);
       border: 1px solid #d4c47a;
-      font-size: clamp(11px, 1.4vw, 13px);
+      font-size: clamp(12px, 1.5vw, 14px);
       font-weight: 800;
       display: flex;
       align-items: center;
@@ -377,7 +380,7 @@
       writing-mode: vertical-rl;
       text-orientation: mixed;
       border-radius: 2px;
-      min-height: 30px;
+      min-height: 32px;
     }
 
     .center-board {
@@ -391,8 +394,8 @@
       background: var(--green);
       color: #fff;
       font-weight: 900;
-      font-size: clamp(14px, 1.8vw, 17px);
-      height: 34px;
+      font-size: clamp(16px, 2vw, 19px);
+      height: 38px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -410,9 +413,9 @@
     .n-cell {
       position: relative;
       color: #fff;
-      font-size: clamp(13px, 1.7vw, 16px);
+      font-size: clamp(15px, 1.9vw, 18px);
       font-weight: 900;
-      height: 32px;
+      height: 36px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -434,9 +437,9 @@
       background: var(--cream);
       color: var(--text-dark);
       border: 1px solid #d4c47a;
-      font-size: clamp(11px, 1.4vw, 13px);
-      font-weight: 800;
-      height: 32px;
+      font-size: clamp(12px, 1.5vw, 14px);
+      font-weight: 900;
+      height: 36px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -470,13 +473,13 @@
       flex-direction: column;
       align-items: center;
       justify-content: flex-start;
-      gap: 8px;
+      gap: 9px;
       padding-top: 2px;
     }
 
     .chip-circle {
-      width: 35px;
-      height: 35px;
+      width: 36px;
+      height: 36px;
       border-radius: 50%;
       border: 2.5px dashed rgba(255, 255, 255, 0.9);
       font-size: 9px;
@@ -576,12 +579,14 @@
     .hist-ball.b { background: var(--black); }
     .hist-ball.g { background: var(--green); }
 
+    /* Empty space between board/history and bottom footer so footer appears on scroll */
     .bottom-spacer {
       flex: 1;
-      min-height: 120px;
+      min-height: 240px;
       background: var(--bg-shell);
     }
 
+    /* Terms & Support Footer anchored at bottom */
     .exchange-footer {
       margin-top: auto;
       background: var(--panel-dark);
@@ -688,10 +693,10 @@
         gap: 10px;
       }
       .zero-bar {
-        height: 38px;
+        height: 42px;
       }
       .n-cell, .col2to1-cell {
-        height: 36px;
+        height: 40px;
       }
       .chip-circle {
         width: 40px;
@@ -699,7 +704,7 @@
         font-size: 10px;
       }
       .bottom-spacer {
-        min-height: 190px;
+        min-height: 300px;
       }
     }
   </style>
@@ -740,7 +745,7 @@
       </div>
     </div>
 
-    <!-- Collapsible Search Bar (opens on clicking search/+ icon) -->
+    <!-- Collapsible Search Bar -->
     <div class="search-drawer" id="searchDrawer">
       <input class="search-input" id="searchInput" type="text" placeholder="Search market / number (e.g. 17, Red, 1st12)..." />
       <button class="search-close-btn" id="searchCloseBtn" type="button">✕</button>
@@ -756,7 +761,7 @@
       <div class="round-id" id="roundIdText">Round ID: 1001</div>
     </div>
 
-    <!-- Statistics + Back / Lay -->
+    <!-- Statistics + Centered Back / Lay -->
     <div class="mode-stats-row">
       <div class="stats-box">
         <span>STATISTICS</span>
@@ -767,6 +772,7 @@
         <button class="bl-btn back active" id="backBtn" type="button">Back</button>
         <button class="bl-btn lay" id="layBtn" type="button">Lay</button>
       </div>
+      <div></div>
     </div>
 
     <!-- Main Roulette Board + Right Coins -->
@@ -828,6 +834,7 @@
       <div class="side-history" id="sideHistory"></div>
     </div>
 
+    <!-- Open space before bottom footer -->
     <div class="bottom-spacer"></div>
 
     <!-- Terms & Support Footer anchored at bottom -->
@@ -857,7 +864,6 @@
   <script>
     const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 
-    // Points come from super/master/super-admin or live exchange sync
     let balance = 0;
     let exposure = 0;
     let username = "user";
@@ -1063,7 +1069,6 @@
       updateUI();
     }
 
-    // Allows super / master / super-admin or app shell to set points, exp & user id
     window.setExchangeUser = function setExchangeUser(payload = {}) {
       if (typeof payload.balance === "number") balance = payload.balance;
       if (typeof payload.exposure === "number") exposure = payload.exposure;
