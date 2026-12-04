@@ -53,9 +53,10 @@
       flex-direction: column;
       border-left: 1px solid var(--border);
       border-right: 1px solid var(--border);
+      position: relative;
     }
 
-    /* Top Header: Left Home + Brand | Right Balance + Exp & Username */
+    /* Top Header */
     .top-header {
       background: var(--panel-dark);
       padding: 8px 12px;
@@ -269,6 +270,16 @@
       border: 1px solid rgba(34, 211, 238, 0.3);
     }
 
+    .round-timer-badge {
+      background: var(--panel-dark);
+      color: var(--gold);
+      padding: 2px 8px;
+      border-radius: 4px;
+      border: 1px solid rgba(245, 196, 81, 0.4);
+      font-size: 11px;
+      font-weight: 900;
+    }
+
     .round-id {
       color: #e2e8f0;
       font-size: clamp(10px, 1.3vw, 12px);
@@ -338,14 +349,44 @@
       filter: brightness(0.86);
     }
 
-    /* Main Betting Grid Area — larger numbers & 2to1 fitting cleanly on Android */
+    /* Main Betting Grid Area */
     .betting-main {
+      position: relative;
       background: var(--bg-shell);
-      padding: 8px 8px 12px;
+      padding: 8px 8px 6px;
       display: grid;
       grid-template-columns: minmax(86px, 156px) 1fr minmax(48px, 72px);
       gap: 6px;
       align-items: stretch;
+    }
+
+    .betting-main.board-locked .z-cell,
+    .betting-main.board-locked .zero-bar,
+    .betting-main.board-locked .n-cell,
+    .betting-main.board-locked .col2to1-cell,
+    .betting-main.board-locked .chip-circle,
+    .betting-main.board-locked .side-ctrl-item {
+      pointer-events: none;
+      filter: brightness(0.55);
+    }
+
+    .board-lock-badge {
+      display: none;
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      background: rgba(185, 28, 28, 0.94);
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 900;
+      padding: 2px 7px;
+      border-radius: 4px;
+      z-index: 20;
+      letter-spacing: 0.4px;
+    }
+
+    .betting-main.board-locked .board-lock-badge {
+      display: block;
     }
 
     .left-zones {
@@ -384,6 +425,7 @@
     }
 
     .center-board {
+      position: relative;
       display: flex;
       flex-direction: column;
       gap: 2px;
@@ -539,6 +581,68 @@
       white-space: nowrap;
     }
 
+    /* 2to1 Row ke just neeche left side video box (Android & Desktop dono ke liye) */
+    .below-board-video-row {
+      width: 100%;
+      padding: 6px 8px 8px;
+      display: flex;
+      justify-content: flex-start;
+      align-items: center;
+      background: var(--bg-shell);
+    }
+
+    .roulette-side-video-box {
+      position: relative;
+      width: 58%;
+      max-width: 340px;
+      aspect-ratio: 16 / 9;
+      background: #040d14;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 4px;
+      overflow: hidden;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+      transition: all 0.28s ease;
+    }
+
+    /* 1 sec countdown par center zoom mode */
+    .roulette-side-video-box.center-zoomed {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(88vw, 520px);
+      max-width: 520px;
+      z-index: 60;
+      border: 2px solid var(--gold);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.9);
+    }
+
+    .roulette-side-video-box video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .video-result-tag {
+      display: none;
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      background: rgba(6, 18, 28, 0.88);
+      color: var(--gold);
+      border: 1px solid rgba(245, 196, 81, 0.5);
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 900;
+      z-index: 3;
+    }
+
+    .roulette-side-video-box.center-zoomed .video-result-tag {
+      display: block;
+    }
+
     /* Bottom Result & History Bar */
     .history-footer {
       background: var(--panel-slate);
@@ -579,14 +683,12 @@
     .hist-ball.b { background: var(--black); }
     .hist-ball.g { background: var(--green); }
 
-    /* Empty space between board/history and bottom footer so footer appears on scroll */
     .bottom-spacer {
       flex: 1;
-      min-height: 240px;
+      min-height: 220px;
       background: var(--bg-shell);
     }
 
-    /* Terms & Support Footer anchored at bottom */
     .exchange-footer {
       margin-top: auto;
       background: var(--panel-dark);
@@ -689,8 +791,15 @@
 
     @media (min-width: 768px) {
       .betting-main {
-        padding: 10px 14px 18px;
+        padding: 10px 14px 8px;
         gap: 10px;
+      }
+      .below-board-video-row {
+        padding: 6px 14px 12px;
+      }
+      .roulette-side-video-box {
+        width: 360px;
+        max-width: 45%;
       }
       .zero-bar {
         height: 42px;
@@ -704,14 +813,14 @@
         font-size: 10px;
       }
       .bottom-spacer {
-        min-height: 300px;
+        min-height: 260px;
       }
     }
   </style>
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top Header: Home + SONIEXCHANGE on Left | Balance + Exp & ID on Right -->
+    <!-- Top Header -->
     <div class="top-header">
       <div class="top-left">
         <button class="home-btn" id="homeBtn" type="button" title="Main Dashboard">
@@ -756,6 +865,7 @@
       <div class="sub-left">
         <span>BEACH ROULETTE</span>
         <span class="game-tag">GAME</span>
+        <span class="round-timer-badge" id="roundTimerBadge">20s</span>
         <span>PLACED BET (<span id="placedBetVal">0</span>)</span>
       </div>
       <div class="round-id" id="roundIdText">Round ID: 1001</div>
@@ -777,6 +887,8 @@
 
     <!-- Main Roulette Board + Right Coins -->
     <div class="betting-main" id="bettingMain">
+      <span class="board-lock-badge" id="boardLockBadge">LOCKED</span>
+
       <div class="left-zones">
         <div class="even-col">
           <div class="z-cell" data-bet="LOW">1 - 18</div>
@@ -828,16 +940,23 @@
       </div>
     </div>
 
+    <!-- 2to1 Row ke just neeche left side video box -->
+    <div class="below-board-video-row">
+      <div class="roulette-side-video-box" id="rouletteVideoBox">
+        <span class="video-result-tag" id="videoResultTag">RESULT</span>
+        <video id="rouletteLiveVideo" autoplay loop muted playsinline></video>
+      </div>
+    </div>
+
     <!-- Bottom History Strip -->
     <div class="history-footer">
       <div class="history-label" id="lastResultText">Last Result: --</div>
       <div class="side-history" id="sideHistory"></div>
     </div>
 
-    <!-- Open space before bottom footer -->
     <div class="bottom-spacer"></div>
 
-    <!-- Terms & Support Footer anchored at bottom -->
+    <!-- Terms & Support Footer -->
     <footer class="exchange-footer">
       <div class="footer-links-bar">
         <span>Terms and Conditions</span>
@@ -863,6 +982,7 @@
 
   <script>
     const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+    const ROOT_VIDEO_SRC = encodeURI("./screen-20261204-114337~2.mp4"); //
 
     let balance = 0;
     let exposure = 0;
@@ -877,6 +997,10 @@
     let lastNumber = null;
     let roundCounter = 1001;
 
+    let roundSeconds = 20;
+    let countdownInterval = null;
+    let isRoundSettling = false;
+
     const grid3col = document.getElementById("grid3col");
     const bettingMain = document.getElementById("bettingMain");
     const balanceVal = document.getElementById("balanceVal");
@@ -884,6 +1008,7 @@
     const userIdText = document.getElementById("userIdText");
     const placedBetVal = document.getElementById("placedBetVal");
     const roundIdText = document.getElementById("roundIdText");
+    const roundTimerBadge = document.getElementById("roundTimerBadge");
     const lastResultText = document.getElementById("lastResultText");
     const stat1 = document.getElementById("stat1");
     const stat2 = document.getElementById("stat2");
@@ -898,6 +1023,22 @@
     const searchDrawer = document.getElementById("searchDrawer");
     const searchInput = document.getElementById("searchInput");
     const searchCloseBtn = document.getElementById("searchCloseBtn");
+    const rouletteVideoBox = document.getElementById("rouletteVideoBox");
+    const rouletteLiveVideo = document.getElementById("rouletteLiveVideo");
+    const videoResultTag = document.getElementById("videoResultTag");
+
+    function initRootVideo() {
+      if (!rouletteLiveVideo) return;
+      rouletteLiveVideo.src = ROOT_VIDEO_SRC;
+      rouletteLiveVideo.loop = true;
+      rouletteLiveVideo.play().catch(() => {});
+    }
+
+    function lockBoardForResult(locked) {
+      if (!bettingMain) return;
+      if (locked) bettingMain.classList.add("board-locked");
+      else bettingMain.classList.remove("board-locked");
+    }
 
     function getColor(n) {
       if (n === 0) return "g";
@@ -1007,6 +1148,9 @@
       userIdText.textContent = username;
       placedBetVal.textContent = String(stake);
       roundIdText.textContent = `Round ID: ${roundCounter}`;
+      if (roundTimerBadge) {
+        roundTimerBadge.textContent = `${roundSeconds}s`;
+      }
 
       document.querySelectorAll("[data-bet]").forEach((el) => {
         const k = el.dataset.bet;
@@ -1024,7 +1168,7 @@
     }
 
     function placeBet(key) {
-      if (balance < selectedChip) return;
+      if (isRoundSettling || balance < selectedChip) return;
       balance -= selectedChip;
       exposure += selectedChip;
       activeBets[key] = (activeBets[key] || 0) + selectedChip;
@@ -1033,6 +1177,7 @@
     }
 
     function undoBet() {
+      if (isRoundSettling) return;
       const last = betStack.pop();
       if (!last) return;
       const cur = activeBets[last.key] || 0;
@@ -1045,6 +1190,7 @@
     }
 
     function clearBets() {
+      if (isRoundSettling) return;
       const stake = totalStake();
       balance += stake;
       exposure = Math.max(0, exposure - stake);
@@ -1054,6 +1200,7 @@
     }
 
     function rebet() {
+      if (isRoundSettling) return;
       const keys = Object.keys(lastBets);
       if (!keys.length) return;
       const needed = Object.values(lastBets).reduce((a, b) => a + b, 0);
@@ -1110,6 +1257,53 @@
       updateUI();
       return winNum;
     };
+
+    function triggerOneSecZoomAndSettle(onDone) {
+      isRoundSettling = true;
+      lockBoardForResult(true);
+
+      const winNum = window.settleBeachRoulette();
+      if (videoResultTag) {
+        videoResultTag.textContent = `RESULT: ${winNum}`;
+      }
+      if (rouletteVideoBox) {
+        rouletteVideoBox.classList.add("center-zoomed");
+      }
+      if (rouletteLiveVideo) {
+        rouletteLiveVideo.currentTime = 0;
+        rouletteLiveVideo.play().catch(() => {});
+      }
+
+      setTimeout(() => {
+        if (rouletteVideoBox) {
+          rouletteVideoBox.classList.remove("center-zoomed");
+        }
+        lockBoardForResult(false);
+        isRoundSettling = false;
+        if (typeof onDone === "function") onDone();
+      }, 3500);
+    }
+
+    function startRouletteCountdown() {
+      clearInterval(countdownInterval);
+      roundSeconds = 20;
+      isRoundSettling = false;
+      lockBoardForResult(false);
+      updateUI();
+
+      countdownInterval = setInterval(() => {
+        if (isRoundSettling) return;
+        roundSeconds -= 1;
+        updateUI();
+
+        if (roundSeconds <= 1) {
+          clearInterval(countdownInterval);
+          triggerOneSecZoomAndSettle(() => {
+            startRouletteCountdown();
+          });
+        }
+      }, 1000);
+    }
 
     homeBtn.addEventListener("click", () => {
       if (typeof window.onNavigateDashboard === "function") {
@@ -1181,7 +1375,8 @@
     clearBtn.addEventListener("click", clearBets);
 
     buildGrid();
-    updateUI();
+    initRootVideo();
+    startRouletteCountdown();
   </script>
 </body>
 </html>
