@@ -55,7 +55,7 @@
       border-right: 1px solid var(--border);
     }
 
-    /* Top Header: SONIEXCHANGE + Search */
+    /* Top Header: Left Home + Brand | Right Balance + Exp & Username */
     .top-header {
       background: var(--panel-dark);
       padding: 8px 12px;
@@ -64,6 +64,30 @@
       justify-content: space-between;
       gap: 10px;
       border-bottom: 1px solid var(--border);
+    }
+
+    .top-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .home-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      background: var(--panel-slate);
+      color: var(--cyan);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .home-btn:active {
+      transform: scale(0.95);
     }
 
     .brand-box {
@@ -81,48 +105,92 @@
       color: var(--gold);
     }
 
-    .search-wrap {
-      flex: 1;
-      max-width: 380px;
+    .top-right {
       display: flex;
-      align-items: center;
-      background: var(--panel-slate);
-      border: 1px solid var(--border);
-      border-radius: 5px;
-      padding: 4px 8px;
-      gap: 6px;
-      min-width: 120px;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      text-align: right;
     }
 
-    .search-icon {
-      color: var(--cyan);
-      font-size: 11px;
+    .balance-line {
+      font-size: clamp(11px, 1.4vw, 13px);
+      font-weight: 800;
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+
+    .balance-line span {
+      color: var(--gold);
       font-weight: 900;
     }
 
-    .search-input {
-      width: 100%;
-      border: none;
-      outline: none;
-      font-size: clamp(11px, 1.4vw, 13px);
-      color: var(--text-light);
-      background: transparent;
-    }
-
-    .search-input::placeholder {
+    .exp-user-line {
+      font-size: clamp(10px, 1.3vw, 12px);
+      font-weight: 700;
       color: #94a3b8;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
     }
 
-    /* Running Ticker Line */
-    .ticker-bar {
+    .exp-user-line .exp-val {
+      color: #f8fafc;
+      font-weight: 800;
+    }
+
+    .exp-user-line .user-id {
+      color: var(--cyan);
+      font-weight: 800;
+    }
+
+    /* Search Trigger Row (Search icon + Plus icon on left, ticker on right) */
+    .search-ticker-row {
       background: #0b2638;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: stretch;
+      min-height: 30px;
+    }
+
+    .search-toggle-btn {
+      background: var(--panel-slate);
+      border: none;
+      border-right: 1px solid var(--border);
+      color: var(--cyan);
+      padding: 4px 10px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .search-toggle-btn .plus-badge {
+      display: inline-grid;
+      place-items: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: rgba(34, 211, 238, 0.18);
+      color: var(--gold);
+      font-size: 12px;
+      line-height: 1;
+    }
+
+    .ticker-bar {
+      flex: 1;
       color: #bae6fd;
       font-size: clamp(11px, 1.4vw, 13px);
       font-weight: 600;
-      padding: 5px 0;
+      padding: 6px 0;
       overflow: hidden;
       white-space: nowrap;
-      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
     }
 
     .ticker-track {
@@ -134,6 +202,46 @@
     @keyframes tickerMove {
       0% { transform: translateX(0); }
       100% { transform: translateX(-100%); }
+    }
+
+    /* Collapsible Search Drawer (hidden until search/plus icon is clicked) */
+    .search-drawer {
+      display: none;
+      background: var(--panel-dark);
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--border);
+      align-items: center;
+      gap: 8px;
+    }
+
+    .search-drawer.open {
+      display: flex;
+    }
+
+    .search-input {
+      flex: 1;
+      background: var(--panel-slate);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      border-radius: 5px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: var(--text-light);
+      outline: none;
+    }
+
+    .search-input::placeholder {
+      color: #94a3b8;
+    }
+
+    .search-close-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      border-radius: 4px;
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
     }
 
     /* Sub-bar */
@@ -227,7 +335,7 @@
       outline: 2px solid var(--gold);
     }
 
-    /* Main Betting Grid Area — larger numbers + scroll feel on Android */
+    /* Main Betting Grid Area */
     .betting-main {
       background: var(--bg-shell);
       padding: 8px 8px 14px;
@@ -428,7 +536,7 @@
       white-space: nowrap;
     }
 
-    /* Bottom Result & History Strip */
+    /* Bottom Result & History Bar */
     .history-footer {
       background: var(--panel-slate);
       border-top: 1px solid var(--border);
@@ -468,14 +576,12 @@
     .hist-ball.b { background: var(--black); }
     .hist-ball.g { background: var(--green); }
 
-    /* Open space before footer so footer sits at the bottom with breathing room */
     .bottom-spacer {
       flex: 1;
       min-height: 120px;
       background: var(--bg-shell);
     }
 
-    /* Terms & Support Footer anchored at the bottom */
     .exchange-footer {
       margin-top: auto;
       background: var(--panel-dark);
@@ -576,7 +682,6 @@
       color: #94a3b8;
     }
 
-    /* Desktop mode refinement */
     @media (min-width: 768px) {
       .betting-main {
         padding: 10px 14px 18px;
@@ -601,18 +706,44 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top Header -->
+    <!-- Top Header: Home + SONIEXCHANGE on Left | Balance + Exp & ID on Right -->
     <div class="top-header">
-      <div class="brand-box">SONIEXCHANGE <span>ROULETTE</span></div>
-      <div class="search-wrap">
-        <span class="search-icon">Q</span>
-        <input class="search-input" id="searchInput" type="text" placeholder="Search market / number..." />
+      <div class="top-left">
+        <button class="home-btn" id="homeBtn" type="button" title="Main Dashboard">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 3l9 8h-3v9h-4v-6h-4v6H6v-9H3l9-8z" />
+          </svg>
+        </button>
+        <div class="brand-box">SONIEXCHANGE <span>ROULETTE</span></div>
+      </div>
+
+      <div class="top-right">
+        <div class="balance-line">Balance:<span id="balanceVal">0</span></div>
+        <div class="exp-user-line">
+          <span>Exp:<span class="exp-val" id="expVal">0</span></span>
+          <span class="user-id" id="userIdText">user</span>
+        </div>
       </div>
     </div>
 
-    <!-- Running Ticker Line -->
-    <div class="ticker-bar">
-      <div class="ticker-track">Newly Launched Matka Market In Our Exchange</div>
+    <!-- Search + Plus Trigger & Running Ticker Line -->
+    <div class="search-ticker-row">
+      <button class="search-toggle-btn" id="searchToggleBtn" type="button" title="Open Search">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
+          <circle cx="11" cy="11" r="7" />
+          <line x1="16.5" y1="16.5" x2="21" y2="21" />
+        </svg>
+        <span class="plus-badge">+</span>
+      </button>
+      <div class="ticker-bar">
+        <div class="ticker-track">Newly Launched Matka Market In Our Exchange</div>
+      </div>
+    </div>
+
+    <!-- Collapsible Search Bar (opens on clicking search/+ icon) -->
+    <div class="search-drawer" id="searchDrawer">
+      <input class="search-input" id="searchInput" type="text" placeholder="Search market / number (e.g. 17, Red, 1st12)..." />
+      <button class="search-close-btn" id="searchCloseBtn" type="button">✕</button>
     </div>
 
     <!-- Sub Header -->
@@ -726,7 +857,11 @@
   <script>
     const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 
-    let points = 0;
+    // Points come from super/master/super-admin or live exchange sync
+    let balance = 0;
+    let exposure = 0;
+    let username = "user";
+
     let selectedChip = 25;
     let betSide = "BACK";
     let activeBets = {};
@@ -738,6 +873,9 @@
 
     const grid3col = document.getElementById("grid3col");
     const bettingMain = document.getElementById("bettingMain");
+    const balanceVal = document.getElementById("balanceVal");
+    const expVal = document.getElementById("expVal");
+    const userIdText = document.getElementById("userIdText");
     const placedBetVal = document.getElementById("placedBetVal");
     const roundIdText = document.getElementById("roundIdText");
     const lastResultText = document.getElementById("lastResultText");
@@ -749,7 +887,11 @@
     const undoBtn = document.getElementById("undoBtn");
     const rebetBtn = document.getElementById("rebetBtn");
     const clearBtn = document.getElementById("clearBtn");
+    const homeBtn = document.getElementById("homeBtn");
+    const searchToggleBtn = document.getElementById("searchToggleBtn");
+    const searchDrawer = document.getElementById("searchDrawer");
     const searchInput = document.getElementById("searchInput");
+    const searchCloseBtn = document.getElementById("searchCloseBtn");
 
     function getColor(n) {
       if (n === 0) return "g";
@@ -853,7 +995,11 @@
     }
 
     function updateUI() {
-      placedBetVal.textContent = String(totalStake());
+      const stake = totalStake();
+      balanceVal.textContent = String(balance);
+      expVal.textContent = String(exposure || stake);
+      userIdText.textContent = username;
+      placedBetVal.textContent = String(stake);
       roundIdText.textContent = `Round ID: ${roundCounter}`;
 
       document.querySelectorAll("[data-bet]").forEach((el) => {
@@ -872,10 +1018,9 @@
     }
 
     function placeBet(key) {
-      if (points < selectedChip) {
-        points += 1000;
-      }
-      points -= selectedChip;
+      if (balance < selectedChip) return;
+      balance -= selectedChip;
+      exposure += selectedChip;
       activeBets[key] = (activeBets[key] || 0) + selectedChip;
       betStack.push({ key, amt: selectedChip });
       updateUI();
@@ -888,12 +1033,15 @@
       const take = Math.min(cur, last.amt);
       if (cur - take <= 0) delete activeBets[last.key];
       else activeBets[last.key] = cur - take;
-      points += take;
+      balance += take;
+      exposure = Math.max(0, exposure - take);
       updateUI();
     }
 
     function clearBets() {
-      points += totalStake();
+      const stake = totalStake();
+      balance += stake;
+      exposure = Math.max(0, exposure - stake);
       activeBets = {};
       betStack = [];
       updateUI();
@@ -902,25 +1050,45 @@
     function rebet() {
       const keys = Object.keys(lastBets);
       if (!keys.length) return;
+      const needed = Object.values(lastBets).reduce((a, b) => a + b, 0);
+      if (balance + totalStake() < needed) return;
       clearBets();
       for (const k of keys) {
-        const need = lastBets[k];
-        if (points < need) points += need;
-        points -= need;
-        activeBets[k] = need;
-        betStack.push({ key: k, amt: need });
+        const amt = lastBets[k];
+        balance -= amt;
+        exposure += amt;
+        activeBets[k] = amt;
+        betStack.push({ key: k, amt });
       }
       updateUI();
     }
+
+    // Allows super / master / super-admin or app shell to set points, exp & user id
+    window.setExchangeUser = function setExchangeUser(payload = {}) {
+      if (typeof payload.balance === "number") balance = payload.balance;
+      if (typeof payload.exposure === "number") exposure = payload.exposure;
+      if (typeof payload.username === "string" && payload.username.trim()) {
+        username = payload.username.trim();
+      }
+      updateUI();
+    };
+
+    window.addEventListener("message", (event) => {
+      const data = event.data;
+      if (data && typeof data === "object" && (data.type === "EXCHANGE_USER" || "balance" in data || "username" in data)) {
+        window.setExchangeUser(data);
+      }
+    });
 
     window.settleBeachRoulette = function settleBeachRoulette() {
       document.querySelectorAll("[data-bet]").forEach((el) => el.classList.remove("win-mark"));
 
       const winNum = selectOutcomeAvoidingHeavyBets();
       const payout = payoutForNumber(winNum, activeBets);
-      points += payout;
+      balance += payout;
+      exposure = 0;
 
-      lastResultText.textContent = payout > 0 ? `Last Result: ${winNum} (+${payout} PTS)` : `Last Result: ${winNum}`;
+      lastResultText.textContent = payout > 0 ? `Last Result: ${winNum} (+${payout})` : `Last Result: ${winNum}`;
       history.push(winNum);
       renderHistory();
 
@@ -937,6 +1105,32 @@
       updateUI();
       return winNum;
     };
+
+    homeBtn.addEventListener("click", () => {
+      if (typeof window.onNavigateDashboard === "function") {
+        window.onNavigateDashboard();
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: "NAVIGATE_DASHBOARD" }, "*");
+      }
+      if (window.location.pathname !== "/dashboard") {
+        window.location.href = "/dashboard";
+      }
+    });
+
+    searchToggleBtn.addEventListener("click", () => {
+      searchDrawer.classList.toggle("open");
+      if (searchDrawer.classList.contains("open")) {
+        setTimeout(() => searchInput.focus(), 40);
+      }
+    });
+
+    searchCloseBtn.addEventListener("click", () => {
+      searchInput.value = "";
+      searchInput.dispatchEvent(new Event("input"));
+      searchDrawer.classList.remove("open");
+    });
 
     bettingMain.addEventListener("click", (e) => {
       const chipEl = e.target.closest(".chip-circle");
