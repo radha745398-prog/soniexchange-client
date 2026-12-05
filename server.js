@@ -24,6 +24,7 @@ const { renderMatchDetailPage } = require('./clientViews/matchDetailView');
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
+app.use('/roulette-clips', express.static(path.join(__dirname, 'roulette-clips')));
 
 const UPCOMING_24H_MS = 24 * 60 * 60 * 1000;
 const UPCOMING_30D_MS = 30 * 24 * 60 * 60 * 1000;
@@ -271,7 +272,6 @@ function formatTeamInnings(cTeam, lTeam) {
     return { score: '-', overs: '' };
 }
 
-// Get Match Commentary (Ball-by-Ball) with minimal cache for live updates
 async function fetchCommentaryRaw(matchId) {
     const cleanId = encodeURIComponent(String(matchId || '').trim());
     if (!cleanId) return null;
@@ -311,7 +311,6 @@ function doesEventMatchTeams(eventName, teamA, teamB) {
     return false;
 }
 
-// Try finding SportBex Betfair cricket eventId via /api/betfair/competition-list/4 -> /api/betfair/event-list/4/{compId}
 async function resolveBetfairCricketEventId(teamA, teamB, hintEventId) {
     const cleanHint = String(hintEventId || '').trim();
     if (cleanHint) {
@@ -381,7 +380,6 @@ async function resolveBetfairCricketEventId(teamA, teamB, hintEventId) {
     }
 }
 
-// Fetch Live Markets safely with 404 cooldown + Betfair eventId resolution + Render debug logs
 async function fetchMatchMarketsRaw(eventId, matchId, teamA = '', teamB = '') {
     const cleanEventId = String(eventId || '').trim();
     const cleanMatchId = String(matchId || '').trim();
@@ -404,7 +402,6 @@ async function fetchMatchMarketsRaw(eventId, matchId, teamA = '', teamB = '') {
         eventResolution = await resolveBetfairCricketEventId(teamA, teamB, cleanEventId);
         const resolvedEvId = String(eventResolution?.resolvedEventId || '').trim();
 
-        // 1) Bookmaker & Fancy endpoints strictly require SportBex eventId
         if (resolvedEvId) {
             const encEvId = encodeURIComponent(resolvedEvId);
             const bookmakerPaths = [
@@ -504,7 +501,6 @@ async function fetchMatchMarketsRaw(eventId, matchId, teamA = '', teamB = '') {
             });
         }
 
-        // 2) Fallback candidate paths
         const targetIds = Array.from(new Set(
             [resolvedEvId, cleanEventId, cleanMatchId].filter(Boolean)
         ));
@@ -642,7 +638,6 @@ function normalizeBallSymbol(rawVal) {
     return s.slice(0, 4);
 }
 
-// Builds oversList [{ overNumber, balls, score }] from SportBex commentary
 function extractCommentaryOversList(commentaryData) {
     if (!commentaryData) return [];
 
@@ -727,7 +722,6 @@ function extractLatestCommentaryInfo(commentaryData) {
     };
 }
 
-// Prints exact API data & latency whenever score, over, ball, or commentary changes
 function logApiRawSnapshot(matchId, rawLiveMatch, scoreObj, latestComm, scoreA, oversA, scoreB, oversB, fetchedAtMs) {
     const snapshotSig = [
         scoreA,
@@ -773,7 +767,6 @@ function logApiRawSnapshot(matchId, rawLiveMatch, scoreObj, latestComm, scoreA, 
     }));
 }
 
-// Merge Live Match metadata + Commentary score/balls (or Upcoming match lookup) into matchHeader format
 async function loadMatchData(matchId) {
     const cleanId = String(matchId || '').trim();
     if (!cleanId) return null;
@@ -1008,7 +1001,11 @@ app.get('/beach-roulette.jpg', (req, res) => {
     res.sendFile(path.join(__dirname, 'beach-roulette.jpg'));
 });
 
-// New root video route (handles both raw ~ and encoded %7E URLs)
+app.get('/roulette-clips.js', (req, res) => {
+    res.sendFile(path.join(__dirname, 'roulette-clips.js'));
+});
+
+// Purani video apni jagah (handles both raw ~ and encoded %7E URLs)
 app.get(['/screen-20261204-114337~2.mp4', '/screen-20261204-114337%7E2.mp4'], (req, res) => {
     res.sendFile(path.join(__dirname, 'screen-20261204-114337~2.mp4'));
 });
