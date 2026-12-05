@@ -334,6 +334,7 @@
     }
 
     .betting-main {
+      position: relative;
       background: var(--bg-shell);
       padding: 6px 8px 8px;
       display: grid;
@@ -348,7 +349,6 @@
       gap: 5px;
     }
 
-    /* Tula-style two-digit green split-flap flip countdown just under STATISTICS */
     .tula-flip-row {
       display: inline-flex;
       align-items: center;
@@ -374,7 +374,6 @@
       overflow: hidden;
     }
 
-    /* Horizontal split-flap crease in the middle */
     .tula-flap-tile::after {
       content: "";
       position: absolute;
@@ -444,6 +443,7 @@
       text-orientation: mixed;
       border-radius: 2px;
       min-height: 32px;
+      overflow: hidden;
     }
 
     .center-board {
@@ -465,6 +465,7 @@
       border-radius: 2px;
       cursor: pointer;
       border: 1px solid rgba(255,255,255,0.16);
+      overflow: hidden;
     }
 
     .grid-3col {
@@ -484,6 +485,7 @@
       justify-content: center;
       cursor: pointer;
       border: 1px solid rgba(255,255,255,0.12);
+      overflow: hidden;
     }
 
     .n-cell.r { background: var(--red); }
@@ -508,12 +510,47 @@
       justify-content: center;
       cursor: pointer;
       border-radius: 2px;
+      overflow: hidden;
+    }
+
+    /* Lock overlay on every betting cell when countdown reaches 00 */
+    .lock-veil {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(18, 22, 27, 0.72);
+      backdrop-filter: blur(0.6px);
+      align-items: center;
+      justify-content: center;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .lock-icon-glyph {
+      font-size: 11px;
+      line-height: 1;
+      color: #e2e8f0;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+    }
+
+    .betting-main.board-locked [data-bet] .lock-veil {
+      display: flex;
+    }
+
+    .betting-main.board-locked [data-bet] {
+      filter: grayscale(0.55) brightness(0.78);
+      cursor: not-allowed;
+    }
+
+    .betting-main.board-locked .right-chips {
+      opacity: 0.55;
+      pointer-events: none;
     }
 
     .win-mark {
       outline: 2.5px solid var(--gold) !important;
       box-shadow: 0 0 12px rgba(245, 196, 81, 0.95);
-      z-index: 3;
+      z-index: 5;
     }
 
     .bet-chip-badge {
@@ -528,6 +565,7 @@
       border-radius: 999px;
       line-height: 1.25;
       pointer-events: none;
+      z-index: 6;
     }
 
     .right-chips {
@@ -865,7 +903,6 @@
 
     <div class="betting-main" id="bettingMain">
       <div class="left-column-wrap">
-        <!-- Tula-style two-digit green flip countdown just under STATISTICS -->
         <div class="tula-flip-row" id="tulaFlipRow" title="Betting Time (20s to 0s)">
           <span class="tula-flap-tile" id="flapTens">2</span>
           <span class="tula-flap-tile" id="flapOnes">0</span>
@@ -978,6 +1015,7 @@
     let roundCounter = 1001;
 
     let bettingCountdown = null;
+    let isBoardLocked = false;
     let prevTens = "";
     let prevOnes = "";
     let syncTimerId = null;
@@ -1007,6 +1045,22 @@
     const rouletteLiveVideo = document.getElementById("rouletteLiveVideo");
     const flapTens = document.getElementById("flapTens");
     const flapOnes = document.getElementById("flapOnes");
+
+    function attachLockVeils() {
+      document.querySelectorAll("[data-bet]").forEach((el) => {
+        if (el.querySelector(".lock-veil")) return;
+        const veil = document.createElement("span");
+        veil.className = "lock-veil";
+        veil.innerHTML = '<span class="lock-icon-glyph">🔒</span>';
+        el.appendChild(veil);
+      });
+    }
+
+    function setBoardLocked(locked) {
+      isBoardLocked = Boolean(locked);
+      if (!bettingMain) return;
+      bettingMain.classList.toggle("board-locked", isBoardLocked);
+    }
 
     function animateTulaTile(el, newChar) {
       if (!el) return;
@@ -1085,6 +1139,11 @@
         bettingCountdown = countdownVal;
         renderTulaCountdown(bettingCountdown);
       }
+
+      const shouldLock = countdownVal === 0;
+      if (shouldLock !== isBoardLocked) {
+        setBoardLocked(shouldLock);
+      }
     }
 
     function startBettingCountdownLoop() {
@@ -1139,6 +1198,7 @@
         cell.textContent = String(n);
         grid3col.appendChild(cell);
       }
+      attachLockVeils();
     }
 
     function totalStake() {
@@ -1250,6 +1310,7 @@
     }
 
     function placeBet(key) {
+      if (isBoardLocked) return;
       if (balance < selectedChip) return;
       balance -= selectedChip;
       exposure += selectedChip;
@@ -1259,6 +1320,7 @@
     }
 
     function undoBet() {
+      if (isBoardLocked) return;
       const last = betStack.pop();
       if (!last) return;
       const cur = activeBets[last.key] || 0;
@@ -1271,6 +1333,7 @@
     }
 
     function clearBets() {
+      if (isBoardLocked) return;
       const stake = totalStake();
       balance += stake;
       exposure = Math.max(0, exposure - stake);
@@ -1280,6 +1343,7 @@
     }
 
     function rebet() {
+      if (isBoardLocked) return;
       const keys = Object.keys(lastBets);
       if (!keys.length) return;
       const needed = Object.values(lastBets).reduce((a, b) => a + b, 0);
@@ -1364,6 +1428,7 @@
     });
 
     bettingMain.addEventListener("click", (e) => {
+      if (isBoardLocked) return;
       const chipEl = e.target.closest(".chip-circle");
       if (chipEl) {
         document.querySelectorAll(".chip-circle").forEach((c) => c.classList.remove("active"));
