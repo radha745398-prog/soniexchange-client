@@ -2,7 +2,7 @@
 // Jab tak roulette-clips/0.mp4 ... 36.mp4 upload nahi hoti, fallback clip chalegi.
 
 export const ROULETTE_CLIPS_DIR = "./roulette-clips";
-export const ROULETTE_FALLBACK_CLIP = "./screen-20261204-114337~2.mp4";
+export const ROULETTE_FALLBACK_CLIP = "./roulette-clips/screen-20261204-232112~2.mp4";
 
 export const ROULETTE_NUMBER_CLIPS = {
   0: `${ROULETTE_CLIPS_DIR}/0.mp4`,
