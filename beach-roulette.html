@@ -349,14 +349,14 @@
       left: 50%;
       top: 50%;
       transform: translate(-50%, -50%);
-      width: min(86%, 440px);
+      width: min(88%, 440px);
       aspect-ratio: 16 / 9;
       background: #040d14;
-      border: 2px solid rgba(245, 196, 81, 0.55);
+      border: 2px solid rgba(245, 196, 81, 0.7);
       border-radius: 6px;
       overflow: hidden;
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.85);
-      z-index: 25;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.9);
+      z-index: 30;
       pointer-events: none;
     }
 
@@ -369,6 +369,7 @@
       height: 100%;
       object-fit: cover;
       display: block;
+      background: #040d14;
     }
 
     .left-column-wrap {
@@ -691,6 +692,7 @@
       height: 100%;
       object-fit: cover;
       display: block;
+      background: #040d14;
     }
 
     .history-footer {
@@ -930,7 +932,7 @@
 
     <div class="betting-main" id="bettingMain">
       <div class="center-spin-overlay" id="centerSpinOverlay">
-        <video id="centerSpinVideo" muted playsinline></video>
+        <video id="centerSpinVideo" muted playsinline preload="auto"></video>
       </div>
 
       <div class="left-column-wrap">
@@ -993,7 +995,7 @@
 
     <div class="below-board-video-row">
       <div class="roulette-side-video-box">
-        <video id="rouletteLiveVideo" autoplay loop muted playsinline></video>
+        <video id="rouletteLiveVideo" autoplay loop muted playsinline preload="auto"></video>
       </div>
     </div>
 
@@ -1049,6 +1051,15 @@
         return encodeURI(clipConfig.fallbackClip || DEFAULT_FALLBACK_CLIP);
       }
 
+      function safePlay(videoEl) {
+        if (!videoEl) return;
+        videoEl.muted = true;
+        const p = videoEl.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => {});
+        }
+      }
+
       let balance = 0;
       let exposure = 0;
       let username = "user";
@@ -1063,6 +1074,7 @@
       let pendingWinNumber = null;
       let roundCounter = 1001;
 
+      // phase: "BETTING" (20s -> 00) | "SPINNING_ZERO" (locked at 00 until center video ends)
       let phase = "BETTING";
       let bettingCountdown = 20;
       let lastTickMs = 0;
@@ -1372,13 +1384,15 @@
         const primarySrc = encodeURI(clipConfig.getClipSrc(num));
         centerSpinOverlay.classList.add("active");
         centerSpinVideo.muted = true;
+        centerSpinVideo.loop = false;
         centerSpinVideo.dataset.triedFallback = "0";
         centerSpinVideo.src = primarySrc;
         centerSpinVideo.currentTime = 0;
         centerSpinVideo.load();
-        centerSpinVideo.play().catch(() => {});
+        safePlay(centerSpinVideo);
       }
 
+      // Sirf tabhi chalega jab centerSpinVideo poori tarah khatam ("ended") ho jaaye
       function finishZeroSpinAndStartNextRound() {
         if (phase !== "SPINNING_ZERO") return;
         if (centerSpinOverlay) centerSpinOverlay.classList.remove("active");
@@ -1397,6 +1411,7 @@
         renderTulaCountdown(bettingCountdown);
       }
 
+      // 00 aate hi board lock, countdown 00 par stop, aur beech wali video shuru
       function enterZeroLockAndCenterVideo() {
         if (phase === "SPINNING_ZERO") return;
         phase = "SPINNING_ZERO";
@@ -1408,24 +1423,31 @@
         playCenterClipForNumber(pendingWinNumber);
       }
 
+      // Jab phase === "SPINNING_ZERO" hai, tab countdown aage nahi badhega
       function tickCountdownLoop() {
-        if (phase === "BETTING") {
-          const now = Date.now();
-          if (now - lastTickMs >= 1000) {
-            lastTickMs = now;
-            if (bettingCountdown > 0) {
-              bettingCountdown -= 1;
-              renderTulaCountdown(bettingCountdown);
-            }
-            if (bettingCountdown <= 0) {
-              enterZeroLockAndCenterVideo();
-            }
+        if (phase !== "BETTING") return;
+        const now = Date.now();
+        if (now - lastTickMs >= 1000) {
+          lastTickMs = now;
+          if (bettingCountdown > 0) {
+            bettingCountdown -= 1;
+            renderTulaCountdown(bettingCountdown);
+          }
+          if (bettingCountdown <= 0) {
+            enterZeroLockAndCenterVideo();
           }
         }
       }
 
       if (centerSpinVideo) {
+        centerSpinVideo.addEventListener("loadeddata", () => {
+          if (phase === "SPINNING_ZERO") {
+            safePlay(centerSpinVideo);
+          }
+        });
+
         centerSpinVideo.addEventListener("error", () => {
+          if (phase !== "SPINNING_ZERO") return;
           if (centerSpinVideo.dataset.triedFallback === "1") {
             finishZeroSpinAndStartNextRound();
             return;
@@ -1434,7 +1456,7 @@
           centerSpinVideo.src = getPrimaryVideoSrc();
           centerSpinVideo.currentTime = 0;
           centerSpinVideo.load();
-          centerSpinVideo.play().catch(() => {});
+          safePlay(centerSpinVideo);
         });
 
         centerSpinVideo.addEventListener("ended", () => {
@@ -1448,9 +1470,9 @@
         rouletteLiveVideo.loop = true;
         rouletteLiveVideo.src = getPrimaryVideoSrc();
         rouletteLiveVideo.load();
-        const tryPlay = () => rouletteLiveVideo.play().catch(() => {});
-        tryPlay();
-        document.addEventListener("touchstart", tryPlay, { once: true, passive: true });
+        safePlay(rouletteLiveVideo);
+        rouletteLiveVideo.addEventListener("loadeddata", () => safePlay(rouletteLiveVideo), { once: true });
+        document.addEventListener("touchstart", () => safePlay(rouletteLiveVideo), { once: true, passive: true });
       }
 
       if (homeBtn) {
@@ -1553,7 +1575,7 @@
             if (rouletteLiveVideo && rouletteLiveVideo.src !== getPrimaryVideoSrc()) {
               rouletteLiveVideo.src = getPrimaryVideoSrc();
               rouletteLiveVideo.load();
-              rouletteLiveVideo.play().catch(() => {});
+              safePlay(rouletteLiveVideo);
             }
           }
         })
