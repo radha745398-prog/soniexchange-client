@@ -863,7 +863,7 @@
 
     <div class="betting-main" id="bettingMain">
       <div class="left-column-wrap">
-        <div class="page-flip-countdown" id="pageFlipCountdown" title="Betting Time (20s to 0s)">
+        <div class="page-flip-countdown" id="pageFlipCountdown" title="Global Synced Betting Time (20s to 0s)">
           <span class="flip-leaf" id="flipTens">2</span>
           <span class="flip-leaf" id="flipOnes">0</span>
         </div>
@@ -920,7 +920,6 @@
       </div>
     </div>
 
-    <!-- 2to1 Row ke just neeche left side video box -->
     <div class="below-board-video-row">
       <div class="roulette-side-video-box">
         <video id="rouletteLiveVideo" autoplay loop muted playsinline></video>
@@ -960,6 +959,7 @@
   <script>
     const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
     const ROOT_VIDEO_SRC = encodeURI("./screen-20261204-114337~2.mp4");
+    const BETTING_MAX_SECONDS = 20;
 
     let balance = 0;
     let exposure = 0;
@@ -974,10 +974,11 @@
     let lastNumber = null;
     let roundCounter = 1001;
 
-    let bettingCountdown = 20;
-    let prevTens = "2";
-    let prevOnes = "0";
-    let countdownTimerId = null;
+    let bettingCountdown = null;
+    let prevTens = "";
+    let prevOnes = "";
+    let syncTimerId = null;
+    let initialSeekDone = false;
 
     const grid3col = document.getElementById("grid3col");
     const bettingMain = document.getElementById("bettingMain");
@@ -1013,10 +1014,18 @@
     }
 
     function renderFlipCountdown(sec) {
-      const clamped = Math.max(0, Math.min(20, Number(sec) || 0));
+      const clamped = Math.max(0, Math.min(BETTING_MAX_SECONDS, Number(sec) || 0));
       const str = String(clamped).padStart(2, "0");
       const nextTens = str[0];
       const nextOnes = str[1];
+
+      if (prevTens === "" && prevOnes === "") {
+        prevTens = nextTens;
+        prevOnes = nextOnes;
+        if (flipTens) flipTens.textContent = nextTens;
+        if (flipOnes) flipOnes.textContent = nextOnes;
+        return;
+      }
 
       if (nextTens !== prevTens) {
         prevTens = nextTens;
@@ -1033,37 +1042,82 @@
       }
     }
 
-    function startBettingCountdownLoop() {
-      if (countdownTimerId) {
-        clearInterval(countdownTimerId);
-        countdownTimerId = null;
+    function getVideoDurationSafe() {
+      if (!rouletteLiveVideo) return 0;
+      const d = rouletteLiveVideo.duration;
+      return typeof d === "number" && Number.isFinite(d) && d > 0 ? d : 0;
+    }
+
+    // Shared global UTC cycle across ALL phones/devices so opening or going back never resets to 20
+    function getGlobalCycleState(durationSec) {
+      const effectiveDuration = durationSec > 0 ? durationSec : BETTING_MAX_SECONDS;
+      const cycleMs = Math.max(1000, Math.round(effectiveDuration * 1000));
+      const nowMs = Date.now();
+      const elapsedSec = (nowMs % cycleMs) / 1000;
+      const remainingRatio = Math.max(0, Math.min(1, 1 - elapsedSec / effectiveDuration));
+      // Runs 20 -> 0 all the way until exact end of video
+      const countdownVal = Math.max(
+        0,
+        Math.min(BETTING_MAX_SECONDS, Math.floor(remainingRatio * (BETTING_MAX_SECONDS + 0.999)))
+      );
+      return { elapsedSec, countdownVal };
+    }
+
+    function syncVideoAndCountdown() {
+      const duration = getVideoDurationSafe();
+      const { elapsedSec, countdownVal } = getGlobalCycleState(duration);
+
+      if (duration > 0 && rouletteLiveVideo && rouletteLiveVideo.readyState >= 1) {
+        const diff = Math.abs((rouletteLiveVideo.currentTime || 0) - elapsedSec);
+        // Align on first load/re-entry or if drift > 0.65s so all phones stay in lockstep
+        if (!initialSeekDone || diff > 0.65) {
+          try {
+            rouletteLiveVideo.currentTime = elapsedSec;
+            initialSeekDone = true;
+          } catch (_) {}
+        }
+        if (rouletteLiveVideo.paused) {
+          rouletteLiveVideo.play().catch(() => {});
+        }
       }
 
-      bettingCountdown = 20;
-      prevTens = "2";
-      prevOnes = "0";
-      if (flipTens) flipTens.textContent = "2";
-      if (flipOnes) flipOnes.textContent = "0";
+      if (countdownVal !== bettingCountdown) {
+        bettingCountdown = countdownVal;
+        renderFlipCountdown(bettingCountdown);
+      }
+    }
 
-      let lastTickTime = Date.now();
+    function startBettingCountdownLoop() {
+      if (syncTimerId) {
+        clearInterval(syncTimerId);
+        syncTimerId = null;
+      }
 
-      countdownTimerId = setInterval(() => {
-        const now = Date.now();
-        if (now - lastTickTime < 950) return;
-        lastTickTime = now;
+      syncVideoAndCountdown();
 
-        if (bettingCountdown > 0) {
-          bettingCountdown -= 1;
-          renderFlipCountdown(bettingCountdown);
-        } else {
-          bettingCountdown = 20;
-          renderFlipCountdown(bettingCountdown);
+      if (rouletteLiveVideo) {
+        ["loadedmetadata", "durationchange", "canplay", "playing"].forEach((evName) => {
+          rouletteLiveVideo.addEventListener(evName, () => {
+            syncVideoAndCountdown();
+          });
+        });
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+          initialSeekDone = false;
+          syncVideoAndCountdown();
         }
-      }, 1000);
+      });
+
+      syncTimerId = setInterval(() => {
+        syncVideoAndCountdown();
+      }, 200);
     }
 
     function initRootVideo() {
       if (!rouletteLiveVideo) return;
+      initialSeekDone = false;
       rouletteLiveVideo.src = ROOT_VIDEO_SRC;
       rouletteLiveVideo.loop = true;
       rouletteLiveVideo.load();
