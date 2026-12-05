@@ -1036,9 +1036,11 @@
       const BOTTOM_VIDEO_SRC = "./screen-20261204-114337~2.mp4";
       const CENTER_VIDEO_SRC = "./roulette-clips/screen-20261204-232112~2.mp4";
 
-      // Global epoch anchor taaki sab phones ek hi 20s betting grid se start/align rahein
+      // 24/7 continuous global clock taaki back jaakar aane par bhi 20 se reset na ho
       const GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0);
       const COUNTDOWN_SECONDS = 20;
+      const CENTER_HOLD_SECONDS = 15;
+      const CYCLE_MS = (COUNTDOWN_SECONDS + CENTER_HOLD_SECONDS) * 1000;
       const LOCK_SVG_HTML = '<svg class="lock-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4V7z"/></svg>';
 
       function safePlay(videoEl) {
@@ -1064,6 +1066,7 @@
       // phase: "COUNTDOWN" (20 down to 1, bottom video playing)
       //      | "CENTER_HOLD_ZERO" (00 locked, bottom video hidden, center video playing till ended)
       let phase = "COUNTDOWN";
+      let activeCycleIdx = -1;
       let currentSec = COUNTDOWN_SECONDS;
       let countdownStartAnchorMs = 0;
       let lastRenderedSec = -1;
@@ -1258,12 +1261,51 @@
         }
       });
 
+      function startBottomVideo(seekSec = 0) {
+        if (belowBoardVideoRow) {
+          belowBoardVideoRow.classList.remove("hidden-by-center");
+        }
+        if (!rouletteLiveVideo) return;
+        rouletteLiveVideo.muted = true;
+        rouletteLiveVideo.loop = true;
+        if (!rouletteLiveVideo.src || !rouletteLiveVideo.src.includes("screen-20261204-114337")) {
+          rouletteLiveVideo.src = encodeURI(BOTTOM_VIDEO_SRC);
+          rouletteLiveVideo.load();
+        }
+        const applyPlay = () => {
+          if (Number.isFinite(rouletteLiveVideo.duration) && rouletteLiveVideo.duration > 0) {
+            try {
+              rouletteLiveVideo.currentTime = seekSec % rouletteLiveVideo.duration;
+            } catch (_) {}
+          } else {
+            try {
+              rouletteLiveVideo.currentTime = 0;
+            } catch (_) {}
+          }
+          safePlay(rouletteLiveVideo);
+        };
+        if (rouletteLiveVideo.readyState >= 1) {
+          applyPlay();
+        } else {
+          rouletteLiveVideo.addEventListener("loadedmetadata", applyPlay, { once: true });
+        }
+      }
+
       // Countdown 1 aate hi ek hi waqt par: board lock + 00 + neeche wali video hide + beech wali video start
-      function triggerAtCountdownOne() {
-        if (phase === "CENTER_HOLD_ZERO") return;
+      function triggerAtCountdownOne(cycleIdx, seekSec = 0) {
+        if (phase === "CENTER_HOLD_ZERO" && activeCycleIdx === cycleIdx) return;
         phase = "CENTER_HOLD_ZERO";
+        activeCycleIdx = cycleIdx;
         currentSec = 0;
         lastRenderedSec = 0;
+
+        if (totalStake() > 0) {
+          lastBets = { ...activeBets };
+        }
+        activeBets = {};
+        betStack = [];
+        exposure = 0;
+        updateUI();
 
         renderTulaCountdown(0);
         setBoardLocked(true);
@@ -1279,18 +1321,16 @@
           centerSpinOverlay.classList.add("active");
           centerSpinVideo.muted = true;
           centerSpinVideo.loop = false;
+          centerSpinVideo.dataset.seekSec = String(Math.max(0, Number(seekSec) || 0));
           centerSpinVideo.src = encodeURI(CENTER_VIDEO_SRC);
-          try {
-            centerSpinVideo.currentTime = 0;
-          } catch (_) {}
           centerSpinVideo.load();
           safePlay(centerSpinVideo);
         }
       }
 
       // Beech wali video poori khatam ("ended") hote hi ek hi waqt par:
-      // beech wali video hide/stop + neeche wali video start + countdown exact 20 se start
-      function startCountdownAndBottomVideoFrom20(anchorMs = null) {
+      // beech wali video hide/stop + neeche wali video start + countdown 20 se start
+      function startCountdownAndBottomVideoFrom20(anchorMs, cycleIdx) {
         if (centerSpinVideo) {
           centerSpinVideo.pause();
           centerSpinVideo.removeAttribute("src");
@@ -1300,74 +1340,98 @@
           centerSpinOverlay.classList.remove("active");
         }
 
-        if (totalStake() > 0) {
-          lastBets = { ...activeBets };
-        }
-        activeBets = {};
-        betStack = [];
-        exposure = 0;
-        roundCounter++;
-        updateUI();
-
         phase = "COUNTDOWN";
+        activeCycleIdx = cycleIdx;
+        roundCounter = 1001 + (cycleIdx % 9000);
         setBoardLocked(false);
 
-        const now = Date.now();
-        countdownStartAnchorMs = typeof anchorMs === "number" ? anchorMs : now;
+        countdownStartAnchorMs = anchorMs;
         currentSec = COUNTDOWN_SECONDS;
         lastRenderedSec = COUNTDOWN_SECONDS;
+        updateUI();
 
-        if (belowBoardVideoRow) {
-          belowBoardVideoRow.classList.remove("hidden-by-center");
-        }
-        if (rouletteLiveVideo) {
-          rouletteLiveVideo.muted = true;
-          rouletteLiveVideo.loop = true;
-          if (!rouletteLiveVideo.src || !rouletteLiveVideo.src.includes("screen-20261204-114337")) {
-            rouletteLiveVideo.src = encodeURI(BOTTOM_VIDEO_SRC);
-            rouletteLiveVideo.load();
-          }
-          try {
-            rouletteLiveVideo.currentTime = 0;
-          } catch (_) {}
-          safePlay(rouletteLiveVideo);
-        }
-
+        startBottomVideo(0);
         renderTulaCountdown(20);
       }
 
-      // Har phone ke liye second boundary ko global epoch se align karta hai taaki aage-peeche na chale
-      function getAligned20Anchor(nowMs) {
-        const elapsedSinceEpoch = Math.max(0, nowMs - GLOBAL_EPOCH_MS);
-        const currentSecondFloorMs = nowMs - (elapsedSinceEpoch % 1000);
-        return currentSecondFloorMs;
+      function getGlobalSnapshot(nowMs) {
+        const elapsedMs = Math.max(0, nowMs - GLOBAL_EPOCH_MS);
+        const cycleIdx = Math.floor(elapsedMs / CYCLE_MS);
+        const cycleStartMs = GLOBAL_EPOCH_MS + cycleIdx * CYCLE_MS;
+        const posSec = (elapsedMs % CYCLE_MS) / 1000;
+        return { cycleIdx, cycleStartMs, posSec };
       }
 
-      function tickSynchronizedFlow() {
-        // Jab tak beech wali video chal rahi hai, tab tak 20 se countdown shuru nahi hoga
+      function sync24x7Flow(isInitialSync = false) {
+        const now = Date.now();
+        const snap = getGlobalSnapshot(now);
+
+        // Agar abhi beech wali video chal rahi hai aur khatam nahi hui to 20s countdown shuru nahi hoga
         if (phase === "CENTER_HOLD_ZERO") {
           renderTulaCountdown(0);
           return;
         }
 
-        const now = Date.now();
-        const elapsedSec = Math.floor((now - countdownStartAnchorMs) / 1000);
-        const remaining = COUNTDOWN_SECONDS - elapsedSec;
+        // 0s se <19s tak countdown 20 down to 2 chalega
+        if (snap.posSec < COUNTDOWN_SECONDS - 1) {
+          const rem = Math.max(2, COUNTDOWN_SECONDS - Math.floor(snap.posSec));
 
-        if (remaining <= 1) {
-          renderTulaCountdown(1);
-          triggerAtCountdownOne();
+          if (isInitialSync || activeCycleIdx !== snap.cycleIdx || countdownStartAnchorMs === 0) {
+            activeCycleIdx = snap.cycleIdx;
+            roundCounter = 1001 + (snap.cycleIdx % 9000);
+            countdownStartAnchorMs = snap.cycleStartMs;
+            setBoardLocked(false);
+            updateUI();
+            startBottomVideo(snap.posSec);
+          }
+
+          currentSec = rem;
+          if (currentSec !== lastRenderedSec) {
+            lastRenderedSec = currentSec;
+            renderTulaCountdown(currentSec);
+          }
           return;
         }
 
-        currentSec = remaining;
-        if (currentSec !== lastRenderedSec) {
-          lastRenderedSec = currentSec;
-          renderTulaCountdown(currentSec);
+        // Countdown 1 par aate hi ek hi waqt par lock + 00 + neeche wali video hide + beech wali video start
+        if (snap.posSec >= COUNTDOWN_SECONDS - 1 && snap.posSec < COUNTDOWN_SECONDS + 0.35) {
+          renderTulaCountdown(1);
+          triggerAtCountdownOne(snap.cycleIdx, 0);
+          return;
+        }
+
+        // Agar user beech center video window ke dauran back karke dobara aaya hai to us offset se sync karo
+        if (isInitialSync && snap.posSec >= COUNTDOWN_SECONDS + 0.35) {
+          const centerOffset = snap.posSec - COUNTDOWN_SECONDS;
+          renderTulaCountdown(0);
+          triggerAtCountdownOne(snap.cycleIdx, centerOffset);
         }
       }
 
       if (centerSpinVideo) {
+        centerSpinVideo.addEventListener("loadedmetadata", () => {
+          if (phase !== "CENTER_HOLD_ZERO") return;
+          const seek = Number(centerSpinVideo.dataset.seekSec || "0");
+          if (seek > 0 && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
+            if (seek >= centerSpinVideo.duration - 0.25) {
+              const now = Date.now();
+              const snap = getGlobalSnapshot(now);
+              const nextCycle = snap.posSec >= COUNTDOWN_SECONDS ? snap.cycleIdx + 1 : snap.cycleIdx;
+              const nextAnchor = GLOBAL_EPOCH_MS + nextCycle * CYCLE_MS;
+              startCountdownAndBottomVideoFrom20(nextAnchor, nextCycle);
+              return;
+            }
+            try {
+              centerSpinVideo.currentTime = seek;
+            } catch (_) {}
+          } else {
+            try {
+              centerSpinVideo.currentTime = 0;
+            } catch (_) {}
+          }
+          safePlay(centerSpinVideo);
+        });
+
         centerSpinVideo.addEventListener("loadeddata", () => {
           if (phase === "CENTER_HOLD_ZERO") {
             safePlay(centerSpinVideo);
@@ -1376,13 +1440,21 @@
 
         centerSpinVideo.addEventListener("error", () => {
           if (phase === "CENTER_HOLD_ZERO") {
-            startCountdownAndBottomVideoFrom20(getAligned20Anchor(Date.now()));
+            const now = Date.now();
+            const snap = getGlobalSnapshot(now);
+            const nextCycle = snap.posSec >= COUNTDOWN_SECONDS ? snap.cycleIdx + 1 : snap.cycleIdx;
+            const nextAnchor = GLOBAL_EPOCH_MS + nextCycle * CYCLE_MS;
+            startCountdownAndBottomVideoFrom20(nextAnchor, nextCycle);
           }
         });
 
         centerSpinVideo.addEventListener("ended", () => {
           if (phase === "CENTER_HOLD_ZERO") {
-            startCountdownAndBottomVideoFrom20(getAligned20Anchor(Date.now()));
+            const now = Date.now();
+            const snap = getGlobalSnapshot(now);
+            const nextCycle = snap.posSec >= COUNTDOWN_SECONDS ? snap.cycleIdx + 1 : snap.cycleIdx;
+            const nextAnchor = GLOBAL_EPOCH_MS + nextCycle * CYCLE_MS;
+            startCountdownAndBottomVideoFrom20(nextAnchor, nextCycle);
           }
         });
       }
@@ -1470,8 +1542,8 @@
       if (clearBtn) clearBtn.addEventListener("click", clearBets);
 
       buildGrid();
-      startCountdownAndBottomVideoFrom20(getAligned20Anchor(Date.now()));
-      setInterval(tickSynchronizedFlow, 100);
+      sync24x7Flow(true);
+      setInterval(() => sync24x7Flow(false), 100);
       document.addEventListener("touchstart", () => {
         if (phase === "COUNTDOWN") safePlay(rouletteLiveVideo);
         if (phase === "CENTER_HOLD_ZERO") safePlay(centerSpinVideo);
