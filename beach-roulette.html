@@ -343,19 +343,20 @@
       align-items: stretch;
     }
 
+    /* Beech wali table stream container: bina ad/banner feel ke natural board stream */
     .center-spin-overlay {
       display: none;
       position: absolute;
       left: 50%;
       top: 50%;
       transform: translate(-50%, -50%);
-      width: min(88%, 440px);
+      width: min(92%, 480px);
       aspect-ratio: 16 / 9;
-      background: #040d14;
-      border: 2px solid rgba(245, 196, 81, 0.7);
-      border-radius: 6px;
+      background: var(--bg-shell);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 8px;
       overflow: hidden;
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.9);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.78);
       z-index: 30;
       pointer-events: none;
     }
@@ -369,7 +370,8 @@
       height: 100%;
       object-fit: cover;
       display: block;
-      background: #040d14;
+      background: var(--bg-shell);
+      transform: scale(1.03);
     }
 
     .left-column-wrap {
@@ -676,6 +678,10 @@
       background: var(--bg-shell);
     }
 
+    .below-board-video-row.hidden-during-spin {
+      display: none;
+    }
+
     .roulette-side-video-box {
       width: 58%;
       max-width: 340px;
@@ -845,6 +851,9 @@
         padding: 8px 14px 8px;
         gap: 10px;
       }
+      .center-spin-overlay {
+        width: min(74%, 520px);
+      }
       .below-board-video-row {
         padding: 6px 14px 12px;
       }
@@ -993,7 +1002,7 @@
       </div>
     </div>
 
-    <div class="below-board-video-row">
+    <div class="below-board-video-row" id="belowBoardVideoRow">
       <div class="roulette-side-video-box">
         <video id="rouletteLiveVideo" autoplay loop muted playsinline preload="auto"></video>
       </div>
@@ -1032,11 +1041,15 @@
   <script>
     (function () {
       const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
-      // Purani video neeche ke box mein apni jagah chalegi
+      // Neeche wale box ki purani video
       const BOTTOM_BASE_VIDEO = "./screen-20261204-114337~2.mp4";
-      // Nayi video 00 lock ke baad beech ke box mein chalegi
+      // Beech wale box ki nayi video
       const DEFAULT_CENTER_CLIP = "./roulette-clips/screen-20261204-232112~2.mp4";
       const BETTING_MAX_SECONDS = 20;
+      // Shared global epoch taaki refresh / navigation par 20 se random reset na ho
+      const GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0);
+      const ASSUMED_CENTER_CLIP_SEC = 10;
+      const CYCLE_TOTAL_MS = (BETTING_MAX_SECONDS + ASSUMED_CENTER_CLIP_SEC) * 1000;
       const LOCK_SVG_HTML = '<svg class="lock-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4V7z"/></svg>';
 
       let clipConfig = {
@@ -1073,10 +1086,11 @@
       let pendingWinNumber = null;
       let roundCounter = 1001;
 
-      // phase: "BETTING" (20s -> 00) | "SPINNING_ZERO" (locked at 00 until center video ends)
+      // phase: "BETTING" (20 down to 1) | "LOCK_ZERO_SPINNING" (00 lock + center video till ended)
       let phase = "BETTING";
       let bettingCountdown = 20;
-      let lastTickMs = 0;
+      let currentCycleIndex = -1;
+      let lastRenderedSecond = -1;
       let prevTens = "";
       let prevOnes = "";
 
@@ -1084,6 +1098,7 @@
       const bettingMain = document.getElementById("bettingMain");
       const centerSpinOverlay = document.getElementById("centerSpinOverlay");
       const centerSpinVideo = document.getElementById("centerSpinVideo");
+      const belowBoardVideoRow = document.getElementById("belowBoardVideoRow");
       const balanceVal = document.getElementById("balanceVal");
       const expVal = document.getElementById("expVal");
       const userIdText = document.getElementById("userIdText");
@@ -1157,6 +1172,21 @@
       function setBoardLocked(locked) {
         if (bettingMain) {
           bettingMain.classList.toggle("board-locked", Boolean(locked));
+        }
+      }
+
+      function setBottomVideoVisible(visible) {
+        if (!belowBoardVideoRow || !rouletteLiveVideo) return;
+        if (visible) {
+          belowBoardVideoRow.classList.remove("hidden-during-spin");
+          if (!rouletteLiveVideo.src) {
+            rouletteLiveVideo.src = encodeURI(BOTTOM_BASE_VIDEO);
+            rouletteLiveVideo.load();
+          }
+          safePlay(rouletteLiveVideo);
+        } else {
+          belowBoardVideoRow.classList.add("hidden-during-spin");
+          rouletteLiveVideo.pause();
         }
       }
 
@@ -1378,22 +1408,22 @@
         return winNum;
       };
 
-      function playCenterClipForNumber(num) {
+      function playCenterClipForNumber(num, seekOffsetSec = 0) {
         if (!centerSpinOverlay || !centerSpinVideo) return;
         const primarySrc = encodeURI(clipConfig.getClipSrc(num));
         centerSpinOverlay.classList.add("active");
         centerSpinVideo.muted = true;
         centerSpinVideo.loop = false;
         centerSpinVideo.dataset.triedFallback = "0";
+        centerSpinVideo.dataset.seekOffset = String(Math.max(0, Number(seekOffsetSec) || 0));
         centerSpinVideo.src = primarySrc;
-        centerSpinVideo.currentTime = 0;
         centerSpinVideo.load();
         safePlay(centerSpinVideo);
       }
 
-      // Sirf tabhi chalega jab centerSpinVideo poori tarah khatam ("ended") ho jaaye
-      function finishZeroSpinAndStartNextRound() {
-        if (phase !== "SPINNING_ZERO") return;
+      // 1 -> 00 ke baad jab beech wali video poori khatam ho jaaye tab hi agla 20s round shuru hoga
+      function finishCenterSpinAndStartNextRound() {
+        if (phase !== "LOCK_ZERO_SPINNING") return;
         if (centerSpinOverlay) centerSpinOverlay.classList.remove("active");
         if (centerSpinVideo) {
           centerSpinVideo.pause();
@@ -1405,65 +1435,104 @@
 
         phase = "BETTING";
         setBoardLocked(false);
+        setBottomVideoVisible(true);
         bettingCountdown = BETTING_MAX_SECONDS;
-        lastTickMs = Date.now();
+        lastRenderedSecond = BETTING_MAX_SECONDS;
         renderTulaCountdown(bettingCountdown);
       }
 
-      // 00 aate hi board lock, countdown 00 par stop, aur beech wali nayi video shuru
-      function enterZeroLockAndCenterVideo() {
-        if (phase === "SPINNING_ZERO") return;
-        phase = "SPINNING_ZERO";
+      // Countdown 1 par aate hi ek saath: number lock + beech wali video start + neeche wali video hide
+      function triggerAtCountdownOne(seekOffsetSec = 0) {
+        if (phase === "LOCK_ZERO_SPINNING") return;
+        phase = "LOCK_ZERO_SPINNING";
         bettingCountdown = 0;
+        lastRenderedSecond = 0;
         renderTulaCountdown(0);
         setBoardLocked(true);
+        setBottomVideoVisible(false);
 
         pendingWinNumber = selectLowestPointsNumber();
-        playCenterClipForNumber(pendingWinNumber);
+        playCenterClipForNumber(pendingWinNumber, seekOffsetSec);
       }
 
-      // Jab phase === "SPINNING_ZERO" hai, tab countdown 00 par ruka rahega
-      function tickCountdownLoop() {
-        if (phase !== "BETTING") return;
+      // Jab phase === "LOCK_ZERO_SPINNING" hai, tab countdown 00 par ruka rahega jab tak beech wali video end na ho
+      function syncContinuousClockLoop() {
         const now = Date.now();
-        if (now - lastTickMs >= 1000) {
-          lastTickMs = now;
-          if (bettingCountdown > 0) {
-            bettingCountdown -= 1;
-            renderTulaCountdown(bettingCountdown);
+        const elapsedSinceEpoch = Math.max(0, now - GLOBAL_EPOCH_MS);
+        const cycleIdx = Math.floor(elapsedSinceEpoch / CYCLE_TOTAL_MS);
+        const posInCycleSec = (elapsedSinceEpoch % CYCLE_TOTAL_MS) / 1000;
+
+        if (currentCycleIndex === -1) {
+          currentCycleIndex = cycleIdx;
+          roundCounter = 1001 + (cycleIdx % 9000);
+
+          if (posInCycleSec >= BETTING_MAX_SECONDS) {
+            const clipOffset = posInCycleSec - BETTING_MAX_SECONDS;
+            triggerAtCountdownOne(clipOffset);
+            return;
           }
-          if (bettingCountdown <= 0) {
-            enterZeroLockAndCenterVideo();
-          }
+        }
+
+        if (phase !== "BETTING") return;
+
+        // 0s se 19s tak countdown 20 se 1 tak ghat-ta hai; 19s+ par 1 dikhta hai aur turant 00 lock trigger hota hai
+        const remainingSec = Math.max(1, BETTING_MAX_SECONDS - Math.floor(posInCycleSec));
+        if (posInCycleSec >= BETTING_MAX_SECONDS - 0.15) {
+          renderTulaCountdown(1);
+          triggerAtCountdownOne(0);
+          return;
+        }
+
+        if (remainingSec !== lastRenderedSecond) {
+          lastRenderedSecond = remainingSec;
+          bettingCountdown = remainingSec;
+          renderTulaCountdown(bettingCountdown);
         }
       }
 
       if (centerSpinVideo) {
+        centerSpinVideo.addEventListener("loadedmetadata", () => {
+          if (phase !== "LOCK_ZERO_SPINNING") return;
+          const offset = Number(centerSpinVideo.dataset.seekOffset || "0");
+          if (offset > 0 && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
+            if (offset >= centerSpinVideo.duration - 0.25) {
+              finishCenterSpinAndStartNextRound();
+              return;
+            }
+            try {
+              centerSpinVideo.currentTime = offset;
+            } catch (_) {}
+          } else {
+            try {
+              centerSpinVideo.currentTime = 0;
+            } catch (_) {}
+          }
+          safePlay(centerSpinVideo);
+        });
+
         centerSpinVideo.addEventListener("loadeddata", () => {
-          if (phase === "SPINNING_ZERO") {
+          if (phase === "LOCK_ZERO_SPINNING") {
             safePlay(centerSpinVideo);
           }
         });
 
         centerSpinVideo.addEventListener("error", () => {
-          if (phase !== "SPINNING_ZERO") return;
+          if (phase !== "LOCK_ZERO_SPINNING") return;
           if (centerSpinVideo.dataset.triedFallback === "1") {
-            finishZeroSpinAndStartNextRound();
+            finishCenterSpinAndStartNextRound();
             return;
           }
           centerSpinVideo.dataset.triedFallback = "1";
           centerSpinVideo.src = encodeURI(clipConfig.fallbackClip || DEFAULT_CENTER_CLIP);
-          centerSpinVideo.currentTime = 0;
           centerSpinVideo.load();
           safePlay(centerSpinVideo);
         });
 
         centerSpinVideo.addEventListener("ended", () => {
-          finishZeroSpinAndStartNextRound();
+          finishCenterSpinAndStartNextRound();
         });
       }
 
-      // Neeche ke box mein purani video apni jagah loop mein chalegi
       function initBaseVideo() {
         if (!rouletteLiveVideo) return;
         rouletteLiveVideo.muted = true;
@@ -1559,10 +1628,10 @@
 
       buildGrid();
       initBaseVideo();
-      bettingCountdown = BETTING_MAX_SECONDS;
-      lastTickMs = Date.now();
-      renderTulaCountdown(bettingCountdown);
-      setInterval(tickCountdownLoop, 150);
+      setBoardLocked(false);
+      setBottomVideoVisible(true);
+      syncContinuousClockLoop();
+      setInterval(syncContinuousClockLoop, 120);
       updateUI();
 
       import("./roulette-clips.js")
