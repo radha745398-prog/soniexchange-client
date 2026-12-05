@@ -343,6 +343,34 @@
       align-items: stretch;
     }
 
+    .center-spin-overlay {
+      display: none;
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: min(86%, 440px);
+      aspect-ratio: 16 / 9;
+      background: #040d14;
+      border: 2px solid rgba(245, 196, 81, 0.55);
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.85);
+      z-index: 25;
+      pointer-events: none;
+    }
+
+    .center-spin-overlay.active {
+      display: block;
+    }
+
+    .center-spin-overlay video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
     .left-column-wrap {
       display: flex;
       flex-direction: column;
@@ -513,24 +541,22 @@
       overflow: hidden;
     }
 
-    /* Lock overlay on every betting cell when countdown reaches 00 */
     .lock-veil {
       display: none;
       position: absolute;
       inset: 0;
-      background: rgba(18, 22, 27, 0.72);
-      backdrop-filter: blur(0.6px);
+      background: rgba(52, 56, 61, 0.78);
       align-items: center;
       justify-content: center;
       z-index: 4;
       pointer-events: none;
     }
 
-    .lock-icon-glyph {
-      font-size: 11px;
-      line-height: 1;
-      color: #e2e8f0;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+    .lock-svg {
+      width: 12px;
+      height: 12px;
+      color: #d1d5db;
+      filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.85));
     }
 
     .betting-main.board-locked [data-bet] .lock-veil {
@@ -538,18 +564,19 @@
     }
 
     .betting-main.board-locked [data-bet] {
-      filter: grayscale(0.55) brightness(0.78);
+      filter: saturate(0.25) brightness(0.76);
       cursor: not-allowed;
     }
 
     .betting-main.board-locked .right-chips {
-      opacity: 0.55;
+      opacity: 0.5;
       pointer-events: none;
     }
 
     .win-mark {
       outline: 2.5px solid var(--gold) !important;
       box-shadow: 0 0 12px rgba(245, 196, 81, 0.95);
+      color: var(--gold) !important;
       z-index: 5;
     }
 
@@ -902,6 +929,10 @@
     </div>
 
     <div class="betting-main" id="bettingMain">
+      <div class="center-spin-overlay" id="centerSpinOverlay">
+        <video id="centerSpinVideo" muted playsinline></video>
+      </div>
+
       <div class="left-column-wrap">
         <div class="tula-flip-row" id="tulaFlipRow" title="Betting Time (20s to 0s)">
           <span class="tula-flap-tile" id="flapTens">2</span>
@@ -996,10 +1027,13 @@
     </footer>
   </div>
 
-  <script>
+  <script type="module">
+    import { getRouletteClipSrc, ROULETTE_FALLBACK_CLIP } from "./roulette-clips.js";
+
     const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
-    const ROOT_VIDEO_SRC = encodeURI("./screen-20261204-114337~2.mp4");
+    const ROOT_VIDEO_SRC = encodeURI(ROULETTE_FALLBACK_CLIP);
     const BETTING_MAX_SECONDS = 20;
+    const LOCK_SVG_HTML = '<svg class="lock-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4V7z"/></svg>';
 
     let balance = 0;
     let exposure = 0;
@@ -1012,17 +1046,20 @@
     let lastBets = {};
     let history = [];
     let lastNumber = null;
+    let pendingWinNumber = null;
     let roundCounter = 1001;
 
-    let bettingCountdown = null;
-    let isBoardLocked = false;
+    let phase = "BETTING";
+    let bettingCountdown = 20;
+    let lastTickMs = 0;
     let prevTens = "";
     let prevOnes = "";
-    let syncTimerId = null;
-    let initialSeekDone = false;
+    let loopTimerId = null;
 
     const grid3col = document.getElementById("grid3col");
     const bettingMain = document.getElementById("bettingMain");
+    const centerSpinOverlay = document.getElementById("centerSpinOverlay");
+    const centerSpinVideo = document.getElementById("centerSpinVideo");
     const balanceVal = document.getElementById("balanceVal");
     const expVal = document.getElementById("expVal");
     const userIdText = document.getElementById("userIdText");
@@ -1051,15 +1088,9 @@
         if (el.querySelector(".lock-veil")) return;
         const veil = document.createElement("span");
         veil.className = "lock-veil";
-        veil.innerHTML = '<span class="lock-icon-glyph">🔒</span>';
+        veil.innerHTML = LOCK_SVG_HTML;
         el.appendChild(veil);
       });
-    }
-
-    function setBoardLocked(locked) {
-      isBoardLocked = Boolean(locked);
-      if (!bettingMain) return;
-      bettingMain.classList.toggle("board-locked", isBoardLocked);
     }
 
     function animateTulaTile(el, newChar) {
@@ -1099,88 +1130,8 @@
       }
     }
 
-    function getVideoDurationSafe() {
-      if (!rouletteLiveVideo) return 0;
-      const d = rouletteLiveVideo.duration;
-      return typeof d === "number" && Number.isFinite(d) && d > 0 ? d : 0;
-    }
-
-    function getGlobalCycleState(durationSec) {
-      const effectiveDuration = durationSec > 0 ? durationSec : BETTING_MAX_SECONDS;
-      const cycleMs = Math.max(1000, Math.round(effectiveDuration * 1000));
-      const nowMs = Date.now();
-      const elapsedSec = (nowMs % cycleMs) / 1000;
-      const remainingRatio = Math.max(0, Math.min(1, 1 - elapsedSec / effectiveDuration));
-      const countdownVal = Math.max(
-        0,
-        Math.min(BETTING_MAX_SECONDS, Math.floor(remainingRatio * (BETTING_MAX_SECONDS + 0.999)))
-      );
-      return { elapsedSec, countdownVal };
-    }
-
-    function syncVideoAndCountdown() {
-      const duration = getVideoDurationSafe();
-      const { elapsedSec, countdownVal } = getGlobalCycleState(duration);
-
-      if (duration > 0 && rouletteLiveVideo && rouletteLiveVideo.readyState >= 1) {
-        const diff = Math.abs((rouletteLiveVideo.currentTime || 0) - elapsedSec);
-        if (!initialSeekDone || diff > 0.65) {
-          try {
-            rouletteLiveVideo.currentTime = elapsedSec;
-            initialSeekDone = true;
-          } catch (_) {}
-        }
-        if (rouletteLiveVideo.paused) {
-          rouletteLiveVideo.play().catch(() => {});
-        }
-      }
-
-      if (countdownVal !== bettingCountdown) {
-        bettingCountdown = countdownVal;
-        renderTulaCountdown(bettingCountdown);
-      }
-
-      const shouldLock = countdownVal === 0;
-      if (shouldLock !== isBoardLocked) {
-        setBoardLocked(shouldLock);
-      }
-    }
-
-    function startBettingCountdownLoop() {
-      if (syncTimerId) {
-        clearInterval(syncTimerId);
-        syncTimerId = null;
-      }
-
-      syncVideoAndCountdown();
-
-      if (rouletteLiveVideo) {
-        ["loadedmetadata", "durationchange", "canplay", "playing"].forEach((evName) => {
-          rouletteLiveVideo.addEventListener(evName, () => {
-            syncVideoAndCountdown();
-          });
-        });
-      }
-
-      document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) {
-          initialSeekDone = false;
-          syncVideoAndCountdown();
-        }
-      });
-
-      syncTimerId = setInterval(() => {
-        syncVideoAndCountdown();
-      }, 200);
-    }
-
-    function initRootVideo() {
-      if (!rouletteLiveVideo) return;
-      initialSeekDone = false;
-      rouletteLiveVideo.src = ROOT_VIDEO_SRC;
-      rouletteLiveVideo.loop = true;
-      rouletteLiveVideo.load();
-      rouletteLiveVideo.play().catch(() => {});
+    function setBoardLocked(locked) {
+      bettingMain.classList.toggle("board-locked", Boolean(locked));
     }
 
     function getColor(n) {
@@ -1233,35 +1184,28 @@
       return total;
     }
 
-    function selectOutcomeAvoidingHeavyBets() {
-      const exposures = [];
-      for (let n = 0; n <= 36; n++) {
-        exposures.push(payoutForNumber(n, activeBets));
-      }
-      const maxExp = Math.max(...exposures);
+    function selectLowestPointsNumber() {
+      let minExposure = Infinity;
+      let candidates = [];
 
-      const weights = [];
       for (let n = 0; n <= 36; n++) {
-        if (n === lastNumber) {
-          weights.push(0.05);
-          continue;
-        }
-        const exp = exposures[n];
-        const w = maxExp > 0 ? Math.max(0.08, (maxExp - exp + 1) / (maxExp + 1)) : 1;
-        weights.push(w);
-      }
-
-      const sumW = weights.reduce((a, b) => a + b, 0);
-      let r = Math.random() * sumW;
-      for (let n = 0; n <= 36; n++) {
-        r -= weights[n];
-        if (r <= 0) {
-          lastNumber = n;
-          return n;
+        const exp = payoutForNumber(n, activeBets);
+        if (exp < minExposure) {
+          minExposure = exp;
+          candidates = [n];
+        } else if (exp === minExposure) {
+          candidates.push(n);
         }
       }
-      lastNumber = 0;
-      return 0;
+
+      if (candidates.length > 1 && lastNumber !== null) {
+        const filtered = candidates.filter((n) => n !== lastNumber);
+        if (filtered.length > 0) candidates = filtered;
+      }
+
+      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+      lastNumber = chosen;
+      return chosen;
     }
 
     function renderHistory() {
@@ -1310,7 +1254,7 @@
     }
 
     function placeBet(key) {
-      if (isBoardLocked) return;
+      if (phase !== "BETTING") return;
       if (balance < selectedChip) return;
       balance -= selectedChip;
       exposure += selectedChip;
@@ -1320,7 +1264,7 @@
     }
 
     function undoBet() {
-      if (isBoardLocked) return;
+      if (phase !== "BETTING") return;
       const last = betStack.pop();
       if (!last) return;
       const cur = activeBets[last.key] || 0;
@@ -1333,7 +1277,7 @@
     }
 
     function clearBets() {
-      if (isBoardLocked) return;
+      if (phase !== "BETTING") return;
       const stake = totalStake();
       balance += stake;
       exposure = Math.max(0, exposure - stake);
@@ -1343,7 +1287,7 @@
     }
 
     function rebet() {
-      if (isBoardLocked) return;
+      if (phase !== "BETTING") return;
       const keys = Object.keys(lastBets);
       if (!keys.length) return;
       const needed = Object.values(lastBets).reduce((a, b) => a + b, 0);
@@ -1375,10 +1319,13 @@
       }
     });
 
-    window.settleBeachRoulette = function settleBeachRoulette() {
+    window.settleBeachRoulette = function settleBeachRoulette(forcedNum = null) {
       document.querySelectorAll("[data-bet]").forEach((el) => el.classList.remove("win-mark"));
 
-      const winNum = selectOutcomeAvoidingHeavyBets();
+      const winNum = typeof forcedNum === "number"
+        ? forcedNum
+        : (typeof pendingWinNumber === "number" ? pendingWinNumber : selectLowestPointsNumber());
+
       const payout = payoutForNumber(winNum, activeBets);
       balance += payout;
       exposure = 0;
@@ -1396,10 +1343,93 @@
       }
       activeBets = {};
       betStack = [];
+      pendingWinNumber = null;
       roundCounter++;
       updateUI();
       return winNum;
     };
+
+    function playCenterClipForNumber(num) {
+      if (!centerSpinOverlay || !centerSpinVideo) return;
+      const primarySrc = encodeURI(getRouletteClipSrc(num));
+      centerSpinOverlay.classList.add("active");
+      centerSpinVideo.dataset.triedFallback = "0";
+      centerSpinVideo.src = primarySrc;
+      centerSpinVideo.currentTime = 0;
+      centerSpinVideo.load();
+      centerSpinVideo.play().catch(() => {});
+    }
+
+    function finishZeroSpinAndStartNextRound() {
+      if (phase !== "SPINNING_ZERO") return;
+      if (centerSpinOverlay) centerSpinOverlay.classList.remove("active");
+      if (centerSpinVideo) {
+        centerSpinVideo.pause();
+        centerSpinVideo.removeAttribute("src");
+        centerSpinVideo.load();
+      }
+
+      window.settleBeachRoulette(pendingWinNumber);
+
+      phase = "BETTING";
+      setBoardLocked(false);
+      bettingCountdown = BETTING_MAX_SECONDS;
+      lastTickMs = Date.now();
+      renderTulaCountdown(bettingCountdown);
+    }
+
+    function enterZeroLockAndCenterVideo() {
+      if (phase === "SPINNING_ZERO") return;
+      phase = "SPINNING_ZERO";
+      bettingCountdown = 0;
+      renderTulaCountdown(0);
+      setBoardLocked(true);
+
+      pendingWinNumber = selectLowestPointsNumber();
+      playCenterClipForNumber(pendingWinNumber);
+    }
+
+    function tickCountdownLoop() {
+      if (phase === "BETTING") {
+        const now = Date.now();
+        if (now - lastTickMs >= 1000) {
+          lastTickMs = now;
+          if (bettingCountdown > 0) {
+            bettingCountdown -= 1;
+            renderTulaCountdown(bettingCountdown);
+          }
+          if (bettingCountdown <= 0) {
+            enterZeroLockAndCenterVideo();
+          }
+        }
+      }
+    }
+
+    if (centerSpinVideo) {
+      centerSpinVideo.addEventListener("error", () => {
+        if (centerSpinVideo.dataset.triedFallback === "1") {
+          finishZeroSpinAndStartNextRound();
+          return;
+        }
+        centerSpinVideo.dataset.triedFallback = "1";
+        centerSpinVideo.src = ROOT_VIDEO_SRC;
+        centerSpinVideo.currentTime = 0;
+        centerSpinVideo.load();
+        centerSpinVideo.play().catch(() => {});
+      });
+
+      centerSpinVideo.addEventListener("ended", () => {
+        finishZeroSpinAndStartNextRound();
+      });
+    }
+
+    function initBaseVideo() {
+      if (!rouletteLiveVideo) return;
+      rouletteLiveVideo.src = ROOT_VIDEO_SRC;
+      rouletteLiveVideo.loop = true;
+      rouletteLiveVideo.load();
+      rouletteLiveVideo.play().catch(() => {});
+    }
 
     homeBtn.addEventListener("click", () => {
       if (typeof window.onNavigateDashboard === "function") {
@@ -1428,7 +1458,7 @@
     });
 
     bettingMain.addEventListener("click", (e) => {
-      if (isBoardLocked) return;
+      if (phase !== "BETTING") return;
       const chipEl = e.target.closest(".chip-circle");
       if (chipEl) {
         document.querySelectorAll(".chip-circle").forEach((c) => c.classList.remove("active"));
@@ -1472,8 +1502,11 @@
     clearBtn.addEventListener("click", clearBets);
 
     buildGrid();
-    initRootVideo();
-    startBettingCountdownLoop();
+    initBaseVideo();
+    bettingCountdown = BETTING_MAX_SECONDS;
+    lastTickMs = Date.now();
+    renderTulaCountdown(bettingCountdown);
+    loopTimerId = setInterval(tickCountdownLoop, 150);
     updateUI();
   </script>
 </body>
