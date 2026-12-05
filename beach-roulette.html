@@ -1027,487 +1027,538 @@
     </footer>
   </div>
 
-  <script type="module">
-    import { getRouletteClipSrc, ROULETTE_FALLBACK_CLIP } from "./roulette-clips.js";
+  <script>
+    (function () {
+      const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+      const DEFAULT_FALLBACK_CLIP = "./roulette-clips/screen-20261204-232112~2.mp4";
+      const BETTING_MAX_SECONDS = 20;
+      const LOCK_SVG_HTML = '<svg class="lock-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4V7z"/></svg>';
 
-    const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
-    const ROOT_VIDEO_SRC = encodeURI(ROULETTE_FALLBACK_CLIP);
-    const BETTING_MAX_SECONDS = 20;
-    const LOCK_SVG_HTML = '<svg class="lock-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4V7z"/></svg>';
-
-    let balance = 0;
-    let exposure = 0;
-    let username = "user";
-
-    let selectedChip = 25;
-    let betSide = "BACK";
-    let activeBets = {};
-    let betStack = [];
-    let lastBets = {};
-    let history = [];
-    let lastNumber = null;
-    let pendingWinNumber = null;
-    let roundCounter = 1001;
-
-    let phase = "BETTING";
-    let bettingCountdown = 20;
-    let lastTickMs = 0;
-    let prevTens = "";
-    let prevOnes = "";
-    let loopTimerId = null;
-
-    const grid3col = document.getElementById("grid3col");
-    const bettingMain = document.getElementById("bettingMain");
-    const centerSpinOverlay = document.getElementById("centerSpinOverlay");
-    const centerSpinVideo = document.getElementById("centerSpinVideo");
-    const balanceVal = document.getElementById("balanceVal");
-    const expVal = document.getElementById("expVal");
-    const userIdText = document.getElementById("userIdText");
-    const placedBetVal = document.getElementById("placedBetVal");
-    const roundIdText = document.getElementById("roundIdText");
-    const lastResultText = document.getElementById("lastResultText");
-    const stat1 = document.getElementById("stat1");
-    const stat2 = document.getElementById("stat2");
-    const sideHistory = document.getElementById("sideHistory");
-    const backBtn = document.getElementById("backBtn");
-    const layBtn = document.getElementById("layBtn");
-    const undoBtn = document.getElementById("undoBtn");
-    const rebetBtn = document.getElementById("rebetBtn");
-    const clearBtn = document.getElementById("clearBtn");
-    const homeBtn = document.getElementById("homeBtn");
-    const searchToggleBtn = document.getElementById("searchToggleBtn");
-    const searchDrawer = document.getElementById("searchDrawer");
-    const searchInput = document.getElementById("searchInput");
-    const searchCloseBtn = document.getElementById("searchCloseBtn");
-    const rouletteLiveVideo = document.getElementById("rouletteLiveVideo");
-    const flapTens = document.getElementById("flapTens");
-    const flapOnes = document.getElementById("flapOnes");
-
-    function attachLockVeils() {
-      document.querySelectorAll("[data-bet]").forEach((el) => {
-        if (el.querySelector(".lock-veil")) return;
-        const veil = document.createElement("span");
-        veil.className = "lock-veil";
-        veil.innerHTML = LOCK_SVG_HTML;
-        el.appendChild(veil);
-      });
-    }
-
-    function animateTulaTile(el, newChar) {
-      if (!el) return;
-      el.textContent = newChar;
-      el.classList.remove("flipping");
-      void el.offsetWidth;
-      el.classList.add("flipping");
-    }
-
-    function renderTulaCountdown(sec) {
-      const clamped = Math.max(0, Math.min(BETTING_MAX_SECONDS, Number(sec) || 0));
-      const str = String(clamped).padStart(2, "0");
-      const nextTens = str[0];
-      const nextOnes = str[1];
-
-      if (prevTens === "" && prevOnes === "") {
-        prevTens = nextTens;
-        prevOnes = nextOnes;
-        if (flapTens) flapTens.textContent = nextTens;
-        if (flapOnes) flapOnes.textContent = nextOnes;
-        return;
-      }
-
-      if (nextTens !== prevTens) {
-        prevTens = nextTens;
-        animateTulaTile(flapTens, nextTens);
-      } else if (flapTens) {
-        flapTens.textContent = nextTens;
-      }
-
-      if (nextOnes !== prevOnes) {
-        prevOnes = nextOnes;
-        animateTulaTile(flapOnes, nextOnes);
-      } else if (flapOnes) {
-        flapOnes.textContent = nextOnes;
-      }
-    }
-
-    function setBoardLocked(locked) {
-      bettingMain.classList.toggle("board-locked", Boolean(locked));
-    }
-
-    function getColor(n) {
-      if (n === 0) return "g";
-      return RED_SET.has(n) ? "r" : "b";
-    }
-
-    function buildGrid() {
-      if (!grid3col) return;
-      grid3col.innerHTML = "";
-      for (let n = 1; n <= 36; n++) {
-        const cell = document.createElement("div");
-        cell.className = `n-cell ${getColor(n)}`;
-        cell.dataset.bet = String(n);
-        cell.textContent = String(n);
-        grid3col.appendChild(cell);
-      }
-      attachLockVeils();
-    }
-
-    function totalStake() {
-      return Object.values(activeBets).reduce((a, b) => a + b, 0);
-    }
-
-    function payoutForNumber(num, betsObj) {
-      let total = 0;
-      const isRed = num !== 0 && RED_SET.has(num);
-      const isBlack = num !== 0 && !RED_SET.has(num);
-      const isEven = num !== 0 && num % 2 === 0;
-      const isOdd = num !== 0 && num % 2 === 1;
-      const isCol1 = num !== 0 && num % 3 === 1;
-      const isCol2 = num !== 0 && num % 3 === 2;
-      const isCol3 = num !== 0 && num % 3 === 0;
-
-      for (const [key, stake] of Object.entries(betsObj)) {
-        if (key === String(num)) total += stake * 36;
-        else if (key === "RED" && isRed) total += stake * 2;
-        else if (key === "BLACK" && isBlack) total += stake * 2;
-        else if (key === "EVEN" && isEven) total += stake * 2;
-        else if (key === "ODD" && isOdd) total += stake * 2;
-        else if (key === "LOW" && num >= 1 && num <= 18) total += stake * 2;
-        else if (key === "HIGH" && num >= 19 && num <= 36) total += stake * 2;
-        else if (key === "D1" && num >= 1 && num <= 12) total += stake * 3;
-        else if (key === "D2" && num >= 13 && num <= 24) total += stake * 3;
-        else if (key === "D3" && num >= 25 && num <= 36) total += stake * 3;
-        else if (key === "COL1" && isCol1) total += stake * 3;
-        else if (key === "COL2" && isCol2) total += stake * 3;
-        else if (key === "COL3" && isCol3) total += stake * 3;
-      }
-      return total;
-    }
-
-    function selectLowestPointsNumber() {
-      let minExposure = Infinity;
-      let candidates = [];
-
-      for (let n = 0; n <= 36; n++) {
-        const exp = payoutForNumber(n, activeBets);
-        if (exp < minExposure) {
-          minExposure = exp;
-          candidates = [n];
-        } else if (exp === minExposure) {
-          candidates.push(n);
-        }
-      }
-
-      if (candidates.length > 1 && lastNumber !== null) {
-        const filtered = candidates.filter((n) => n !== lastNumber);
-        if (filtered.length > 0) candidates = filtered;
-      }
-
-      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
-      lastNumber = chosen;
-      return chosen;
-    }
-
-    function renderHistory() {
-      sideHistory.innerHTML = "";
-      history.slice(-12).forEach((n) => {
-        const ball = document.createElement("div");
-        ball.className = `hist-ball ${getColor(n)}`;
-        ball.textContent = String(n).padStart(2, "0");
-        sideHistory.appendChild(ball);
-      });
-
-      const recent = history.slice(-2);
-      if (recent.length >= 1) {
-        const n1 = recent[recent.length - 1];
-        stat1.textContent = String(n1);
-        stat1.className = `stat-num ${getColor(n1)}`;
-      }
-      if (recent.length >= 2) {
-        const n2 = recent[recent.length - 2];
-        stat2.textContent = String(n2);
-        stat2.className = `stat-num ${getColor(n2)}`;
-      }
-    }
-
-    function updateUI() {
-      const stake = totalStake();
-      balanceVal.textContent = String(balance);
-      expVal.textContent = String(exposure || stake);
-      userIdText.textContent = username;
-      placedBetVal.textContent = String(stake);
-      roundIdText.textContent = `Round ID: ${roundCounter}`;
-
-      document.querySelectorAll("[data-bet]").forEach((el) => {
-        const k = el.dataset.bet;
-        const old = el.querySelector(".bet-chip-badge");
-        if (old) old.remove();
-
-        const amt = activeBets[k] || 0;
-        if (amt > 0) {
-          const badge = document.createElement("span");
-          badge.className = "bet-chip-badge";
-          badge.textContent = amt >= 1000 ? `${(amt / 1000).toFixed(1)}k` : String(amt);
-          el.appendChild(badge);
-        }
-      });
-    }
-
-    function placeBet(key) {
-      if (phase !== "BETTING") return;
-      if (balance < selectedChip) return;
-      balance -= selectedChip;
-      exposure += selectedChip;
-      activeBets[key] = (activeBets[key] || 0) + selectedChip;
-      betStack.push({ key, amt: selectedChip });
-      updateUI();
-    }
-
-    function undoBet() {
-      if (phase !== "BETTING") return;
-      const last = betStack.pop();
-      if (!last) return;
-      const cur = activeBets[last.key] || 0;
-      const take = Math.min(cur, last.amt);
-      if (cur - take <= 0) delete activeBets[last.key];
-      else activeBets[last.key] = cur - take;
-      balance += take;
-      exposure = Math.max(0, exposure - take);
-      updateUI();
-    }
-
-    function clearBets() {
-      if (phase !== "BETTING") return;
-      const stake = totalStake();
-      balance += stake;
-      exposure = Math.max(0, exposure - stake);
-      activeBets = {};
-      betStack = [];
-      updateUI();
-    }
-
-    function rebet() {
-      if (phase !== "BETTING") return;
-      const keys = Object.keys(lastBets);
-      if (!keys.length) return;
-      const needed = Object.values(lastBets).reduce((a, b) => a + b, 0);
-      if (balance + totalStake() < needed) return;
-      clearBets();
-      for (const k of keys) {
-        const amt = lastBets[k];
-        balance -= amt;
-        exposure += amt;
-        activeBets[k] = amt;
-        betStack.push({ key: k, amt });
-      }
-      updateUI();
-    }
-
-    window.setExchangeUser = function setExchangeUser(payload = {}) {
-      if (typeof payload.balance === "number") balance = payload.balance;
-      if (typeof payload.exposure === "number") exposure = payload.exposure;
-      if (typeof payload.username === "string" && payload.username.trim()) {
-        username = payload.username.trim();
-      }
-      updateUI();
-    };
-
-    window.addEventListener("message", (event) => {
-      const data = event.data;
-      if (data && typeof data === "object" && (data.type === "EXCHANGE_USER" || "balance" in data || "username" in data)) {
-        window.setExchangeUser(data);
-      }
-    });
-
-    window.settleBeachRoulette = function settleBeachRoulette(forcedNum = null) {
-      document.querySelectorAll("[data-bet]").forEach((el) => el.classList.remove("win-mark"));
-
-      const winNum = typeof forcedNum === "number"
-        ? forcedNum
-        : (typeof pendingWinNumber === "number" ? pendingWinNumber : selectLowestPointsNumber());
-
-      const payout = payoutForNumber(winNum, activeBets);
-      balance += payout;
-      exposure = 0;
-
-      lastResultText.textContent = payout > 0 ? `Last Result: ${winNum} (+${payout})` : `Last Result: ${winNum}`;
-      history.push(winNum);
-      renderHistory();
-
-      document.querySelectorAll(`[data-bet="${winNum}"]`).forEach((el) => {
-        el.classList.add("win-mark");
-      });
-
-      if (totalStake() > 0) {
-        lastBets = { ...activeBets };
-      }
-      activeBets = {};
-      betStack = [];
-      pendingWinNumber = null;
-      roundCounter++;
-      updateUI();
-      return winNum;
-    };
-
-    function playCenterClipForNumber(num) {
-      if (!centerSpinOverlay || !centerSpinVideo) return;
-      const primarySrc = encodeURI(getRouletteClipSrc(num));
-      centerSpinOverlay.classList.add("active");
-      centerSpinVideo.dataset.triedFallback = "0";
-      centerSpinVideo.src = primarySrc;
-      centerSpinVideo.currentTime = 0;
-      centerSpinVideo.load();
-      centerSpinVideo.play().catch(() => {});
-    }
-
-    function finishZeroSpinAndStartNextRound() {
-      if (phase !== "SPINNING_ZERO") return;
-      if (centerSpinOverlay) centerSpinOverlay.classList.remove("active");
-      if (centerSpinVideo) {
-        centerSpinVideo.pause();
-        centerSpinVideo.removeAttribute("src");
-        centerSpinVideo.load();
-      }
-
-      window.settleBeachRoulette(pendingWinNumber);
-
-      phase = "BETTING";
-      setBoardLocked(false);
-      bettingCountdown = BETTING_MAX_SECONDS;
-      lastTickMs = Date.now();
-      renderTulaCountdown(bettingCountdown);
-    }
-
-    function enterZeroLockAndCenterVideo() {
-      if (phase === "SPINNING_ZERO") return;
-      phase = "SPINNING_ZERO";
-      bettingCountdown = 0;
-      renderTulaCountdown(0);
-      setBoardLocked(true);
-
-      pendingWinNumber = selectLowestPointsNumber();
-      playCenterClipForNumber(pendingWinNumber);
-    }
-
-    function tickCountdownLoop() {
-      if (phase === "BETTING") {
-        const now = Date.now();
-        if (now - lastTickMs >= 1000) {
-          lastTickMs = now;
-          if (bettingCountdown > 0) {
-            bettingCountdown -= 1;
-            renderTulaCountdown(bettingCountdown);
+      let clipConfig = {
+        fallbackClip: DEFAULT_FALLBACK_CLIP,
+        getClipSrc(num) {
+          const n = Number(num);
+          if (Number.isInteger(n) && n >= 0 && n <= 36) {
+            return `./roulette-clips/${n}.mp4`;
           }
-          if (bettingCountdown <= 0) {
-            enterZeroLockAndCenterVideo();
-          }
+          return this.fallbackClip;
         }
-      }
-    }
+      };
 
-    if (centerSpinVideo) {
-      centerSpinVideo.addEventListener("error", () => {
-        if (centerSpinVideo.dataset.triedFallback === "1") {
-          finishZeroSpinAndStartNextRound();
+      function getPrimaryVideoSrc() {
+        return encodeURI(clipConfig.fallbackClip || DEFAULT_FALLBACK_CLIP);
+      }
+
+      let balance = 0;
+      let exposure = 0;
+      let username = "user";
+
+      let selectedChip = 25;
+      let betSide = "BACK";
+      let activeBets = {};
+      let betStack = [];
+      let lastBets = {};
+      let history = [];
+      let lastNumber = null;
+      let pendingWinNumber = null;
+      let roundCounter = 1001;
+
+      let phase = "BETTING";
+      let bettingCountdown = 20;
+      let lastTickMs = 0;
+      let prevTens = "";
+      let prevOnes = "";
+
+      const grid3col = document.getElementById("grid3col");
+      const bettingMain = document.getElementById("bettingMain");
+      const centerSpinOverlay = document.getElementById("centerSpinOverlay");
+      const centerSpinVideo = document.getElementById("centerSpinVideo");
+      const balanceVal = document.getElementById("balanceVal");
+      const expVal = document.getElementById("expVal");
+      const userIdText = document.getElementById("userIdText");
+      const placedBetVal = document.getElementById("placedBetVal");
+      const roundIdText = document.getElementById("roundIdText");
+      const lastResultText = document.getElementById("lastResultText");
+      const stat1 = document.getElementById("stat1");
+      const stat2 = document.getElementById("stat2");
+      const sideHistory = document.getElementById("sideHistory");
+      const backBtn = document.getElementById("backBtn");
+      const layBtn = document.getElementById("layBtn");
+      const undoBtn = document.getElementById("undoBtn");
+      const rebetBtn = document.getElementById("rebetBtn");
+      const clearBtn = document.getElementById("clearBtn");
+      const homeBtn = document.getElementById("homeBtn");
+      const searchToggleBtn = document.getElementById("searchToggleBtn");
+      const searchDrawer = document.getElementById("searchDrawer");
+      const searchInput = document.getElementById("searchInput");
+      const searchCloseBtn = document.getElementById("searchCloseBtn");
+      const rouletteLiveVideo = document.getElementById("rouletteLiveVideo");
+      const flapTens = document.getElementById("flapTens");
+      const flapOnes = document.getElementById("flapOnes");
+
+      function attachLockVeils() {
+        document.querySelectorAll("[data-bet]").forEach((el) => {
+          if (el.querySelector(".lock-veil")) return;
+          const veil = document.createElement("span");
+          veil.className = "lock-veil";
+          veil.innerHTML = LOCK_SVG_HTML;
+          el.appendChild(veil);
+        });
+      }
+
+      function animateTulaTile(el, newChar) {
+        if (!el) return;
+        el.textContent = newChar;
+        el.classList.remove("flipping");
+        void el.offsetWidth;
+        el.classList.add("flipping");
+      }
+
+      function renderTulaCountdown(sec) {
+        const clamped = Math.max(0, Math.min(BETTING_MAX_SECONDS, Number(sec) || 0));
+        const str = String(clamped).padStart(2, "0");
+        const nextTens = str[0];
+        const nextOnes = str[1];
+
+        if (prevTens === "" && prevOnes === "") {
+          prevTens = nextTens;
+          prevOnes = nextOnes;
+          if (flapTens) flapTens.textContent = nextTens;
+          if (flapOnes) flapOnes.textContent = nextOnes;
           return;
         }
-        centerSpinVideo.dataset.triedFallback = "1";
-        centerSpinVideo.src = ROOT_VIDEO_SRC;
+
+        if (nextTens !== prevTens) {
+          prevTens = nextTens;
+          animateTulaTile(flapTens, nextTens);
+        } else if (flapTens) {
+          flapTens.textContent = nextTens;
+        }
+
+        if (nextOnes !== prevOnes) {
+          prevOnes = nextOnes;
+          animateTulaTile(flapOnes, nextOnes);
+        } else if (flapOnes) {
+          flapOnes.textContent = nextOnes;
+        }
+      }
+
+      function setBoardLocked(locked) {
+        if (bettingMain) {
+          bettingMain.classList.toggle("board-locked", Boolean(locked));
+        }
+      }
+
+      function getColor(n) {
+        if (n === 0) return "g";
+        return RED_SET.has(n) ? "r" : "b";
+      }
+
+      function buildGrid() {
+        if (!grid3col) return;
+        grid3col.innerHTML = "";
+        for (let n = 1; n <= 36; n++) {
+          const cell = document.createElement("div");
+          cell.className = `n-cell ${getColor(n)}`;
+          cell.dataset.bet = String(n);
+          cell.textContent = String(n);
+          grid3col.appendChild(cell);
+        }
+        attachLockVeils();
+      }
+
+      function totalStake() {
+        return Object.values(activeBets).reduce((a, b) => a + b, 0);
+      }
+
+      function payoutForNumber(num, betsObj) {
+        let total = 0;
+        const isRed = num !== 0 && RED_SET.has(num);
+        const isBlack = num !== 0 && !RED_SET.has(num);
+        const isEven = num !== 0 && num % 2 === 0;
+        const isOdd = num !== 0 && num % 2 === 1;
+        const isCol1 = num !== 0 && num % 3 === 1;
+        const isCol2 = num !== 0 && num % 3 === 2;
+        const isCol3 = num !== 0 && num % 3 === 0;
+
+        for (const [key, stake] of Object.entries(betsObj)) {
+          if (key === String(num)) total += stake * 36;
+          else if (key === "RED" && isRed) total += stake * 2;
+          else if (key === "BLACK" && isBlack) total += stake * 2;
+          else if (key === "EVEN" && isEven) total += stake * 2;
+          else if (key === "ODD" && isOdd) total += stake * 2;
+          else if (key === "LOW" && num >= 1 && num <= 18) total += stake * 2;
+          else if (key === "HIGH" && num >= 19 && num <= 36) total += stake * 2;
+          else if (key === "D1" && num >= 1 && num <= 12) total += stake * 3;
+          else if (key === "D2" && num >= 13 && num <= 24) total += stake * 3;
+          else if (key === "D3" && num >= 25 && num <= 36) total += stake * 3;
+          else if (key === "COL1" && isCol1) total += stake * 3;
+          else if (key === "COL2" && isCol2) total += stake * 3;
+          else if (key === "COL3" && isCol3) total += stake * 3;
+        }
+        return total;
+      }
+
+      function selectLowestPointsNumber() {
+        let minExposure = Infinity;
+        let candidates = [];
+
+        for (let n = 0; n <= 36; n++) {
+          const exp = payoutForNumber(n, activeBets);
+          if (exp < minExposure) {
+            minExposure = exp;
+            candidates = [n];
+          } else if (exp === minExposure) {
+            candidates.push(n);
+          }
+        }
+
+        if (candidates.length > 1 && lastNumber !== null) {
+          const filtered = candidates.filter((n) => n !== lastNumber);
+          if (filtered.length > 0) candidates = filtered;
+        }
+
+        const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+        lastNumber = chosen;
+        return chosen;
+      }
+
+      function renderHistory() {
+        if (!sideHistory) return;
+        sideHistory.innerHTML = "";
+        history.slice(-12).forEach((n) => {
+          const ball = document.createElement("div");
+          ball.className = `hist-ball ${getColor(n)}`;
+          ball.textContent = String(n).padStart(2, "0");
+          sideHistory.appendChild(ball);
+        });
+
+        const recent = history.slice(-2);
+        if (recent.length >= 1 && stat1) {
+          const n1 = recent[recent.length - 1];
+          stat1.textContent = String(n1);
+          stat1.className = `stat-num ${getColor(n1)}`;
+        }
+        if (recent.length >= 2 && stat2) {
+          const n2 = recent[recent.length - 2];
+          stat2.textContent = String(n2);
+          stat2.className = `stat-num ${getColor(n2)}`;
+        }
+      }
+
+      function updateUI() {
+        const stake = totalStake();
+        if (balanceVal) balanceVal.textContent = String(balance);
+        if (expVal) expVal.textContent = String(exposure || stake);
+        if (userIdText) userIdText.textContent = username;
+        if (placedBetVal) placedBetVal.textContent = String(stake);
+        if (roundIdText) roundIdText.textContent = `Round ID: ${roundCounter}`;
+
+        document.querySelectorAll("[data-bet]").forEach((el) => {
+          const k = el.dataset.bet;
+          const old = el.querySelector(".bet-chip-badge");
+          if (old) old.remove();
+
+          const amt = activeBets[k] || 0;
+          if (amt > 0) {
+            const badge = document.createElement("span");
+            badge.className = "bet-chip-badge";
+            badge.textContent = amt >= 1000 ? `${(amt / 1000).toFixed(1)}k` : String(amt);
+            el.appendChild(badge);
+          }
+        });
+      }
+
+      function placeBet(key) {
+        if (phase !== "BETTING") return;
+        if (balance < selectedChip) return;
+        balance -= selectedChip;
+        exposure += selectedChip;
+        activeBets[key] = (activeBets[key] || 0) + selectedChip;
+        betStack.push({ key, amt: selectedChip });
+        updateUI();
+      }
+
+      function undoBet() {
+        if (phase !== "BETTING") return;
+        const last = betStack.pop();
+        if (!last) return;
+        const cur = activeBets[last.key] || 0;
+        const take = Math.min(cur, last.amt);
+        if (cur - take <= 0) delete activeBets[last.key];
+        else activeBets[last.key] = cur - take;
+        balance += take;
+        exposure = Math.max(0, exposure - take);
+        updateUI();
+      }
+
+      function clearBets() {
+        if (phase !== "BETTING") return;
+        const stake = totalStake();
+        balance += stake;
+        exposure = Math.max(0, exposure - stake);
+        activeBets = {};
+        betStack = [];
+        updateUI();
+      }
+
+      function rebet() {
+        if (phase !== "BETTING") return;
+        const keys = Object.keys(lastBets);
+        if (!keys.length) return;
+        const needed = Object.values(lastBets).reduce((a, b) => a + b, 0);
+        if (balance + totalStake() < needed) return;
+        clearBets();
+        for (const k of keys) {
+          const amt = lastBets[k];
+          balance -= amt;
+          exposure += amt;
+          activeBets[k] = amt;
+          betStack.push({ key: k, amt });
+        }
+        updateUI();
+      }
+
+      window.setExchangeUser = function setExchangeUser(payload = {}) {
+        if (typeof payload.balance === "number") balance = payload.balance;
+        if (typeof payload.exposure === "number") exposure = payload.exposure;
+        if (typeof payload.username === "string" && payload.username.trim()) {
+          username = payload.username.trim();
+        }
+        updateUI();
+      };
+
+      window.addEventListener("message", (event) => {
+        const data = event.data;
+        if (data && typeof data === "object" && (data.type === "EXCHANGE_USER" || "balance" in data || "username" in data)) {
+          window.setExchangeUser(data);
+        }
+      });
+
+      window.settleBeachRoulette = function settleBeachRoulette(forcedNum = null) {
+        document.querySelectorAll("[data-bet]").forEach((el) => el.classList.remove("win-mark"));
+
+        const winNum = typeof forcedNum === "number"
+          ? forcedNum
+          : (typeof pendingWinNumber === "number" ? pendingWinNumber : selectLowestPointsNumber());
+
+        const payout = payoutForNumber(winNum, activeBets);
+        balance += payout;
+        exposure = 0;
+
+        if (lastResultText) {
+          lastResultText.textContent = payout > 0 ? `Last Result: ${winNum} (+${payout})` : `Last Result: ${winNum}`;
+        }
+        history.push(winNum);
+        renderHistory();
+
+        document.querySelectorAll(`[data-bet="${winNum}"]`).forEach((el) => {
+          el.classList.add("win-mark");
+        });
+
+        if (totalStake() > 0) {
+          lastBets = { ...activeBets };
+        }
+        activeBets = {};
+        betStack = [];
+        pendingWinNumber = null;
+        roundCounter++;
+        updateUI();
+        return winNum;
+      };
+
+      function playCenterClipForNumber(num) {
+        if (!centerSpinOverlay || !centerSpinVideo) return;
+        const primarySrc = encodeURI(clipConfig.getClipSrc(num));
+        centerSpinOverlay.classList.add("active");
+        centerSpinVideo.muted = true;
+        centerSpinVideo.dataset.triedFallback = "0";
+        centerSpinVideo.src = primarySrc;
         centerSpinVideo.currentTime = 0;
         centerSpinVideo.load();
         centerSpinVideo.play().catch(() => {});
-      });
-
-      centerSpinVideo.addEventListener("ended", () => {
-        finishZeroSpinAndStartNextRound();
-      });
-    }
-
-    function initBaseVideo() {
-      if (!rouletteLiveVideo) return;
-      rouletteLiveVideo.src = ROOT_VIDEO_SRC;
-      rouletteLiveVideo.loop = true;
-      rouletteLiveVideo.load();
-      rouletteLiveVideo.play().catch(() => {});
-    }
-
-    homeBtn.addEventListener("click", () => {
-      if (typeof window.onNavigateDashboard === "function") {
-        window.onNavigateDashboard();
-        return;
-      }
-      if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: "NAVIGATE_DASHBOARD" }, "*");
-      }
-      if (window.location.pathname !== "/dashboard") {
-        window.location.href = "/dashboard";
-      }
-    });
-
-    searchToggleBtn.addEventListener("click", () => {
-      searchDrawer.classList.toggle("open");
-      if (searchDrawer.classList.contains("open")) {
-        setTimeout(() => searchInput.focus(), 40);
-      }
-    });
-
-    searchCloseBtn.addEventListener("click", () => {
-      searchInput.value = "";
-      searchInput.dispatchEvent(new Event("input"));
-      searchDrawer.classList.remove("open");
-    });
-
-    bettingMain.addEventListener("click", (e) => {
-      if (phase !== "BETTING") return;
-      const chipEl = e.target.closest(".chip-circle");
-      if (chipEl) {
-        document.querySelectorAll(".chip-circle").forEach((c) => c.classList.remove("active"));
-        chipEl.classList.add("active");
-        selectedChip = Number(chipEl.dataset.chip);
-        return;
       }
 
-      const betEl = e.target.closest("[data-bet]");
-      if (betEl && betEl.dataset.bet !== undefined) {
-        placeBet(betEl.dataset.bet);
-      }
-    });
-
-    backBtn.addEventListener("click", () => {
-      betSide = "BACK";
-      backBtn.classList.add("active");
-      layBtn.classList.remove("active");
-    });
-
-    layBtn.addEventListener("click", () => {
-      betSide = "LAY";
-      layBtn.classList.add("active");
-      backBtn.classList.remove("active");
-    });
-
-    searchInput.addEventListener("input", () => {
-      const q = searchInput.value.trim().toLowerCase();
-      document.querySelectorAll("[data-bet]").forEach((el) => {
-        if (!q) {
-          el.style.opacity = "";
-          return;
+      function finishZeroSpinAndStartNextRound() {
+        if (phase !== "SPINNING_ZERO") return;
+        if (centerSpinOverlay) centerSpinOverlay.classList.remove("active");
+        if (centerSpinVideo) {
+          centerSpinVideo.pause();
+          centerSpinVideo.removeAttribute("src");
+          centerSpinVideo.load();
         }
-        const match = el.dataset.bet.toLowerCase().includes(q) || el.textContent.toLowerCase().includes(q);
-        el.style.opacity = match ? "1" : "0.35";
-      });
-    });
 
-    undoBtn.addEventListener("click", undoBet);
-    rebetBtn.addEventListener("click", rebet);
-    clearBtn.addEventListener("click", clearBets);
+        window.settleBeachRoulette(pendingWinNumber);
 
-    buildGrid();
-    initBaseVideo();
-    bettingCountdown = BETTING_MAX_SECONDS;
-    lastTickMs = Date.now();
-    renderTulaCountdown(bettingCountdown);
-    loopTimerId = setInterval(tickCountdownLoop, 150);
-    updateUI();
+        phase = "BETTING";
+        setBoardLocked(false);
+        bettingCountdown = BETTING_MAX_SECONDS;
+        lastTickMs = Date.now();
+        renderTulaCountdown(bettingCountdown);
+      }
+
+      function enterZeroLockAndCenterVideo() {
+        if (phase === "SPINNING_ZERO") return;
+        phase = "SPINNING_ZERO";
+        bettingCountdown = 0;
+        renderTulaCountdown(0);
+        setBoardLocked(true);
+
+        pendingWinNumber = selectLowestPointsNumber();
+        playCenterClipForNumber(pendingWinNumber);
+      }
+
+      function tickCountdownLoop() {
+        if (phase === "BETTING") {
+          const now = Date.now();
+          if (now - lastTickMs >= 1000) {
+            lastTickMs = now;
+            if (bettingCountdown > 0) {
+              bettingCountdown -= 1;
+              renderTulaCountdown(bettingCountdown);
+            }
+            if (bettingCountdown <= 0) {
+              enterZeroLockAndCenterVideo();
+            }
+          }
+        }
+      }
+
+      if (centerSpinVideo) {
+        centerSpinVideo.addEventListener("error", () => {
+          if (centerSpinVideo.dataset.triedFallback === "1") {
+            finishZeroSpinAndStartNextRound();
+            return;
+          }
+          centerSpinVideo.dataset.triedFallback = "1";
+          centerSpinVideo.src = getPrimaryVideoSrc();
+          centerSpinVideo.currentTime = 0;
+          centerSpinVideo.load();
+          centerSpinVideo.play().catch(() => {});
+        });
+
+        centerSpinVideo.addEventListener("ended", () => {
+          finishZeroSpinAndStartNextRound();
+        });
+      }
+
+      function initBaseVideo() {
+        if (!rouletteLiveVideo) return;
+        rouletteLiveVideo.muted = true;
+        rouletteLiveVideo.loop = true;
+        rouletteLiveVideo.src = getPrimaryVideoSrc();
+        rouletteLiveVideo.load();
+        const tryPlay = () => rouletteLiveVideo.play().catch(() => {});
+        tryPlay();
+        document.addEventListener("touchstart", tryPlay, { once: true, passive: true });
+      }
+
+      if (homeBtn) {
+        homeBtn.addEventListener("click", () => {
+          if (typeof window.onNavigateDashboard === "function") {
+            window.onNavigateDashboard();
+            return;
+          }
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: "NAVIGATE_DASHBOARD" }, "*");
+          }
+          if (window.location.pathname !== "/dashboard") {
+            window.location.href = "/dashboard";
+          }
+        });
+      }
+
+      if (searchToggleBtn && searchDrawer && searchInput) {
+        searchToggleBtn.addEventListener("click", () => {
+          searchDrawer.classList.toggle("open");
+          if (searchDrawer.classList.contains("open")) {
+            setTimeout(() => searchInput.focus(), 40);
+          }
+        });
+      }
+
+      if (searchCloseBtn && searchDrawer && searchInput) {
+        searchCloseBtn.addEventListener("click", () => {
+          searchInput.value = "";
+          searchInput.dispatchEvent(new Event("input"));
+          searchDrawer.classList.remove("open");
+        });
+      }
+
+      if (bettingMain) {
+        bettingMain.addEventListener("click", (e) => {
+          if (phase !== "BETTING") return;
+          const chipEl = e.target.closest(".chip-circle");
+          if (chipEl) {
+            document.querySelectorAll(".chip-circle").forEach((c) => c.classList.remove("active"));
+            chipEl.classList.add("active");
+            selectedChip = Number(chipEl.dataset.chip);
+            return;
+          }
+
+          const betEl = e.target.closest("[data-bet]");
+          if (betEl && betEl.dataset.bet !== undefined) {
+            placeBet(betEl.dataset.bet);
+          }
+        });
+      }
+
+      if (backBtn && layBtn) {
+        backBtn.addEventListener("click", () => {
+          betSide = "BACK";
+          backBtn.classList.add("active");
+          layBtn.classList.remove("active");
+        });
+
+        layBtn.addEventListener("click", () => {
+          betSide = "LAY";
+          layBtn.classList.add("active");
+          backBtn.classList.remove("active");
+        });
+      }
+
+      if (searchInput) {
+        searchInput.addEventListener("input", () => {
+          const q = searchInput.value.trim().toLowerCase();
+          document.querySelectorAll("[data-bet]").forEach((el) => {
+            if (!q) {
+              el.style.opacity = "";
+              return;
+            }
+            const match = el.dataset.bet.toLowerCase().includes(q) || el.textContent.toLowerCase().includes(q);
+            el.style.opacity = match ? "1" : "0.35";
+          });
+        });
+      }
+
+      if (undoBtn) undoBtn.addEventListener("click", undoBet);
+      if (rebetBtn) rebetBtn.addEventListener("click", rebet);
+      if (clearBtn) clearBtn.addEventListener("click", clearBets);
+
+      buildGrid();
+      initBaseVideo();
+      bettingCountdown = BETTING_MAX_SECONDS;
+      lastTickMs = Date.now();
+      renderTulaCountdown(bettingCountdown);
+      setInterval(tickCountdownLoop, 150);
+      updateUI();
+
+      import("./roulette-clips.js")
+        .then((mod) => {
+          if (mod && typeof mod.getRouletteClipSrc === "function") {
+            clipConfig = {
+              fallbackClip: mod.ROULETTE_FALLBACK_CLIP || DEFAULT_FALLBACK_CLIP,
+              getClipSrc: mod.getRouletteClipSrc
+            };
+            if (rouletteLiveVideo && rouletteLiveVideo.src !== getPrimaryVideoSrc()) {
+              rouletteLiveVideo.src = getPrimaryVideoSrc();
+              rouletteLiveVideo.load();
+              rouletteLiveVideo.play().catch(() => {});
+            }
+          }
+        })
+        .catch(() => {});
+    })();
   </script>
 </body>
 </html>
