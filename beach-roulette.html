@@ -345,66 +345,80 @@
     .left-column-wrap {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 5px;
     }
 
-    .page-flip-countdown {
+    /* Calendar Page Turning Countdown just under STATISTICS */
+    .calendar-flip-wrap {
       display: inline-flex;
       align-items: center;
-      gap: 3px;
-      perspective: 260px;
+      perspective: 340px;
       padding-left: 1px;
     }
 
-    .flip-leaf {
+    .cal-page-card {
       position: relative;
-      min-width: 22px;
-      height: 24px;
-      padding: 0 4px;
-      border-radius: 3px;
-      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 49%, #0369a1 51%, #075985 100%);
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-      font-size: 12px;
-      font-weight: 900;
-      display: inline-grid;
-      place-items: center;
+      min-width: 44px;
+      border-radius: 4px;
+      background: #f8fafc;
+      color: #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      box-shadow:
+        0 2px 0 #cbd5e1,
+        0 4px 8px rgba(0, 0, 0, 0.55);
+      transform-origin: top center;
       transform-style: preserve-3d;
       overflow: hidden;
     }
 
-    .flip-leaf::after {
-      content: "";
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 50%;
-      height: 1px;
-      background: rgba(2, 12, 20, 0.55);
-      pointer-events: none;
+    /* Calendar top binding strip (like a real desk/wall calendar header) */
+    .cal-top-strip {
+      height: 7px;
+      background: #dc2626;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 0 5px;
     }
 
-    .flip-leaf.turning {
-      animation: pageTurn 0.42s cubic-bezier(0.35, 0.85, 0.35, 1);
+    .cal-ring-hole {
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: #081826;
     }
 
-    @keyframes pageTurn {
+    .cal-num-body {
+      padding: 2px 7px 3px;
+      font-size: 13px;
+      font-weight: 900;
+      line-height: 1.15;
+      text-align: center;
+      letter-spacing: 0.4px;
+      color: #0f172a;
+      background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
+    }
+
+    .cal-page-card.turning {
+      animation: calendarPageTurn 0.46s cubic-bezier(0.22, 0.8, 0.36, 1);
+    }
+
+    @keyframes calendarPageTurn {
       0% {
-        transform: rotateX(0deg) scale(1);
-        filter: brightness(1);
+        transform: rotateX(0deg);
+        box-shadow: 0 2px 0 #cbd5e1, 0 4px 8px rgba(0, 0, 0, 0.55);
       }
       45% {
-        transform: rotateX(-78deg) scale(0.96);
-        filter: brightness(1.22);
+        transform: rotateX(-96deg);
+        box-shadow: 0 12px 16px rgba(0, 0, 0, 0.65);
       }
       55% {
-        transform: rotateX(72deg) scale(0.97);
-        filter: brightness(0.9);
+        transform: rotateX(68deg);
+        box-shadow: 0 6px 10px rgba(0, 0, 0, 0.45);
       }
       100% {
-        transform: rotateX(0deg) scale(1);
-        filter: brightness(1);
+        transform: rotateX(0deg);
+        box-shadow: 0 2px 0 #cbd5e1, 0 4px 8px rgba(0, 0, 0, 0.55);
       }
     }
 
@@ -863,9 +877,15 @@
 
     <div class="betting-main" id="bettingMain">
       <div class="left-column-wrap">
-        <div class="page-flip-countdown" id="pageFlipCountdown" title="Global Synced Betting Time (20s to 0s)">
-          <span class="flip-leaf" id="flipTens">2</span>
-          <span class="flip-leaf" id="flipOnes">0</span>
+        <!-- Calendar Page Turning Countdown just under STATISTICS -->
+        <div class="calendar-flip-wrap" id="calendarFlipWrap" title="Betting Time (20s to 0s)">
+          <div class="cal-page-card" id="calPageCard">
+            <div class="cal-top-strip">
+              <span class="cal-ring-hole"></span>
+              <span class="cal-ring-hole"></span>
+            </div>
+            <div class="cal-num-body" id="calNumBody">20</div>
+          </div>
         </div>
 
         <div class="left-zones">
@@ -975,8 +995,7 @@
     let roundCounter = 1001;
 
     let bettingCountdown = null;
-    let prevTens = "";
-    let prevOnes = "";
+    let prevCalText = "";
     let syncTimerId = null;
     let initialSeekDone = false;
 
@@ -1002,43 +1021,33 @@
     const searchInput = document.getElementById("searchInput");
     const searchCloseBtn = document.getElementById("searchCloseBtn");
     const rouletteLiveVideo = document.getElementById("rouletteLiveVideo");
-    const flipTens = document.getElementById("flipTens");
-    const flipOnes = document.getElementById("flipOnes");
+    const calPageCard = document.getElementById("calPageCard");
+    const calNumBody = document.getElementById("calNumBody");
 
-    function animateLeafFlip(el, newChar) {
-      if (!el) return;
-      el.textContent = newChar;
-      el.classList.remove("turning");
-      void el.offsetWidth;
-      el.classList.add("turning");
+    function triggerCalendarTurn(nextText) {
+      if (!calPageCard || !calNumBody) return;
+      calNumBody.textContent = nextText;
+      calPageCard.classList.remove("turning");
+      void calPageCard.offsetWidth;
+      calPageCard.classList.add("turning");
     }
 
-    function renderFlipCountdown(sec) {
+    function renderCalendarCountdown(sec) {
+      if (!calNumBody) return;
       const clamped = Math.max(0, Math.min(BETTING_MAX_SECONDS, Number(sec) || 0));
-      const str = String(clamped).padStart(2, "0");
-      const nextTens = str[0];
-      const nextOnes = str[1];
+      const nextText = String(clamped).padStart(2, "0");
 
-      if (prevTens === "" && prevOnes === "") {
-        prevTens = nextTens;
-        prevOnes = nextOnes;
-        if (flipTens) flipTens.textContent = nextTens;
-        if (flipOnes) flipOnes.textContent = nextOnes;
+      if (prevCalText === "") {
+        prevCalText = nextText;
+        calNumBody.textContent = nextText;
         return;
       }
 
-      if (nextTens !== prevTens) {
-        prevTens = nextTens;
-        animateLeafFlip(flipTens, nextTens);
-      } else if (flipTens) {
-        flipTens.textContent = nextTens;
-      }
-
-      if (nextOnes !== prevOnes) {
-        prevOnes = nextOnes;
-        animateLeafFlip(flipOnes, nextOnes);
-      } else if (flipOnes) {
-        flipOnes.textContent = nextOnes;
+      if (nextText !== prevCalText) {
+        prevCalText = nextText;
+        triggerCalendarTurn(nextText);
+      } else {
+        calNumBody.textContent = nextText;
       }
     }
 
@@ -1048,14 +1057,12 @@
       return typeof d === "number" && Number.isFinite(d) && d > 0 ? d : 0;
     }
 
-    // Shared global UTC cycle across ALL phones/devices so opening or going back never resets to 20
     function getGlobalCycleState(durationSec) {
       const effectiveDuration = durationSec > 0 ? durationSec : BETTING_MAX_SECONDS;
       const cycleMs = Math.max(1000, Math.round(effectiveDuration * 1000));
       const nowMs = Date.now();
       const elapsedSec = (nowMs % cycleMs) / 1000;
       const remainingRatio = Math.max(0, Math.min(1, 1 - elapsedSec / effectiveDuration));
-      // Runs 20 -> 0 all the way until exact end of video
       const countdownVal = Math.max(
         0,
         Math.min(BETTING_MAX_SECONDS, Math.floor(remainingRatio * (BETTING_MAX_SECONDS + 0.999)))
@@ -1069,7 +1076,6 @@
 
       if (duration > 0 && rouletteLiveVideo && rouletteLiveVideo.readyState >= 1) {
         const diff = Math.abs((rouletteLiveVideo.currentTime || 0) - elapsedSec);
-        // Align on first load/re-entry or if drift > 0.65s so all phones stay in lockstep
         if (!initialSeekDone || diff > 0.65) {
           try {
             rouletteLiveVideo.currentTime = elapsedSec;
@@ -1083,7 +1089,7 @@
 
       if (countdownVal !== bettingCountdown) {
         bettingCountdown = countdownVal;
-        renderFlipCountdown(bettingCountdown);
+        renderCalendarCountdown(bettingCountdown);
       }
     }
 
