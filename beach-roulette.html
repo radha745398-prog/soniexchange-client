@@ -348,77 +348,65 @@
       gap: 5px;
     }
 
-    /* Calendar Page Turning Countdown just under STATISTICS */
-    .calendar-flip-wrap {
+    /* Tula-style two-digit green split-flap flip countdown just under STATISTICS */
+    .tula-flip-row {
       display: inline-flex;
       align-items: center;
-      perspective: 340px;
+      gap: 4px;
+      perspective: 220px;
       padding-left: 1px;
     }
 
-    .cal-page-card {
+    .tula-flap-tile {
       position: relative;
-      min-width: 44px;
-      border-radius: 4px;
-      background: #f8fafc;
-      color: #0f172a;
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      box-shadow:
-        0 2px 0 #cbd5e1,
-        0 4px 8px rgba(0, 0, 0, 0.55);
-      transform-origin: top center;
+      width: 22px;
+      height: 27px;
+      border-radius: 5px;
+      background: linear-gradient(180deg, #1a8876 0%, #136d5e 49%, #0e584c 51%, #093e35 100%);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      font-size: 13px;
+      font-weight: 900;
+      display: inline-grid;
+      place-items: center;
       transform-style: preserve-3d;
       overflow: hidden;
     }
 
-    /* Calendar top binding strip (like a real desk/wall calendar header) */
-    .cal-top-strip {
-      height: 7px;
-      background: #dc2626;
-      display: flex;
-      align-items: center;
-      justify-content: space-around;
-      padding: 0 5px;
+    /* Horizontal split-flap crease in the middle */
+    .tula-flap-tile::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 1px;
+      background: rgba(0, 0, 0, 0.65);
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.14);
+      pointer-events: none;
     }
 
-    .cal-ring-hole {
-      width: 3px;
-      height: 3px;
-      border-radius: 50%;
-      background: #081826;
+    .tula-flap-tile.flipping {
+      animation: tulaFlapFold 0.36s cubic-bezier(0.25, 0.85, 0.35, 1);
     }
 
-    .cal-num-body {
-      padding: 2px 7px 3px;
-      font-size: 13px;
-      font-weight: 900;
-      line-height: 1.15;
-      text-align: center;
-      letter-spacing: 0.4px;
-      color: #0f172a;
-      background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
-    }
-
-    .cal-page-card.turning {
-      animation: calendarPageTurn 0.46s cubic-bezier(0.22, 0.8, 0.36, 1);
-    }
-
-    @keyframes calendarPageTurn {
+    @keyframes tulaFlapFold {
       0% {
         transform: rotateX(0deg);
-        box-shadow: 0 2px 0 #cbd5e1, 0 4px 8px rgba(0, 0, 0, 0.55);
+        filter: brightness(1);
       }
       45% {
-        transform: rotateX(-96deg);
-        box-shadow: 0 12px 16px rgba(0, 0, 0, 0.65);
+        transform: rotateX(-82deg);
+        filter: brightness(0.75);
       }
       55% {
-        transform: rotateX(68deg);
-        box-shadow: 0 6px 10px rgba(0, 0, 0, 0.45);
+        transform: rotateX(76deg);
+        filter: brightness(0.85);
       }
       100% {
         transform: rotateX(0deg);
-        box-shadow: 0 2px 0 #cbd5e1, 0 4px 8px rgba(0, 0, 0, 0.55);
+        filter: brightness(1);
       }
     }
 
@@ -877,15 +865,10 @@
 
     <div class="betting-main" id="bettingMain">
       <div class="left-column-wrap">
-        <!-- Calendar Page Turning Countdown just under STATISTICS -->
-        <div class="calendar-flip-wrap" id="calendarFlipWrap" title="Betting Time (20s to 0s)">
-          <div class="cal-page-card" id="calPageCard">
-            <div class="cal-top-strip">
-              <span class="cal-ring-hole"></span>
-              <span class="cal-ring-hole"></span>
-            </div>
-            <div class="cal-num-body" id="calNumBody">20</div>
-          </div>
+        <!-- Tula-style two-digit green flip countdown just under STATISTICS -->
+        <div class="tula-flip-row" id="tulaFlipRow" title="Betting Time (20s to 0s)">
+          <span class="tula-flap-tile" id="flapTens">2</span>
+          <span class="tula-flap-tile" id="flapOnes">0</span>
         </div>
 
         <div class="left-zones">
@@ -995,7 +978,8 @@
     let roundCounter = 1001;
 
     let bettingCountdown = null;
-    let prevCalText = "";
+    let prevTens = "";
+    let prevOnes = "";
     let syncTimerId = null;
     let initialSeekDone = false;
 
@@ -1021,33 +1005,43 @@
     const searchInput = document.getElementById("searchInput");
     const searchCloseBtn = document.getElementById("searchCloseBtn");
     const rouletteLiveVideo = document.getElementById("rouletteLiveVideo");
-    const calPageCard = document.getElementById("calPageCard");
-    const calNumBody = document.getElementById("calNumBody");
+    const flapTens = document.getElementById("flapTens");
+    const flapOnes = document.getElementById("flapOnes");
 
-    function triggerCalendarTurn(nextText) {
-      if (!calPageCard || !calNumBody) return;
-      calNumBody.textContent = nextText;
-      calPageCard.classList.remove("turning");
-      void calPageCard.offsetWidth;
-      calPageCard.classList.add("turning");
+    function animateTulaTile(el, newChar) {
+      if (!el) return;
+      el.textContent = newChar;
+      el.classList.remove("flipping");
+      void el.offsetWidth;
+      el.classList.add("flipping");
     }
 
-    function renderCalendarCountdown(sec) {
-      if (!calNumBody) return;
+    function renderTulaCountdown(sec) {
       const clamped = Math.max(0, Math.min(BETTING_MAX_SECONDS, Number(sec) || 0));
-      const nextText = String(clamped).padStart(2, "0");
+      const str = String(clamped).padStart(2, "0");
+      const nextTens = str[0];
+      const nextOnes = str[1];
 
-      if (prevCalText === "") {
-        prevCalText = nextText;
-        calNumBody.textContent = nextText;
+      if (prevTens === "" && prevOnes === "") {
+        prevTens = nextTens;
+        prevOnes = nextOnes;
+        if (flapTens) flapTens.textContent = nextTens;
+        if (flapOnes) flapOnes.textContent = nextOnes;
         return;
       }
 
-      if (nextText !== prevCalText) {
-        prevCalText = nextText;
-        triggerCalendarTurn(nextText);
-      } else {
-        calNumBody.textContent = nextText;
+      if (nextTens !== prevTens) {
+        prevTens = nextTens;
+        animateTulaTile(flapTens, nextTens);
+      } else if (flapTens) {
+        flapTens.textContent = nextTens;
+      }
+
+      if (nextOnes !== prevOnes) {
+        prevOnes = nextOnes;
+        animateTulaTile(flapOnes, nextOnes);
+      } else if (flapOnes) {
+        flapOnes.textContent = nextOnes;
       }
     }
 
@@ -1089,7 +1083,7 @@
 
       if (countdownVal !== bettingCountdown) {
         bettingCountdown = countdownVal;
-        renderCalendarCountdown(bettingCountdown);
+        renderTulaCountdown(bettingCountdown);
       }
     }
 
