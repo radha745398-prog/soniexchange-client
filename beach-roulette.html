@@ -937,7 +937,7 @@
       </div>
 
       <div class="left-column-wrap">
-        <div class="tula-flip-row" id="tulaFlipRow" title="Betting Time (20s to 0s)">
+        <div class="tula-flip-row" id="tulaFlipRow" title="Betting Time (20s to 00s)">
           <span class="tula-flap-tile" id="flapTens">2</span>
           <span class="tula-flap-tile" id="flapOnes">0</span>
         </div>
@@ -1033,16 +1033,12 @@
   <script>
     (function () {
       const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
-      // Neeche wale box ki purani video
       const BOTTOM_VIDEO_SRC = "./screen-20261204-114337~2.mp4";
-      // Beech wale box ki nayi video
       const CENTER_VIDEO_SRC = "./roulette-clips/screen-20261204-232112~2.mp4";
 
-      // Har phone/device ke liye ek hi global clock (20s betting window + center spin window)
+      // Global epoch anchor taaki sab phones ek hi 20s betting grid se start/align rahein
       const GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0);
       const COUNTDOWN_SECONDS = 20;
-      const CENTER_WINDOW_SECONDS = 10;
-      const CYCLE_MS = (COUNTDOWN_SECONDS + CENTER_WINDOW_SECONDS) * 1000;
       const LOCK_SVG_HTML = '<svg class="lock-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4V7z"/></svg>';
 
       function safePlay(videoEl) {
@@ -1063,11 +1059,14 @@
       let activeBets = {};
       let betStack = [];
       let lastBets = {};
+      let roundCounter = 1001;
 
-      // activeMode: "COUNTDOWN" | "CENTER_LOCK"
-      let activeMode = null;
-      let activeCycleIdx = -1;
-      let lastShownSec = -1;
+      // phase: "COUNTDOWN" (20 down to 1, bottom video playing)
+      //      | "CENTER_HOLD_ZERO" (00 locked, bottom video hidden, center video playing till ended)
+      let phase = "COUNTDOWN";
+      let currentSec = COUNTDOWN_SECONDS;
+      let countdownStartAnchorMs = 0;
+      let lastRenderedSec = -1;
       let prevTens = "";
       let prevOnes = "";
 
@@ -1170,15 +1169,13 @@
         return Object.values(activeBets).reduce((a, b) => a + b, 0);
       }
 
-      function updateUI(roundNum) {
+      function updateUI() {
         const stake = totalStake();
         if (balanceVal) balanceVal.textContent = String(balance);
         if (expVal) expVal.textContent = String(exposure || stake);
         if (userIdText) userIdText.textContent = username;
         if (placedBetVal) placedBetVal.textContent = String(stake);
-        if (roundIdText && typeof roundNum === "number") {
-          roundIdText.textContent = `Round ID: ${roundNum}`;
-        }
+        if (roundIdText) roundIdText.textContent = `Round ID: ${roundCounter}`;
 
         document.querySelectorAll("[data-bet]").forEach((el) => {
           const k = el.dataset.bet;
@@ -1196,7 +1193,7 @@
       }
 
       function placeBet(key) {
-        if (activeMode !== "COUNTDOWN") return;
+        if (phase !== "COUNTDOWN") return;
         if (balance < selectedChip) return;
         balance -= selectedChip;
         exposure += selectedChip;
@@ -1206,7 +1203,7 @@
       }
 
       function undoBet() {
-        if (activeMode !== "COUNTDOWN") return;
+        if (phase !== "COUNTDOWN") return;
         const last = betStack.pop();
         if (!last) return;
         const cur = activeBets[last.key] || 0;
@@ -1219,7 +1216,7 @@
       }
 
       function clearBets() {
-        if (activeMode !== "COUNTDOWN") return;
+        if (phase !== "COUNTDOWN") return;
         const stake = totalStake();
         balance += stake;
         exposure = Math.max(0, exposure - stake);
@@ -1229,7 +1226,7 @@
       }
 
       function rebet() {
-        if (activeMode !== "COUNTDOWN") return;
+        if (phase !== "COUNTDOWN") return;
         const keys = Object.keys(lastBets);
         if (!keys.length) return;
         const needed = Object.values(lastBets).reduce((a, b) => a + b, 0);
@@ -1261,50 +1258,12 @@
         }
       });
 
-      function startBottomVideoSynced(seekSec = 0) {
-        if (belowBoardVideoRow) {
-          belowBoardVideoRow.classList.remove("hidden-by-center");
-        }
-        if (!rouletteLiveVideo) return;
-        rouletteLiveVideo.muted = true;
-        rouletteLiveVideo.loop = true;
-        if (!rouletteLiveVideo.src || !rouletteLiveVideo.src.includes("screen-20261204-114337")) {
-          rouletteLiveVideo.src = encodeURI(BOTTOM_VIDEO_SRC);
-          rouletteLiveVideo.load();
-        }
-        const applySeekAndPlay = () => {
-          if (Number.isFinite(rouletteLiveVideo.duration) && rouletteLiveVideo.duration > 0) {
-            try {
-              rouletteLiveVideo.currentTime = seekSec % rouletteLiveVideo.duration;
-            } catch (_) {}
-          } else {
-            try {
-              rouletteLiveVideo.currentTime = 0;
-            } catch (_) {}
-          }
-          safePlay(rouletteLiveVideo);
-        };
-        if (rouletteLiveVideo.readyState >= 1) {
-          applySeekAndPlay();
-        } else {
-          rouletteLiveVideo.addEventListener("loadedmetadata", applySeekAndPlay, { once: true });
-        }
-      }
-
-      // Countdown 1 aate hi ek saath: lock + 00 + neeche wali video hide + beech wali video start
-      function enterCenterLockPhase(cycleIdx, seekSec = 0) {
-        if (activeMode === "CENTER_LOCK" && activeCycleIdx === cycleIdx) return;
-        activeMode = "CENTER_LOCK";
-        activeCycleIdx = cycleIdx;
-        lastShownSec = 0;
-
-        if (totalStake() > 0) {
-          lastBets = { ...activeBets };
-        }
-        activeBets = {};
-        betStack = [];
-        exposure = 0;
-        updateUI(1001 + (cycleIdx % 9000));
+      // Countdown 1 aate hi ek hi waqt par: board lock + 00 + neeche wali video hide + beech wali video start
+      function triggerAtCountdownOne() {
+        if (phase === "CENTER_HOLD_ZERO") return;
+        phase = "CENTER_HOLD_ZERO";
+        currentSec = 0;
+        lastRenderedSec = 0;
 
         renderTulaCountdown(0);
         setBoardLocked(true);
@@ -1320,15 +1279,18 @@
           centerSpinOverlay.classList.add("active");
           centerSpinVideo.muted = true;
           centerSpinVideo.loop = false;
-          centerSpinVideo.dataset.seekSec = String(Math.max(0, Number(seekSec) || 0));
           centerSpinVideo.src = encodeURI(CENTER_VIDEO_SRC);
+          try {
+            centerSpinVideo.currentTime = 0;
+          } catch (_) {}
           centerSpinVideo.load();
           safePlay(centerSpinVideo);
         }
       }
 
-      // Beech wali video poori khatam ("ended") hote hi beech wali hide aur neeche wali + 20s countdown ek saath
-      function finishCenterVideoAndResumeCountdown() {
+      // Beech wali video poori khatam ("ended") hote hi ek hi waqt par:
+      // beech wali video hide/stop + neeche wali video start + countdown exact 20 se start
+      function startCountdownAndBottomVideoFrom20(anchorMs = null) {
         if (centerSpinVideo) {
           centerSpinVideo.pause();
           centerSpinVideo.removeAttribute("src");
@@ -1338,102 +1300,90 @@
           centerSpinOverlay.classList.remove("active");
         }
 
-        const now = Date.now();
-        const elapsedMs = Math.max(0, now - GLOBAL_EPOCH_MS);
-        const cycleIdx = Math.floor(elapsedMs / CYCLE_MS);
-        const posSec = (elapsedMs % CYCLE_MS) / 1000;
+        if (totalStake() > 0) {
+          lastBets = { ...activeBets };
+        }
+        activeBets = {};
+        betStack = [];
+        exposure = 0;
+        roundCounter++;
+        updateUI();
 
-        // Agar next cycle ka 20s countdown start ho chuka hai to wahan sync karo, warna agle cycle ke start par
-        const nextCountdownStartSec = posSec >= COUNTDOWN_SECONDS ? 20 : Math.max(1, COUNTDOWN_SECONDS - Math.floor(posSec));
-        activeMode = "COUNTDOWN";
-        activeCycleIdx = cycleIdx;
-        lastShownSec = nextCountdownStartSec;
+        phase = "COUNTDOWN";
         setBoardLocked(false);
-        updateUI(1001 + (cycleIdx % 9000));
-        startBottomVideoSynced(posSec < COUNTDOWN_SECONDS ? posSec : 0);
-        renderTulaCountdown(nextCountdownStartSec);
+
+        const now = Date.now();
+        countdownStartAnchorMs = typeof anchorMs === "number" ? anchorMs : now;
+        currentSec = COUNTDOWN_SECONDS;
+        lastRenderedSec = COUNTDOWN_SECONDS;
+
+        if (belowBoardVideoRow) {
+          belowBoardVideoRow.classList.remove("hidden-by-center");
+        }
+        if (rouletteLiveVideo) {
+          rouletteLiveVideo.muted = true;
+          rouletteLiveVideo.loop = true;
+          if (!rouletteLiveVideo.src || !rouletteLiveVideo.src.includes("screen-20261204-114337")) {
+            rouletteLiveVideo.src = encodeURI(BOTTOM_VIDEO_SRC);
+            rouletteLiveVideo.load();
+          }
+          try {
+            rouletteLiveVideo.currentTime = 0;
+          } catch (_) {}
+          safePlay(rouletteLiveVideo);
+        }
+
+        renderTulaCountdown(20);
       }
 
-      function syncGlobalClockAllDevices() {
-        const now = Date.now();
-        const elapsedMs = Math.max(0, now - GLOBAL_EPOCH_MS);
-        const cycleIdx = Math.floor(elapsedMs / CYCLE_MS);
-        const posSec = (elapsedMs % CYCLE_MS) / 1000;
-        const roundNum = 1001 + (cycleIdx % 9000);
+      // Har phone ke liye second boundary ko global epoch se align karta hai taaki aage-peeche na chale
+      function getAligned20Anchor(nowMs) {
+        const elapsedSinceEpoch = Math.max(0, nowMs - GLOBAL_EPOCH_MS);
+        const currentSecondFloorMs = nowMs - (elapsedSinceEpoch % 1000);
+        return currentSecondFloorMs;
+      }
 
-        // 0s se 19s tak 20 -> 1 countdown; 19s+ par 1 dikha kar lock + center video trigger
-        if (posSec < COUNTDOWN_SECONDS - 0.15) {
-          const remSec = Math.max(1, COUNTDOWN_SECONDS - Math.floor(posSec));
-
-          if (activeMode !== "COUNTDOWN" || activeCycleIdx !== cycleIdx) {
-            // Agar pehle center video chal raha tha aur abhi end nahi hua to usko end tak chalne do
-            if (activeMode === "CENTER_LOCK" && centerSpinVideo && !centerSpinVideo.ended && centerSpinVideo.paused === false) {
-              return;
-            }
-            if (centerSpinVideo && centerSpinVideo.src) {
-              centerSpinVideo.pause();
-              centerSpinVideo.removeAttribute("src");
-              centerSpinVideo.load();
-            }
-            if (centerSpinOverlay) {
-              centerSpinOverlay.classList.remove("active");
-            }
-            activeMode = "COUNTDOWN";
-            activeCycleIdx = cycleIdx;
-            setBoardLocked(false);
-            updateUI(roundNum);
-            startBottomVideoSynced(posSec);
-          }
-
-          if (remSec !== lastShownSec) {
-            lastShownSec = remSec;
-            renderTulaCountdown(remSec);
-          }
+      function tickSynchronizedFlow() {
+        // Jab tak beech wali video chal rahi hai, tab tak 20 se countdown shuru nahi hoga
+        if (phase === "CENTER_HOLD_ZERO") {
+          renderTulaCountdown(0);
           return;
         }
 
-        // Countdown 1 par pahuncha -> ek hi waqt lock + 00 + neeche wali video hide + beech wali video start
-        if (activeMode !== "CENTER_LOCK" || activeCycleIdx !== cycleIdx) {
+        const now = Date.now();
+        const elapsedSec = Math.floor((now - countdownStartAnchorMs) / 1000);
+        const remaining = COUNTDOWN_SECONDS - elapsedSec;
+
+        if (remaining <= 1) {
           renderTulaCountdown(1);
-          const centerOffset = Math.max(0, posSec - COUNTDOWN_SECONDS);
-          enterCenterLockPhase(cycleIdx, centerOffset);
+          triggerAtCountdownOne();
+          return;
+        }
+
+        currentSec = remaining;
+        if (currentSec !== lastRenderedSec) {
+          lastRenderedSec = currentSec;
+          renderTulaCountdown(currentSec);
         }
       }
 
       if (centerSpinVideo) {
-        centerSpinVideo.addEventListener("loadedmetadata", () => {
-          if (activeMode !== "CENTER_LOCK") return;
-          const seek = Number(centerSpinVideo.dataset.seekSec || "0");
-          if (seek > 0 && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
-            if (seek >= centerSpinVideo.duration - 0.25) {
-              finishCenterVideoAndResumeCountdown();
-              return;
-            }
-            try {
-              centerSpinVideo.currentTime = seek;
-            } catch (_) {}
-          } else {
-            try {
-              centerSpinVideo.currentTime = 0;
-            } catch (_) {}
-          }
-          safePlay(centerSpinVideo);
-        });
-
         centerSpinVideo.addEventListener("loadeddata", () => {
-          if (activeMode === "CENTER_LOCK") {
+          if (phase === "CENTER_HOLD_ZERO") {
             safePlay(centerSpinVideo);
           }
         });
 
         centerSpinVideo.addEventListener("error", () => {
-          if (activeMode === "CENTER_LOCK") {
-            finishCenterVideoAndResumeCountdown();
+          if (phase === "CENTER_HOLD_ZERO") {
+            startCountdownAndBottomVideoFrom20(getAligned20Anchor(Date.now()));
           }
         });
 
         centerSpinVideo.addEventListener("ended", () => {
-          finishCenterVideoAndResumeCountdown();
+          if (phase === "CENTER_HOLD_ZERO") {
+            startCountdownAndBottomVideoFrom20(getAligned20Anchor(Date.now()));
+          }
         });
       }
 
@@ -1471,7 +1421,7 @@
 
       if (bettingMain) {
         bettingMain.addEventListener("click", (e) => {
-          if (activeMode !== "COUNTDOWN") return;
+          if (phase !== "COUNTDOWN") return;
           const chipEl = e.target.closest(".chip-circle");
           if (chipEl) {
             document.querySelectorAll(".chip-circle").forEach((c) => c.classList.remove("active"));
@@ -1520,11 +1470,11 @@
       if (clearBtn) clearBtn.addEventListener("click", clearBets);
 
       buildGrid();
-      syncGlobalClockAllDevices();
-      setInterval(syncGlobalClockAllDevices, 100);
+      startCountdownAndBottomVideoFrom20(getAligned20Anchor(Date.now()));
+      setInterval(tickSynchronizedFlow, 100);
       document.addEventListener("touchstart", () => {
-        if (activeMode === "COUNTDOWN") safePlay(rouletteLiveVideo);
-        if (activeMode === "CENTER_LOCK") safePlay(centerSpinVideo);
+        if (phase === "COUNTDOWN") safePlay(rouletteLiveVideo);
+        if (phase === "CENTER_HOLD_ZERO") safePlay(centerSpinVideo);
       }, { once: true, passive: true });
       updateUI();
     })();
