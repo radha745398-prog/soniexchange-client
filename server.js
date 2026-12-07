@@ -25,6 +25,7 @@ const { renderMatchDetailPage } = require('./clientViews/matchDetailView');
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use('/roulette-clips', express.static(path.join(__dirname, 'roulette-clips')));
+app.use('/bottom-clips', express.static(path.join(__dirname, 'bottom-clips')));
 
 const UPCOMING_24H_MS = 24 * 60 * 60 * 1000;
 const UPCOMING_30D_MS = 30 * 24 * 60 * 60 * 1000;
@@ -1005,11 +1006,6 @@ app.get('/roulette-clips.js', (req, res) => {
     res.sendFile(path.join(__dirname, 'roulette-clips.js'));
 });
 
-// Purani video apni jagah (handles both raw ~ and encoded %7E URLs)
-app.get(['/screen-20261204-114337~2.mp4', '/screen-20261204-114337%7E2.mp4'], (req, res) => {
-    res.sendFile(path.join(__dirname, 'screen-20261204-114337~2.mp4'));
-});
-
 app.get('/beach-roulette.html', (req, res) => {
     res.sendFile(path.join(__dirname, 'beach-roulette.html'));
 });
@@ -1259,8 +1255,8 @@ app.get('/match/:id', async (req, res) => {
         status: 'UPCOMING',
         isLive: false,
         matchStateText: '',
-        venue: '',
         dateTime: '',
+        venue: '',
         countdownTimestamp: null,
         breakTimerMode: null,
         breakEndTimestamp: null,
