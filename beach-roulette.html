@@ -374,22 +374,23 @@
       transform: scale(1.03);
     }
 
+    /* Back/Lay ke neeche aur beech wali roulette video ke thoda upar, bada size */
     .winning-number-popup {
       display: none;
       position: absolute;
       left: 50%;
-      top: -6px;
-      transform: translate(-50%, -55%);
-      min-width: 78px;
-      padding: 4px 16px;
-      border-radius: 6px;
+      top: 22%;
+      transform: translate(-50%, -50%);
+      min-width: 98px;
+      padding: 6px 22px;
+      border-radius: 8px;
       background: #050608;
       color: #ffffff;
-      border: 2px solid rgba(255, 255, 255, 0.28);
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.92);
-      font-size: clamp(28px, 5vw, 44px);
+      border: 2px solid rgba(255, 255, 255, 0.34);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.95);
+      font-size: clamp(36px, 6.2vw, 56px);
       font-weight: 900;
-      line-height: 1.08;
+      line-height: 1.06;
       text-align: center;
       letter-spacing: 1px;
       z-index: 40;
@@ -883,9 +884,9 @@
         top: 52%;
       }
       .winning-number-popup {
-        min-width: 104px;
-        padding: 6px 22px;
-        top: -10px;
+        min-width: 124px;
+        padding: 8px 28px;
+        top: 21%;
       }
       .below-board-video-row {
         padding: 6px 14px 12px;
@@ -1087,10 +1088,10 @@
       const CENTER_VIDEO_SRC = "./roulette-clips/screen-20261204-232112~2.mp4";
 
       // Is video mein khulne wala number: 20
-      // Beech wali video ki playback mein 17s par show hoga aur 2.30s (17.0s se 19.30s) tak dikhkar hat jayega
+      // Beech wali video ki playback mein 16s par show hoga aur 4s (16.0s se 20.0s) tak dikhkar hat jayega
       const ROUND_WINNING_NUMBER = 20;
-      const WIN_SHOW_START_SEC = 17.0;
-      const WIN_SHOW_DURATION_SEC = 2.30;
+      const WIN_SHOW_START_SEC = 16.0;
+      const WIN_SHOW_DURATION_SEC = 4.0;
       const WIN_SHOW_END_SEC = WIN_SHOW_START_SEC + WIN_SHOW_DURATION_SEC;
 
       const GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0);
@@ -1202,7 +1203,6 @@
         el.classList.add("flipping");
       }
 
-      // Countdown timer sirf neeche wali video (COUNTDOWN phase) ke waqt chalta hai
       function renderTulaCountdown(sec) {
         const clamped = Math.max(0, Math.min(COUNTDOWN_SECONDS, Number(sec) || 0));
         const str = String(clamped).padStart(2, "0");
@@ -1427,7 +1427,7 @@
         }
       });
 
-      // Beech wali video ki playback sec (currentTime) par 17.0s se 2.30s (19.30s tak) number show karta hai
+      // Beech wali video ki playback sec (currentTime) par 16.0s se 4.0s (20.0s tak) number show karta hai
       function checkCenterVideoPlaybackWindow(videoSec) {
         if (phase !== "CENTER_HOLD_ZERO") {
           setWinningPopupVisible(false);
@@ -1491,7 +1491,6 @@
         exposure = 0;
         updateUI();
 
-        // Beech wali video shuru hone par countdown 00 par hold rehta hai (koi video sec show nahi hoti)
         renderTulaCountdown(0);
         setBoardLocked(true);
 
@@ -1595,7 +1594,6 @@
         }
       }
 
-      // Countdown timer sirf neeche wali video ke waqt chalta hai
       function tickFlow() {
         if (phase === "CENTER_HOLD_ZERO") {
           renderTulaCountdown(0);
