@@ -412,36 +412,15 @@
       transform: scale(1.03);
     }
 
-    .winning-number-popup {
+    .winning-number-popup,
+    .winning-number-popup.visible {
       display: none !important;
-      position: absolute;
-      left: 50%;
-      top: 22%;
-      transform: translate(-50%, -50%);
-      min-width: 98px;
-      padding: 6px 22px;
-      border-radius: 8px;
-      background: var(--black);
-      color: #ffffff;
-      border: 2px solid rgba(255, 255, 255, 0.38);
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.95);
-      font-size: clamp(36px, 6.2vw, 56px);
-      font-weight: 900;
-      line-height: 1.06;
-      text-align: center;
-      letter-spacing: 1px;
-      z-index: 40;
-      pointer-events: none;
     }
-
-    .winning-number-popup.r { background: var(--red); }
-    .winning-number-popup.b { background: var(--black); }
-    .winning-number-popup.g { background: var(--green); }
 
     .n-cell.win-highlight,
     .zero-bar.win-highlight {
-      outline: none;
-      box-shadow: none;
+      outline: none !important;
+      box-shadow: none !important;
     }
 
     .left-column-wrap {
@@ -724,8 +703,9 @@
       width: 100%;
       padding: 6px 8px 10px;
       display: flex;
-      justify-content: flex-start;
-      align-items: center;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
       background: var(--bg-shell);
     }
 
@@ -750,6 +730,17 @@
       object-fit: cover;
       display: block;
       background: #040d14;
+    }
+
+    .bottom-video-status {
+      font-size: 10px;
+      font-weight: 700;
+      color: #f87171;
+      display: none;
+    }
+
+    .bottom-video-status.visible {
+      display: block;
     }
 
     .history-footer {
@@ -906,11 +897,6 @@
         width: 94%;
         max-width: 920px;
         top: 52%;
-      }
-      .winning-number-popup {
-        min-width: 124px;
-        padding: 8px 28px;
-        top: 21%;
       }
       .below-board-video-row {
         padding: 6px 14px 12px;
@@ -1074,11 +1060,11 @@
       </div>
     </div>
 
-    <!-- Neeche countdown (20s -> 00s) wali clip jagah -->
     <div class="below-board-video-row" id="belowBoardVideoRow">
       <div class="roulette-side-video-box">
         <video id="rouletteLiveVideo" loop muted playsinline preload="auto"></video>
       </div>
+      <div class="bottom-video-status" id="bottomVideoStatus"></div>
     </div>
 
     <div class="history-footer">
@@ -1117,10 +1103,16 @@
     (function () {
       const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 
+      // Koi bhi winning number pop-up / number open nahi hoga
       const SHOW_WINNING_NUMBER_POPUP = false;
       const BOTTOM_VIDEO_ENABLED = true;
-      const CENTER_VIDEO_ENABLED = false;
-      const HOLD_WITHOUT_CENTER_VIDEO_MS = 4500;
+      const CENTER_VIDEO_ENABLED = true;
+      const FALLBACK_CENTER_DURATION_MS = 22000;
+
+      const STORAGE_PHASE_KEY = "soni_roulette_phase_v2";
+      const STORAGE_ANCHOR_KEY = "soni_roulette_anchor_v2";
+      const STORAGE_CENTER_START_KEY = "soni_roulette_center_start_v2";
+      const STORAGE_ROUND_KEY = "soni_roulette_round_v2";
 
       const bottomApi = window.BottomClips || null;
       const rouletteApi = window.RouletteClips || null;
@@ -1135,19 +1127,31 @@
         ? rouletteApi.ROULETTE_FALLBACK_CLIP
         : `${ROULETTE_CLIPS_DIR}/screen-20261204-232112~2.mp4`;
 
-      const WIN_SHOW_START_SEC = 16.0;
-      const WIN_SHOW_DURATION_SEC = 4.0;
-      const WIN_SHOW_END_SEC = WIN_SHOW_START_SEC + WIN_SHOW_DURATION_SEC;
-
       const COUNTDOWN_SECONDS = 20;
-      const TICK_MS = 1000;
+      const TICK_MS = 250;
       const LOCK_SVG_HTML = '<svg class="lock-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4V7z"/></svg>';
 
-      try {
-        sessionStorage.removeItem("soni_roulette_phase_v1");
-        sessionStorage.removeItem("soni_roulette_anchor_v1");
-        sessionStorage.removeItem("soni_roulette_center_start_v1");
-      } catch (_) {}
+      function readStorage(key) {
+        try {
+          return sessionStorage.getItem(key) || localStorage.getItem(key);
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function writeStorage(key, val) {
+        try {
+          sessionStorage.setItem(key, String(val));
+          localStorage.setItem(key, String(val));
+        } catch (_) {}
+      }
+
+      function persistClockState() {
+        writeStorage(STORAGE_PHASE_KEY, phase);
+        writeStorage(STORAGE_ANCHOR_KEY, countdownStartAnchorMs);
+        writeStorage(STORAGE_CENTER_START_KEY, centerVideoStartMs);
+        writeStorage(STORAGE_ROUND_KEY, roundCounter);
+      }
 
       function safePlay(videoEl) {
         if (!videoEl || !videoEl.getAttribute("src")) return;
@@ -1169,12 +1173,13 @@
       let betStack = [];
       let lastBets = {};
       let historyList = [];
-      let roundCounter = 1001;
+      let roundCounter = Number(readStorage(STORAGE_ROUND_KEY)) || 1001;
 
       let bottomClipIndex = 0;
       let spinsOnCurrentBottomClip = 0;
       let totalSpinsCount = 0;
-      let currentWinningNumber = 0;
+      let currentWinningNumber = null;
+      let bottomFallbackAttempted = false;
 
       let phase = "COUNTDOWN";
       let currentSec = COUNTDOWN_SECONDS;
@@ -1194,6 +1199,7 @@
       const centerSpinVideo = document.getElementById("centerSpinVideo");
       const winningNumberPopup = document.getElementById("winningNumberPopup");
       const belowBoardVideoRow = document.getElementById("belowBoardVideoRow");
+      const bottomVideoStatus = document.getElementById("bottomVideoStatus");
       const balanceVal = document.getElementById("balanceVal");
       const expVal = document.getElementById("expVal");
       const userIdText = document.getElementById("userIdText");
@@ -1217,20 +1223,35 @@
       const stat1 = document.getElementById("stat1");
       const stat2 = document.getElementById("stat2");
 
+      function setBottomVideoError(message = "") {
+        if (!bottomVideoStatus) return;
+        if (message) {
+          bottomVideoStatus.textContent = message;
+          bottomVideoStatus.classList.add("visible");
+        } else {
+          bottomVideoStatus.textContent = "";
+          bottomVideoStatus.classList.remove("visible");
+        }
+      }
+
       function getCurrentBottomClipSrc() {
         if (!BOTTOM_VIDEO_ENABLED) return "";
         if (bottomApi && typeof bottomApi.getBottomClipSrc === "function") {
-          return bottomApi.getBottomClipSrc(bottomClipIndex);
+          const fromApi = bottomApi.getBottomClipSrc(bottomClipIndex);
+          if (fromApi) return fromApi;
         }
-        if (!BOTTOM_CLIPS.length) return "";
-        const idx = ((bottomClipIndex % BOTTOM_CLIPS.length) + BOTTOM_CLIPS.length) % BOTTOM_CLIPS.length;
-        return `${BOTTOM_CLIPS_DIR}/${BOTTOM_CLIPS[idx]}`;
+        if (BOTTOM_CLIPS.length > 0) {
+          const idx = ((bottomClipIndex % BOTTOM_CLIPS.length) + BOTTOM_CLIPS.length) % BOTTOM_CLIPS.length;
+          return `${BOTTOM_CLIPS_DIR}/${BOTTOM_CLIPS[idx]}`;
+        }
+        return `${BOTTOM_CLIPS_DIR}/screen0001.mp4`;
       }
 
       function getCurrentCenterClipSrc(winNum) {
         if (!CENTER_VIDEO_ENABLED) return "";
         if (rouletteApi && typeof rouletteApi.getRouletteClipSrc === "function") {
-          return rouletteApi.getRouletteClipSrc(winNum, totalSpinsCount);
+          const fromApi = rouletteApi.getRouletteClipSrc(winNum, totalSpinsCount);
+          if (fromApi) return fromApi;
         }
         if (Array.isArray(ROULETTE_CLIPS_40) && ROULETTE_CLIPS_40.length > 0) {
           const idx = ((totalSpinsCount % ROULETTE_CLIPS_40.length) + ROULETTE_CLIPS_40.length) % ROULETTE_CLIPS_40.length;
@@ -1358,14 +1379,11 @@
         return RED_SET.has(n) ? "r" : "b";
       }
 
-      function setWinningPopupVisible(show, num = currentWinningNumber) {
-        if (!winningNumberPopup) return;
-        const allowShow = Boolean(SHOW_WINNING_NUMBER_POPUP && show);
-        const colorClass = getColor(Number(num));
-        winningNumberPopup.textContent = allowShow ? String(num) : "--";
-        winningNumberPopup.classList.remove("r", "b", "g", "visible");
-        winningNumberPopup.classList.add(colorClass);
-
+      function setWinningPopupVisible(_show, _num) {
+        if (winningNumberPopup) {
+          winningNumberPopup.textContent = "--";
+          winningNumberPopup.classList.remove("visible");
+        }
         document.querySelectorAll("[data-bet]").forEach((el) => {
           el.classList.remove("win-highlight");
         });
@@ -1375,42 +1393,44 @@
         if (resultSettledForSpin) return;
         resultSettledForSpin = true;
 
-        let totalReturn = 0;
-        for (const [k, amt] of Object.entries(lockedRoundBets)) {
-          const mult = betCoversNumber(k, winNum) ? getBetMultiplier(k) : 0;
-          if (mult > 0) totalReturn += amt * mult;
+        if (SHOW_WINNING_NUMBER_POPUP && typeof winNum === "number" && Number.isFinite(winNum)) {
+          let totalReturn = 0;
+          for (const [k, amt] of Object.entries(lockedRoundBets)) {
+            const mult = betCoversNumber(k, winNum) ? getBetMultiplier(k) : 0;
+            if (mult > 0) totalReturn += amt * mult;
+          }
+          if (totalReturn > 0) balance += totalReturn;
+
+          historyList.unshift(winNum);
+          if (historyList.length > 14) historyList.pop();
+
+          if (lastResultText) {
+            const colLabel = winNum === 0 ? "Green" : RED_SET.has(winNum) ? "Red" : "Black";
+            lastResultText.textContent = `Last Result: ${winNum} (${colLabel})`;
+          }
+
+          if (stat1) {
+            const prev = historyList[1];
+            stat1.textContent = prev !== undefined ? String(prev) : "--";
+            stat1.className = `stat-num ${prev !== undefined ? getColor(prev) : "b"}`;
+          }
+          if (stat2) {
+            stat2.textContent = String(winNum);
+            stat2.className = `stat-num ${getColor(winNum)}`;
+          }
+
+          if (sideHistory) {
+            sideHistory.innerHTML = "";
+            historyList.slice(0, 8).forEach((num) => {
+              const ball = document.createElement("span");
+              ball.className = `hist-ball ${getColor(num)}`;
+              ball.textContent = String(num);
+              sideHistory.appendChild(ball);
+            });
+          }
         }
-        if (totalReturn > 0) balance += totalReturn;
+
         lockedRoundBets = {};
-
-        historyList.unshift(winNum);
-        if (historyList.length > 14) historyList.pop();
-
-        if (lastResultText) {
-          const colLabel = winNum === 0 ? "Green" : RED_SET.has(winNum) ? "Red" : "Black";
-          lastResultText.textContent = `Last Result: ${winNum} (${colLabel})`;
-        }
-
-        if (stat1) {
-          const prev = historyList[1];
-          stat1.textContent = prev !== undefined ? String(prev) : "--";
-          stat1.className = `stat-num ${prev !== undefined ? getColor(prev) : "b"}`;
-        }
-        if (stat2) {
-          stat2.textContent = String(winNum);
-          stat2.className = `stat-num ${getColor(winNum)}`;
-        }
-
-        if (sideHistory) {
-          sideHistory.innerHTML = "";
-          historyList.slice(0, 8).forEach((num) => {
-            const ball = document.createElement("span");
-            ball.className = `hist-ball ${getColor(num)}`;
-            ball.textContent = String(num);
-            sideHistory.appendChild(ball);
-          });
-        }
-
         totalSpinsCount += 1;
         spinsOnCurrentBottomClip += 1;
         if (spinsOnCurrentBottomClip >= SPINS_PER_BOTTOM_CLIP && BOTTOM_CLIPS.length > 0) {
@@ -1533,22 +1553,6 @@
         }
       });
 
-      function checkCenterVideoPlaybackWindow(videoSec) {
-        if (!SHOW_WINNING_NUMBER_POPUP) {
-          setWinningPopupVisible(false);
-          return;
-        }
-        if (phase !== "CENTER_HOLD_ZERO") {
-          setWinningPopupVisible(false);
-          return;
-        }
-        if (videoSec >= WIN_SHOW_START_SEC && videoSec < WIN_SHOW_END_SEC) {
-          setWinningPopupVisible(true, currentWinningNumber);
-        } else {
-          setWinningPopupVisible(false);
-        }
-      }
-
       function startBottomVideo() {
         if (belowBoardVideoRow) {
           belowBoardVideoRow.classList.remove("hidden-by-center");
@@ -1556,10 +1560,11 @@
         if (!BOTTOM_VIDEO_ENABLED || !rouletteLiveVideo) return;
         const src = getCurrentBottomClipSrc();
         if (!src) {
-          rouletteLiveVideo.pause();
-          rouletteLiveVideo.removeAttribute("src");
+          setBottomVideoError("Bottom clip path missing.");
           return;
         }
+        setBottomVideoError("");
+        bottomFallbackAttempted = false;
         rouletteLiveVideo.muted = true;
         rouletteLiveVideo.loop = true;
         const encoded = encodeURI(src);
@@ -1570,8 +1575,28 @@
         safePlay(rouletteLiveVideo);
       }
 
-      function triggerAtCountdownOne(centerStartMs = Date.now(), seekSec = 0) {
-        if (phase === "CENTER_HOLD_ZERO" && centerVideoStartMs === centerStartMs) return;
+      if (rouletteLiveVideo) {
+        rouletteLiveVideo.addEventListener("loadeddata", () => {
+          setBottomVideoError("");
+          if (BOTTOM_VIDEO_ENABLED && phase === "COUNTDOWN") {
+            safePlay(rouletteLiveVideo);
+          }
+        });
+
+        rouletteLiveVideo.addEventListener("error", () => {
+          const currentSrc = rouletteLiveVideo.getAttribute("src") || "";
+          if (!bottomFallbackAttempted && ROULETTE_FALLBACK_CLIP && !currentSrc.includes(encodeURI(ROULETTE_FALLBACK_CLIP))) {
+            bottomFallbackAttempted = true;
+            rouletteLiveVideo.src = encodeURI(ROULETTE_FALLBACK_CLIP);
+            rouletteLiveVideo.load();
+            safePlay(rouletteLiveVideo);
+            return;
+          }
+          setBottomVideoError(`Video load nahi hui: ${decodeURIComponent(currentSrc)}`);
+        });
+      }
+
+      function enterCenterVideoPhase(centerStartMs = Date.now(), seekSec = 0) {
         phase = "CENTER_HOLD_ZERO";
         centerVideoStartMs = centerStartMs;
         currentSec = 0;
@@ -1590,7 +1615,7 @@
         exposure = 0;
         updateUI();
 
-        currentWinningNumber = pickLowestPointWinningNumber(lockedRoundBets);
+        currentWinningNumber = SHOW_WINNING_NUMBER_POPUP ? pickLowestPointWinningNumber(lockedRoundBets) : null;
 
         renderTulaCountdown(0);
         setBoardLocked(true);
@@ -1604,8 +1629,11 @@
           centerSpinVideo.muted = true;
           centerSpinVideo.loop = false;
           centerSpinVideo.dataset.seekSec = String(Math.max(0, Number(seekSec) || 0));
-          centerSpinVideo.src = encodeURI(clipSrc);
-          centerSpinVideo.load();
+          const encoded = encodeURI(clipSrc);
+          if (centerSpinVideo.getAttribute("src") !== encoded) {
+            centerSpinVideo.src = encoded;
+            centerSpinVideo.load();
+          }
           safePlay(centerSpinVideo);
         } else {
           if (centerSpinVideo) {
@@ -1616,11 +1644,13 @@
             centerSpinOverlay.classList.remove("active");
           }
         }
+
+        persistClockState();
       }
 
-      function startCountdownAndBottomVideoFrom20(isResume = false) {
+      function startCountdownAndBottomVideoFrom20(isNewRound = true, customAnchorMs = null) {
         setWinningPopupVisible(false);
-        if (!resultSettledForSpin) {
+        if (isNewRound && !resultSettledForSpin) {
           settleRoundResult(currentWinningNumber);
         }
 
@@ -1635,32 +1665,70 @@
 
         phase = "COUNTDOWN";
         centerVideoStartMs = 0;
-        if (!isResume) roundCounter++;
+        if (isNewRound) {
+          roundCounter++;
+        }
         setBoardLocked(false);
 
-        countdownStartAnchorMs = Date.now();
-        currentSec = COUNTDOWN_SECONDS;
-        lastRenderedSec = COUNTDOWN_SECONDS;
+        countdownStartAnchorMs = typeof customAnchorMs === "number" && customAnchorMs > 0
+          ? customAnchorMs
+          : Date.now();
+
+        const elapsedSec = Math.max(0, Math.floor((Date.now() - countdownStartAnchorMs) / 1000));
+        currentSec = Math.max(1, Math.min(COUNTDOWN_SECONDS, COUNTDOWN_SECONDS - elapsedSec));
+        lastRenderedSec = currentSec;
         updateUI();
 
         startBottomVideo();
-        renderTulaCountdown(COUNTDOWN_SECONDS);
+        renderTulaCountdown(currentSec);
+        persistClockState();
       }
 
       function initOrResumeContinuousClock() {
-        startCountdownAndBottomVideoFrom20(true);
+        const savedPhase = readStorage(STORAGE_PHASE_KEY);
+        const savedAnchor = Number(readStorage(STORAGE_ANCHOR_KEY) || "0");
+        const savedCenterStart = Number(readStorage(STORAGE_CENTER_START_KEY) || "0");
+        const now = Date.now();
+
+        if (savedPhase === "CENTER_HOLD_ZERO" && savedCenterStart > 0) {
+          const elapsedCenterMs = now - savedCenterStart;
+          if (elapsedCenterMs < FALLBACK_CENTER_DURATION_MS) {
+            enterCenterVideoPhase(savedCenterStart, elapsedCenterMs / 1000);
+            return;
+          }
+          startCountdownAndBottomVideoFrom20(true, now);
+          return;
+        }
+
+        if (savedPhase === "COUNTDOWN" && savedAnchor > 0) {
+          const elapsedSec = Math.floor((now - savedAnchor) / 1000);
+          if (elapsedSec >= 0 && elapsedSec < COUNTDOWN_SECONDS - 1) {
+            startCountdownAndBottomVideoFrom20(false, savedAnchor);
+            return;
+          }
+          enterCenterVideoPhase(now, 0);
+          return;
+        }
+
+        startCountdownAndBottomVideoFrom20(false, now);
       }
 
       function tickFlow() {
         if (phase === "CENTER_HOLD_ZERO") {
           renderTulaCountdown(0);
-          const hasActiveCenterClip = Boolean(CENTER_VIDEO_ENABLED && centerSpinVideo && centerSpinVideo.getAttribute("src"));
-          if (hasActiveCenterClip) {
-            if (Number.isFinite(centerSpinVideo.currentTime)) {
-              checkCenterVideoPlaybackWindow(centerSpinVideo.currentTime);
+          if (centerSpinVideo && centerSpinVideo.getAttribute("src")) {
+            if (centerSpinVideo.paused && !centerSpinVideo.ended) {
+              safePlay(centerSpinVideo);
             }
-          } else if (Date.now() - centerVideoStartMs >= HOLD_WITHOUT_CENTER_VIDEO_MS) {
-            startCountdownAndBottomVideoFrom20(false);
+            if (Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
+              if (centerSpinVideo.currentTime >= centerSpinVideo.duration - 0.15) {
+                startCountdownAndBottomVideoFrom20(true, Date.now());
+                return;
+              }
+            }
+          }
+          if (centerVideoStartMs > 0 && Date.now() - centerVideoStartMs >= FALLBACK_CENTER_DURATION_MS) {
+            startCountdownAndBottomVideoFrom20(true, Date.now());
           }
           return;
         }
@@ -1671,7 +1739,7 @@
 
         if (remaining <= 1) {
           renderTulaCountdown(1);
-          triggerAtCountdownOne(Date.now(), 0);
+          enterCenterVideoPhase(Date.now(), 0);
           return;
         }
 
@@ -1683,45 +1751,53 @@
       }
 
       if (centerSpinVideo) {
-        centerSpinVideo.addEventListener("timeupdate", () => {
-          if (phase !== "CENTER_HOLD_ZERO") return;
-          checkCenterVideoPlaybackWindow(centerSpinVideo.currentTime || 0);
-        });
-
         centerSpinVideo.addEventListener("loadedmetadata", () => {
           if (phase !== "CENTER_HOLD_ZERO") return;
           const seek = Number(centerSpinVideo.dataset.seekSec || "0");
           if (seek > 0 && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
             if (seek >= centerSpinVideo.duration - 0.35) {
-              startCountdownAndBottomVideoFrom20(false);
+              startCountdownAndBottomVideoFrom20(true, Date.now());
               return;
             }
             try { centerSpinVideo.currentTime = seek; } catch (_) {}
           } else {
             try { centerSpinVideo.currentTime = 0; } catch (_) {}
           }
-          checkCenterVideoPlaybackWindow(centerSpinVideo.currentTime || 0);
           safePlay(centerSpinVideo);
         });
 
         centerSpinVideo.addEventListener("loadeddata", () => {
           if (phase === "CENTER_HOLD_ZERO") {
-            checkCenterVideoPlaybackWindow(centerSpinVideo.currentTime || 0);
             safePlay(centerSpinVideo);
           }
         });
 
         centerSpinVideo.addEventListener("error", () => {
-          if (phase === "CENTER_HOLD_ZERO") startCountdownAndBottomVideoFrom20(false);
+          if (phase === "CENTER_HOLD_ZERO") {
+            startCountdownAndBottomVideoFrom20(true, Date.now());
+          }
         });
 
         centerSpinVideo.addEventListener("ended", () => {
-          if (phase === "CENTER_HOLD_ZERO") startCountdownAndBottomVideoFrom20(false);
+          if (phase === "CENTER_HOLD_ZERO") {
+            startCountdownAndBottomVideoFrom20(true, Date.now());
+          }
         });
       }
 
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          initOrResumeContinuousClock();
+        }
+      });
+
+      window.addEventListener("pageshow", () => {
+        initOrResumeContinuousClock();
+      });
+
       if (homeBtn) {
         homeBtn.addEventListener("click", () => {
+          persistClockState();
           if (typeof window.onNavigateDashboard === "function") {
             window.onNavigateDashboard();
             return;
