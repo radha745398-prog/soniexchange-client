@@ -1002,6 +1002,10 @@ app.get('/beach-roulette.jpg', (req, res) => {
     res.sendFile(path.join(__dirname, 'beach-roulette.jpg'));
 });
 
+app.get('/bottom-clips.js', (req, res) => {
+    res.sendFile(path.join(__dirname, 'bottom-clips.js'));
+});
+
 app.get('/roulette-clips.js', (req, res) => {
     res.sendFile(path.join(__dirname, 'roulette-clips.js'));
 });
