@@ -413,7 +413,7 @@
     }
 
     .winning-number-popup {
-      display: none;
+      display: none !important;
       position: absolute;
       left: 50%;
       top: 22%;
@@ -438,15 +438,10 @@
     .winning-number-popup.b { background: var(--black); }
     .winning-number-popup.g { background: var(--green); }
 
-    .winning-number-popup.visible {
-      display: block;
-    }
-
     .n-cell.win-highlight,
     .zero-bar.win-highlight {
-      outline: 2px solid var(--gold);
-      box-shadow: inset 0 0 0 2px var(--gold), 0 0 14px rgba(245, 196, 81, 0.75);
-      z-index: 5;
+      outline: none;
+      box-shadow: none;
     }
 
     .left-column-wrap {
@@ -1079,6 +1074,7 @@
       </div>
     </div>
 
+    <!-- Neeche countdown (20s -> 00s) wali clip ab chalegi -->
     <div class="below-board-video-row" id="belowBoardVideoRow">
       <div class="roulette-side-video-box">
         <video id="rouletteLiveVideo" loop muted playsinline preload="auto"></video>
@@ -1120,6 +1116,12 @@
   <script>
     (function () {
       const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+
+      // Winning number pop-up band, lekin neeche wali video chalegi
+      const SHOW_WINNING_NUMBER_POPUP = false;
+      const BOTTOM_VIDEO_ENABLED = true;
+      const CENTER_VIDEO_ENABLED = false;
+
       const bottomApi = window.BottomClips || null;
       const rouletteApi = window.RouletteClips || null;
 
@@ -1237,6 +1239,7 @@
       const stat2 = document.getElementById("stat2");
 
       function getCurrentBottomClipSrc() {
+        if (!BOTTOM_VIDEO_ENABLED) return "";
         if (bottomApi && typeof bottomApi.getBottomClipSrc === "function") {
           return bottomApi.getBottomClipSrc(bottomClipIndex);
         }
@@ -1246,6 +1249,7 @@
       }
 
       function getCurrentCenterClipSrc(winNum) {
+        if (!CENTER_VIDEO_ENABLED) return "";
         if (rouletteApi && typeof rouletteApi.getRouletteClipSrc === "function") {
           return rouletteApi.getRouletteClipSrc(winNum, totalSpinsCount);
         }
@@ -1377,15 +1381,14 @@
 
       function setWinningPopupVisible(show, num = currentWinningNumber) {
         if (!winningNumberPopup) return;
+        const allowShow = Boolean(SHOW_WINNING_NUMBER_POPUP && show);
         const colorClass = getColor(Number(num));
-        winningNumberPopup.textContent = String(num);
-        winningNumberPopup.classList.remove("r", "b", "g");
+        winningNumberPopup.textContent = allowShow ? String(num) : "--";
+        winningNumberPopup.classList.remove("r", "b", "g", "visible");
         winningNumberPopup.classList.add(colorClass);
-        winningNumberPopup.classList.toggle("visible", Boolean(show));
 
         document.querySelectorAll("[data-bet]").forEach((el) => {
-          const isWinCell = show && String(el.dataset.bet) === String(num);
-          el.classList.toggle("win-highlight", isWinCell);
+          el.classList.remove("win-highlight");
         });
       }
 
@@ -1552,6 +1555,10 @@
       });
 
       function checkCenterVideoPlaybackWindow(videoSec) {
+        if (!SHOW_WINNING_NUMBER_POPUP) {
+          setWinningPopupVisible(false);
+          return;
+        }
         if (phase !== "CENTER_HOLD_ZERO") {
           setWinningPopupVisible(false);
           return;
@@ -1567,7 +1574,7 @@
         if (belowBoardVideoRow) {
           belowBoardVideoRow.classList.remove("hidden-by-center");
         }
-        if (!rouletteLiveVideo) return;
+        if (!BOTTOM_VIDEO_ENABLED || !rouletteLiveVideo) return;
         const src = getCurrentBottomClipSrc();
         if (!src) {
           rouletteLiveVideo.pause();
@@ -1622,15 +1629,25 @@
         if (rouletteLiveVideo) rouletteLiveVideo.pause();
         if (belowBoardVideoRow) belowBoardVideoRow.classList.add("hidden-by-center");
 
-        if (centerSpinOverlay && centerSpinVideo) {
+        if (CENTER_VIDEO_ENABLED && centerSpinOverlay && centerSpinVideo) {
           centerSpinOverlay.classList.add("active");
           centerSpinVideo.muted = true;
           centerSpinVideo.loop = false;
           centerSpinVideo.dataset.seekSec = String(Math.max(0, Number(seekSec) || 0));
           const clipSrc = getCurrentCenterClipSrc(currentWinningNumber);
-          centerSpinVideo.src = encodeURI(clipSrc);
-          centerSpinVideo.load();
-          safePlay(centerSpinVideo);
+          if (clipSrc) {
+            centerSpinVideo.src = encodeURI(clipSrc);
+            centerSpinVideo.load();
+            safePlay(centerSpinVideo);
+          }
+        } else {
+          if (centerSpinVideo) {
+            centerSpinVideo.pause();
+            centerSpinVideo.removeAttribute("src");
+          }
+          if (centerSpinOverlay) {
+            centerSpinOverlay.classList.remove("active");
+          }
         }
       }
 
@@ -1862,8 +1879,8 @@
       initOrResumeContinuousClock();
       setInterval(tickFlow, TICK_MS);
       document.addEventListener("touchstart", () => {
-        if (phase === "COUNTDOWN") safePlay(rouletteLiveVideo);
-        if (phase === "CENTER_HOLD_ZERO") safePlay(centerSpinVideo);
+        if (BOTTOM_VIDEO_ENABLED && phase === "COUNTDOWN") safePlay(rouletteLiveVideo);
+        if (CENTER_VIDEO_ENABLED && phase === "CENTER_HOLD_ZERO") safePlay(centerSpinVideo);
       }, { once: true, passive: true });
       updateUI();
     })();
