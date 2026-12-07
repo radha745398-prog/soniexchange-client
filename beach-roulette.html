@@ -1103,16 +1103,16 @@
     (function () {
       const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 
-      // Koi bhi winning number pop-up / number open nahi hoga
+      // Koi bhi winning number pop-up / highlight open nahi hoga
       const SHOW_WINNING_NUMBER_POPUP = false;
       const BOTTOM_VIDEO_ENABLED = true;
       const CENTER_VIDEO_ENABLED = true;
-      const FALLBACK_CENTER_DURATION_MS = 22000;
+      const FALLBACK_CENTER_DURATION_MS = 30000;
 
-      const STORAGE_PHASE_KEY = "soni_roulette_phase_v2";
-      const STORAGE_ANCHOR_KEY = "soni_roulette_anchor_v2";
-      const STORAGE_CENTER_START_KEY = "soni_roulette_center_start_v2";
-      const STORAGE_ROUND_KEY = "soni_roulette_round_v2";
+      const STORAGE_PHASE_KEY = "soni_roulette_phase_v20_00";
+      const STORAGE_ANCHOR_KEY = "soni_roulette_anchor_v20_00";
+      const STORAGE_CENTER_START_KEY = "soni_roulette_center_start_v20_00";
+      const STORAGE_ROUND_KEY = "soni_roulette_round_v20_00";
 
       const bottomApi = window.BottomClips || null;
       const rouletteApi = window.RouletteClips || null;
@@ -1127,8 +1127,10 @@
         ? rouletteApi.ROULETTE_FALLBACK_CLIP
         : `${ROULETTE_CLIPS_DIR}/clip.01.mp4`;
 
-      const COUNTDOWN_SECONDS = 20;
-      const TICK_MS = 250;
+      // Countdown 20 se 00 tak chalega; 00 par aate hi beech wali video shuru hogi
+      const COUNTDOWN_START_SECONDS = 20;
+      const COUNTDOWN_END_SECONDS = 0;
+      const TICK_MS = 200;
       const LOCK_SVG_HTML = '<svg class="lock-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4V7z"/></svg>';
 
       function readStorage(key) {
@@ -1162,6 +1164,16 @@
         }
       }
 
+      function stopBottomVideoCompletely() {
+        if (rouletteLiveVideo) {
+          rouletteLiveVideo.pause();
+          try { rouletteLiveVideo.currentTime = 0; } catch (_) {}
+        }
+        if (belowBoardVideoRow) {
+          belowBoardVideoRow.classList.add("hidden-by-center");
+        }
+      }
+
       let balance = 0;
       let exposure = 0;
       let username = "user";
@@ -1183,7 +1195,7 @@
       let centerFallbackTried = false;
 
       let phase = "COUNTDOWN";
-      let currentSec = COUNTDOWN_SECONDS;
+      let currentSec = COUNTDOWN_START_SECONDS;
       let countdownStartAnchorMs = 0;
       let centerVideoStartMs = 0;
       let lastRenderedSec = -1;
@@ -1287,16 +1299,16 @@
 
       function getCountdownElapsedSec() {
         const elapsedMs = Math.max(0, Date.now() - (countdownStartAnchorMs || Date.now()));
-        return Math.max(0, Math.min(COUNTDOWN_SECONDS, elapsedMs / 1000));
+        return Math.max(0, Math.min(COUNTDOWN_START_SECONDS, elapsedMs / 1000));
       }
 
-      function syncBottomVideoToCountdown(videoEl) {
+      function syncBottomVideoToCountdown(videoEl, forceZero = false) {
         if (!videoEl || !BOTTOM_VIDEO_ENABLED || phase !== "COUNTDOWN") return;
         const dur = videoEl.duration;
         if (!Number.isFinite(dur) || dur <= 0) return;
 
-        const targetSec = getCountdownElapsedSec() % dur;
-        if (Math.abs((videoEl.currentTime || 0) - targetSec) > 0.25) {
+        const targetSec = forceZero ? 0 : (getCountdownElapsedSec() % dur);
+        if (forceZero || Math.abs((videoEl.currentTime || 0) - targetSec) > 0.25) {
           try {
             videoEl.currentTime = targetSec;
           } catch (_) {}
@@ -1383,7 +1395,7 @@
       }
 
       function renderTulaCountdown(sec) {
-        const clamped = Math.max(0, Math.min(COUNTDOWN_SECONDS, Number(sec) || 0));
+        const clamped = Math.max(0, Math.min(COUNTDOWN_START_SECONDS, Number(sec) || 0));
         const str = String(clamped).padStart(2, "0");
         const nextTens = str[0];
         const nextOnes = str[1];
@@ -1596,7 +1608,11 @@
         }
       });
 
-      function startBottomVideo() {
+      function startBottomVideo(forceFromStart = false) {
+        if (phase !== "COUNTDOWN") {
+          stopBottomVideoCompletely();
+          return;
+        }
         if (belowBoardVideoRow) {
           belowBoardVideoRow.classList.remove("hidden-by-center");
         }
@@ -1616,7 +1632,7 @@
           rouletteLiveVideo.src = encoded;
           rouletteLiveVideo.load();
         } else {
-          syncBottomVideoToCountdown(rouletteLiveVideo);
+          syncBottomVideoToCountdown(rouletteLiveVideo, forceFromStart);
         }
         safePlay(rouletteLiveVideo);
       }
@@ -1625,7 +1641,8 @@
         rouletteLiveVideo.addEventListener("loadedmetadata", () => {
           setBottomVideoError("");
           if (BOTTOM_VIDEO_ENABLED && phase === "COUNTDOWN") {
-            syncBottomVideoToCountdown(rouletteLiveVideo);
+            const atStart = getCountdownElapsedSec() < 0.8;
+            syncBottomVideoToCountdown(rouletteLiveVideo, atStart);
             safePlay(rouletteLiveVideo);
           }
         });
@@ -1633,12 +1650,14 @@
         rouletteLiveVideo.addEventListener("loadeddata", () => {
           setBottomVideoError("");
           if (BOTTOM_VIDEO_ENABLED && phase === "COUNTDOWN") {
-            syncBottomVideoToCountdown(rouletteLiveVideo);
+            const atStart = getCountdownElapsedSec() < 0.8;
+            syncBottomVideoToCountdown(rouletteLiveVideo, atStart);
             safePlay(rouletteLiveVideo);
           }
         });
 
         rouletteLiveVideo.addEventListener("error", () => {
+          if (phase !== "COUNTDOWN") return;
           const currentSrc = rouletteLiveVideo.getAttribute("src") || "";
           if (!bottomFallbackAttempted && ROULETTE_FALLBACK_CLIP && !currentSrc.includes(encodeURI(ROULETTE_FALLBACK_CLIP))) {
             bottomFallbackAttempted = true;
@@ -1652,10 +1671,10 @@
       }
 
       function enterCenterVideoPhase(centerStartMs = Date.now(), seekSec = 0) {
-        phase = "CENTER_HOLD_ZERO";
+        phase = "CENTER_VIDEO";
         centerVideoStartMs = centerStartMs;
-        currentSec = 0;
-        lastRenderedSec = 0;
+        currentSec = COUNTDOWN_END_SECONDS;
+        lastRenderedSec = COUNTDOWN_END_SECONDS;
         resultSettledForSpin = false;
         centerFallbackTried = false;
         setWinningPopupVisible(false);
@@ -1673,12 +1692,12 @@
 
         currentWinningNumber = SHOW_WINNING_NUMBER_POPUP ? pickLowestPointWinningNumber(lockedRoundBets) : null;
 
-        renderTulaCountdown(0);
+        // 00 par countdown khatm -> board lock aur neeche wali video turant band
+        renderTulaCountdown(COUNTDOWN_END_SECONDS);
         setBoardLocked(true);
+        stopBottomVideoCompletely();
 
-        if (rouletteLiveVideo) rouletteLiveVideo.pause();
-        if (belowBoardVideoRow) belowBoardVideoRow.classList.add("hidden-by-center");
-
+        // Beech wali video shuru
         const clipSrc = getCurrentCenterClipSrc(currentWinningNumber);
         if (CENTER_VIDEO_ENABLED && clipSrc && centerSpinOverlay && centerSpinVideo) {
           centerSpinOverlay.classList.add("active");
@@ -1689,6 +1708,8 @@
           if (centerSpinVideo.getAttribute("src") !== encoded) {
             centerSpinVideo.src = encoded;
             centerSpinVideo.load();
+          } else {
+            try { centerSpinVideo.currentTime = Math.max(0, Number(seekSec) || 0); } catch (_) {}
           }
           safePlay(centerSpinVideo);
         } else {
@@ -1710,6 +1731,7 @@
           settleRoundResult(currentWinningNumber);
         }
 
+        // Beech wali video poori hone ke baad band/hide
         if (centerSpinVideo) {
           centerSpinVideo.pause();
           centerSpinVideo.removeAttribute("src");
@@ -1731,12 +1753,16 @@
           : Date.now();
 
         const elapsedSec = Math.max(0, Math.floor((Date.now() - countdownStartAnchorMs) / 1000));
-        currentSec = Math.max(1, Math.min(COUNTDOWN_SECONDS, COUNTDOWN_SECONDS - elapsedSec));
+        currentSec = Math.max(
+          COUNTDOWN_END_SECONDS,
+          Math.min(COUNTDOWN_START_SECONDS, COUNTDOWN_START_SECONDS - elapsedSec)
+        );
         lastRenderedSec = currentSec;
         updateUI();
 
-        startBottomVideo();
+        const freshFromStart = elapsedSec === 0;
         renderTulaCountdown(currentSec);
+        startBottomVideo(freshFromStart);
         persistClockState();
       }
 
@@ -1746,7 +1772,7 @@
         const savedCenterStart = Number(readStorage(STORAGE_CENTER_START_KEY) || "0");
         const now = Date.now();
 
-        if (savedPhase === "CENTER_HOLD_ZERO" && savedCenterStart > 0) {
+        if (savedPhase === "CENTER_VIDEO" && savedCenterStart > 0) {
           const elapsedCenterMs = now - savedCenterStart;
           if (elapsedCenterMs < FALLBACK_CENTER_DURATION_MS) {
             enterCenterVideoPhase(savedCenterStart, elapsedCenterMs / 1000);
@@ -1758,7 +1784,8 @@
 
         if (savedPhase === "COUNTDOWN" && savedAnchor > 0) {
           const elapsedSec = Math.floor((now - savedAnchor) / 1000);
-          if (elapsedSec >= 0 && elapsedSec < COUNTDOWN_SECONDS - 1) {
+          const maxCountdownDurationSec = COUNTDOWN_START_SECONDS - COUNTDOWN_END_SECONDS;
+          if (elapsedSec >= 0 && elapsedSec < maxCountdownDurationSec) {
             startCountdownAndBottomVideoFrom20(false, savedAnchor);
             return;
           }
@@ -1770,14 +1797,16 @@
       }
 
       function tickFlow() {
-        if (phase === "CENTER_HOLD_ZERO") {
-          renderTulaCountdown(0);
+        if (phase === "CENTER_VIDEO") {
+          renderTulaCountdown(COUNTDOWN_END_SECONDS);
+          stopBottomVideoCompletely();
+
           if (centerSpinVideo && centerSpinVideo.getAttribute("src")) {
             if (centerSpinVideo.paused && !centerSpinVideo.ended) {
               safePlay(centerSpinVideo);
             }
             if (Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
-              if (centerSpinVideo.currentTime >= centerSpinVideo.duration - 0.15) {
+              if (centerSpinVideo.currentTime >= centerSpinVideo.duration - 0.12) {
                 startCountdownAndBottomVideoFrom20(true, Date.now());
                 return;
               }
@@ -1791,10 +1820,10 @@
 
         setWinningPopupVisible(false);
         const elapsedSec = Math.floor((Date.now() - countdownStartAnchorMs) / 1000);
-        const remaining = COUNTDOWN_SECONDS - elapsedSec;
+        const remaining = COUNTDOWN_START_SECONDS - elapsedSec;
 
-        if (remaining <= 1) {
-          renderTulaCountdown(1);
+        if (remaining <= COUNTDOWN_END_SECONDS) {
+          renderTulaCountdown(COUNTDOWN_END_SECONDS);
           enterCenterVideoPhase(Date.now(), 0);
           return;
         }
@@ -1804,14 +1833,14 @@
           lastRenderedSec = currentSec;
           renderTulaCountdown(currentSec);
           if (rouletteLiveVideo && !rouletteLiveVideo.paused) {
-            syncBottomVideoToCountdown(rouletteLiveVideo);
+            syncBottomVideoToCountdown(rouletteLiveVideo, false);
           }
         }
       }
 
       if (centerSpinVideo) {
         centerSpinVideo.addEventListener("loadedmetadata", () => {
-          if (phase !== "CENTER_HOLD_ZERO") return;
+          if (phase !== "CENTER_VIDEO") return;
           const seek = Number(centerSpinVideo.dataset.seekSec || "0");
           if (seek > 0 && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
             if (seek >= centerSpinVideo.duration - 0.35) {
@@ -1826,13 +1855,13 @@
         });
 
         centerSpinVideo.addEventListener("loadeddata", () => {
-          if (phase === "CENTER_HOLD_ZERO") {
+          if (phase === "CENTER_VIDEO") {
             safePlay(centerSpinVideo);
           }
         });
 
         centerSpinVideo.addEventListener("error", () => {
-          if (phase !== "CENTER_HOLD_ZERO") return;
+          if (phase !== "CENTER_VIDEO") return;
           if (!centerFallbackTried && ROULETTE_FALLBACK_CLIP) {
             centerFallbackTried = true;
             const encFallback = encodeURI(ROULETTE_FALLBACK_CLIP);
@@ -1848,7 +1877,7 @@
         });
 
         centerSpinVideo.addEventListener("ended", () => {
-          if (phase === "CENTER_HOLD_ZERO") {
+          if (phase === "CENTER_VIDEO") {
             startCountdownAndBottomVideoFrom20(true, Date.now());
           }
         });
@@ -1950,10 +1979,10 @@
       setInterval(tickFlow, TICK_MS);
       document.addEventListener("touchstart", () => {
         if (BOTTOM_VIDEO_ENABLED && phase === "COUNTDOWN") {
-          syncBottomVideoToCountdown(rouletteLiveVideo);
+          syncBottomVideoToCountdown(rouletteLiveVideo, false);
           safePlay(rouletteLiveVideo);
         }
-        if (CENTER_VIDEO_ENABLED && phase === "CENTER_HOLD_ZERO") safePlay(centerSpinVideo);
+        if (CENTER_VIDEO_ENABLED && phase === "CENTER_VIDEO") safePlay(centerSpinVideo);
       }, { once: true, passive: true });
       updateUI();
     })();
