@@ -1,53 +1,89 @@
-// Alag clip mapping file: 0 se 36 tak har number ki clip ka path yahan rahega.
-// Jab tak roulette-clips/0.mp4 ... 36.mp4 upload nahi hoti, fallback clip chalegi.
+// roulette-clips.js
+// Beech mein chalne wali spin clips ki file (40 slots).
+// Jab videos aa jaayein, roulette-clips/ folder mein upload karte jaana.
 
-export const ROULETTE_CLIPS_DIR = "./roulette-clips";
-export const ROULETTE_FALLBACK_CLIP = "./roulette-clips/screen-20261204-232112~2.mp4";
+const ROULETTE_CLIPS_DIR = "./roulette-clips";
+const ROULETTE_FALLBACK_CLIP = "./roulette-clips/screen-20261204-232112~2.mp4";
 
-export const ROULETTE_NUMBER_CLIPS = {
-  0: `${ROULETTE_CLIPS_DIR}/0.mp4`,
-  1: `${ROULETTE_CLIPS_DIR}/1.mp4`,
-  2: `${ROULETTE_CLIPS_DIR}/2.mp4`,
-  3: `${ROULETTE_CLIPS_DIR}/3.mp4`,
-  4: `${ROULETTE_CLIPS_DIR}/4.mp4`,
-  5: `${ROULETTE_CLIPS_DIR}/5.mp4`,
-  6: `${ROULETTE_CLIPS_DIR}/6.mp4`,
-  7: `${ROULETTE_CLIPS_DIR}/7.mp4`,
-  8: `${ROULETTE_CLIPS_DIR}/8.mp4`,
-  9: `${ROULETTE_CLIPS_DIR}/9.mp4`,
-  10: `${ROULETTE_CLIPS_DIR}/10.mp4`,
-  11: `${ROULETTE_CLIPS_DIR}/11.mp4`,
-  12: `${ROULETTE_CLIPS_DIR}/12.mp4`,
-  13: `${ROULETTE_CLIPS_DIR}/13.mp4`,
-  14: `${ROULETTE_CLIPS_DIR}/14.mp4`,
-  15: `${ROULETTE_CLIPS_DIR}/15.mp4`,
-  16: `${ROULETTE_CLIPS_DIR}/16.mp4`,
-  17: `${ROULETTE_CLIPS_DIR}/17.mp4`,
-  18: `${ROULETTE_CLIPS_DIR}/18.mp4`,
-  19: `${ROULETTE_CLIPS_DIR}/19.mp4`,
-  20: `${ROULETTE_CLIPS_DIR}/20.mp4`,
-  21: `${ROULETTE_CLIPS_DIR}/21.mp4`,
-  22: `${ROULETTE_CLIPS_DIR}/22.mp4`,
-  23: `${ROULETTE_CLIPS_DIR}/23.mp4`,
-  24: `${ROULETTE_CLIPS_DIR}/24.mp4`,
-  25: `${ROULETTE_CLIPS_DIR}/25.mp4`,
-  26: `${ROULETTE_CLIPS_DIR}/26.mp4`,
-  27: `${ROULETTE_CLIPS_DIR}/27.mp4`,
-  28: `${ROULETTE_CLIPS_DIR}/28.mp4`,
-  29: `${ROULETTE_CLIPS_DIR}/29.mp4`,
-  30: `${ROULETTE_CLIPS_DIR}/30.mp4`,
-  31: `${ROULETTE_CLIPS_DIR}/31.mp4`,
-  32: `${ROULETTE_CLIPS_DIR}/32.mp4`,
-  33: `${ROULETTE_CLIPS_DIR}/33.mp4`,
-  34: `${ROULETTE_CLIPS_DIR}/34.mp4`,
-  35: `${ROULETTE_CLIPS_DIR}/35.mp4`,
-  36: `${ROULETTE_CLIPS_DIR}/36.mp4`
-};
+// Pehle 3 naam tumhare style ke mutabik aur aage 04 se 40 tak ready:
+const ROULETTE_CLIPS_40 = [
+  "clip.01.mp4", // 1
+  "clip.2.mp4",  // 2
+  "clip03.mp4",  // 3
+  "clip04.mp4",  // 4
+  "clip05.mp4",  // 5
+  "clip06.mp4",  // 6
+  "clip07.mp4",  // 7
+  "clip08.mp4",  // 8
+  "clip09.mp4",  // 9
+  "clip10.mp4",  // 10
+  "clip11.mp4",  // 11
+  "clip12.mp4",  // 12
+  "clip13.mp4",  // 13
+  "clip14.mp4",  // 14
+  "clip15.mp4",  // 15
+  "clip16.mp4",  // 16
+  "clip17.mp4",  // 17
+  "clip18.mp4",  // 18
+  "clip19.mp4",  // 19
+  "clip20.mp4",  // 20
+  "clip21.mp4",  // 21
+  "clip22.mp4",  // 22
+  "clip23.mp4",  // 23
+  "clip24.mp4",  // 24
+  "clip25.mp4",  // 25
+  "clip26.mp4",  // 26
+  "clip27.mp4",  // 27
+  "clip28.mp4",  // 28
+  "clip29.mp4",  // 29
+  "clip30.mp4",  // 30
+  "clip31.mp4",  // 31
+  "clip32.mp4",  // 32
+  "clip33.mp4",  // 33
+  "clip34.mp4",  // 34
+  "clip35.mp4",  // 35
+  "clip36.mp4",  // 36
+  "clip37.mp4",  // 37
+  "clip38.mp4",  // 38
+  "clip39.mp4",  // 39
+  "clip40.mp4"   // 40
+];
 
-export function getRouletteClipSrc(num) {
+// Winning number (0..36) ko 40 clips mein se ek clip se map karta hai
+const ROULETTE_NUMBER_CLIPS = {};
+for (let n = 0; n <= 36; n++) {
+  const file = ROULETTE_CLIPS_40[n % ROULETTE_CLIPS_40.length];
+  ROULETTE_NUMBER_CLIPS[n] = `${ROULETTE_CLIPS_DIR}/${file}`;
+}
+
+function getRouletteClipSrc(num, spinSlotIndex = null) {
+  if (typeof spinSlotIndex === "number" && Number.isFinite(spinSlotIndex)) {
+    const idx = ((Math.floor(spinSlotIndex) % ROULETTE_CLIPS_40.length) + ROULETTE_CLIPS_40.length) % ROULETTE_CLIPS_40.length;
+    return `${ROULETTE_CLIPS_DIR}/${ROULETTE_CLIPS_40[idx]}`;
+  }
   const n = Number(num);
-  if (Number.isInteger(n) && n >= 0 && n <= 36) {
-    return ROULETTE_NUMBER_CLIPS[n] || ROULETTE_FALLBACK_CLIP;
+  if (Number.isInteger(n) && n >= 0 && n <= 36 && ROULETTE_NUMBER_CLIPS[n]) {
+    return ROULETTE_NUMBER_CLIPS[n];
   }
   return ROULETTE_FALLBACK_CLIP;
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    ROULETTE_CLIPS_DIR,
+    ROULETTE_FALLBACK_CLIP,
+    ROULETTE_CLIPS_40,
+    ROULETTE_NUMBER_CLIPS,
+    getRouletteClipSrc
+  };
+}
+
+if (typeof window !== "undefined") {
+  window.RouletteClips = {
+    ROULETTE_CLIPS_DIR,
+    ROULETTE_FALLBACK_CLIP,
+    ROULETTE_CLIPS_40,
+    ROULETTE_NUMBER_CLIPS,
+    getRouletteClipSrc
+  };
 }
