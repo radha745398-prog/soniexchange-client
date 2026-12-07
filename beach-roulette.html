@@ -1125,7 +1125,7 @@
       const ROULETTE_CLIPS_40 = rouletteApi && Array.isArray(rouletteApi.ROULETTE_CLIPS_40) ? rouletteApi.ROULETTE_CLIPS_40 : [];
       const ROULETTE_FALLBACK_CLIP = rouletteApi && rouletteApi.ROULETTE_FALLBACK_CLIP
         ? rouletteApi.ROULETTE_FALLBACK_CLIP
-        : `${ROULETTE_CLIPS_DIR}/screen-20261204-232112~2.mp4`;
+        : `${ROULETTE_CLIPS_DIR}/clip.01.mp4`;
 
       const COUNTDOWN_SECONDS = 20;
       const TICK_MS = 250;
@@ -1180,6 +1180,7 @@
       let totalSpinsCount = 0;
       let currentWinningNumber = null;
       let bottomFallbackAttempted = false;
+      let centerFallbackTried = false;
 
       let phase = "COUNTDOWN";
       let currentSec = COUNTDOWN_SECONDS;
@@ -1249,15 +1250,57 @@
 
       function getCurrentCenterClipSrc(winNum) {
         if (!CENTER_VIDEO_ENABLED) return "";
-        if (rouletteApi && typeof rouletteApi.getRouletteClipSrc === "function") {
-          const fromApi = rouletteApi.getRouletteClipSrc(winNum, totalSpinsCount);
+
+        const api = window.RouletteClips || null;
+        if (api && typeof api.getRouletteClipSrc === "function") {
+          const fromApi = api.getRouletteClipSrc(winNum, totalSpinsCount);
           if (fromApi) return fromApi;
         }
-        if (Array.isArray(ROULETTE_CLIPS_40) && ROULETTE_CLIPS_40.length > 0) {
-          const idx = ((totalSpinsCount % ROULETTE_CLIPS_40.length) + ROULETTE_CLIPS_40.length) % ROULETTE_CLIPS_40.length;
-          return `${ROULETTE_CLIPS_DIR}/${ROULETTE_CLIPS_40[idx]}`;
+
+        const clipsArray =
+          (api && Array.isArray(api.ROULETTE_CLIPS_40) && api.ROULETTE_CLIPS_40) ||
+          (typeof ROULETTE_CLIPS_40 !== "undefined" && Array.isArray(ROULETTE_CLIPS_40) && ROULETTE_CLIPS_40) ||
+          [];
+
+        const clipsDir =
+          (api && api.ROULETTE_CLIPS_DIR) ||
+          (typeof ROULETTE_CLIPS_DIR !== "undefined" && ROULETTE_CLIPS_DIR) ||
+          ROULETTE_CLIPS_DIR;
+
+        const fallbackClip =
+          (api && api.ROULETTE_FALLBACK_CLIP) ||
+          (typeof ROULETTE_FALLBACK_CLIP !== "undefined" && ROULETTE_FALLBACK_CLIP) ||
+          ROULETTE_FALLBACK_CLIP;
+
+        if (clipsArray.length > 0) {
+          const idx = ((totalSpinsCount % clipsArray.length) + clipsArray.length) % clipsArray.length;
+          const item = clipsArray[idx];
+          if (item) {
+            return item.startsWith(".") || item.startsWith("/") || item.startsWith("http")
+              ? item
+              : `${clipsDir}/${item}`;
+          }
         }
-        return ROULETTE_FALLBACK_CLIP;
+
+        return fallbackClip;
+      }
+
+      function getCountdownElapsedSec() {
+        const elapsedMs = Math.max(0, Date.now() - (countdownStartAnchorMs || Date.now()));
+        return Math.max(0, Math.min(COUNTDOWN_SECONDS, elapsedMs / 1000));
+      }
+
+      function syncBottomVideoToCountdown(videoEl) {
+        if (!videoEl || !BOTTOM_VIDEO_ENABLED || phase !== "COUNTDOWN") return;
+        const dur = videoEl.duration;
+        if (!Number.isFinite(dur) || dur <= 0) return;
+
+        const targetSec = getCountdownElapsedSec() % dur;
+        if (Math.abs((videoEl.currentTime || 0) - targetSec) > 0.25) {
+          try {
+            videoEl.currentTime = targetSec;
+          } catch (_) {}
+        }
       }
 
       function betCoversNumber(betKey, num) {
@@ -1567,18 +1610,30 @@
         bottomFallbackAttempted = false;
         rouletteLiveVideo.muted = true;
         rouletteLiveVideo.loop = true;
+
         const encoded = encodeURI(src);
         if (rouletteLiveVideo.getAttribute("src") !== encoded) {
           rouletteLiveVideo.src = encoded;
           rouletteLiveVideo.load();
+        } else {
+          syncBottomVideoToCountdown(rouletteLiveVideo);
         }
         safePlay(rouletteLiveVideo);
       }
 
       if (rouletteLiveVideo) {
+        rouletteLiveVideo.addEventListener("loadedmetadata", () => {
+          setBottomVideoError("");
+          if (BOTTOM_VIDEO_ENABLED && phase === "COUNTDOWN") {
+            syncBottomVideoToCountdown(rouletteLiveVideo);
+            safePlay(rouletteLiveVideo);
+          }
+        });
+
         rouletteLiveVideo.addEventListener("loadeddata", () => {
           setBottomVideoError("");
           if (BOTTOM_VIDEO_ENABLED && phase === "COUNTDOWN") {
+            syncBottomVideoToCountdown(rouletteLiveVideo);
             safePlay(rouletteLiveVideo);
           }
         });
@@ -1602,6 +1657,7 @@
         currentSec = 0;
         lastRenderedSec = 0;
         resultSettledForSpin = false;
+        centerFallbackTried = false;
         setWinningPopupVisible(false);
 
         if (totalStake() > 0) {
@@ -1747,6 +1803,9 @@
         if (currentSec !== lastRenderedSec) {
           lastRenderedSec = currentSec;
           renderTulaCountdown(currentSec);
+          if (rouletteLiveVideo && !rouletteLiveVideo.paused) {
+            syncBottomVideoToCountdown(rouletteLiveVideo);
+          }
         }
       }
 
@@ -1773,9 +1832,19 @@
         });
 
         centerSpinVideo.addEventListener("error", () => {
-          if (phase === "CENTER_HOLD_ZERO") {
-            startCountdownAndBottomVideoFrom20(true, Date.now());
+          if (phase !== "CENTER_HOLD_ZERO") return;
+          if (!centerFallbackTried && ROULETTE_FALLBACK_CLIP) {
+            centerFallbackTried = true;
+            const encFallback = encodeURI(ROULETTE_FALLBACK_CLIP);
+            if (centerSpinVideo.getAttribute("src") !== encFallback) {
+              centerSpinVideo.src = encFallback;
+              centerSpinVideo.load();
+              safePlay(centerSpinVideo);
+              return;
+            }
           }
+          centerFallbackTried = false;
+          startCountdownAndBottomVideoFrom20(true, Date.now());
         });
 
         centerSpinVideo.addEventListener("ended", () => {
@@ -1880,7 +1949,10 @@
       initOrResumeContinuousClock();
       setInterval(tickFlow, TICK_MS);
       document.addEventListener("touchstart", () => {
-        if (BOTTOM_VIDEO_ENABLED && phase === "COUNTDOWN") safePlay(rouletteLiveVideo);
+        if (BOTTOM_VIDEO_ENABLED && phase === "COUNTDOWN") {
+          syncBottomVideoToCountdown(rouletteLiveVideo);
+          safePlay(rouletteLiveVideo);
+        }
         if (CENTER_VIDEO_ENABLED && phase === "CENTER_HOLD_ZERO") safePlay(centerSpinVideo);
       }, { once: true, passive: true });
       updateUI();
