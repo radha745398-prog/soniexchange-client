@@ -1079,7 +1079,6 @@
       </div>
     </div>
 
-    <!-- Neeche wali countdown (20s -> 00s) video jagah -->
     <div class="below-board-video-row" id="belowBoardVideoRow">
       <div class="roulette-side-video-box">
         <video id="rouletteLiveVideo" loop muted playsinline preload="auto"></video>
@@ -1116,18 +1115,23 @@
     </footer>
   </div>
 
+  <script src="./bottom-clips.js"></script>
   <script src="./roulette-clips.js"></script>
   <script>
     (function () {
       const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
-      const clipsApi = window.RouletteClips || null;
+      const bottomApi = window.BottomClips || null;
+      const rouletteApi = window.RouletteClips || null;
 
-      // Neeche countdown (20s -> 00s) ke dauran chalne wali clips: ./bottom-clips/screen0001.mp4 ...
-      const BOTTOM_CLIPS_DIR = clipsApi && clipsApi.BOTTOM_CLIPS_DIR ? clipsApi.BOTTOM_CLIPS_DIR : "./bottom-clips";
-      const BOTTOM_CLIPS = clipsApi && Array.isArray(clipsApi.BOTTOM_CLIPS) && clipsApi.BOTTOM_CLIPS.length
-        ? clipsApi.BOTTOM_CLIPS
-        : ["screen0001.mp4"];
-      const SPINS_PER_BOTTOM_CLIP = clipsApi && clipsApi.SPINS_PER_BOTTOM_CLIP ? clipsApi.SPINS_PER_BOTTOM_CLIP : 40;
+      const BOTTOM_CLIPS_DIR = bottomApi && bottomApi.BOTTOM_CLIPS_DIR ? bottomApi.BOTTOM_CLIPS_DIR : "./bottom-clips";
+      const BOTTOM_CLIPS = bottomApi && Array.isArray(bottomApi.BOTTOM_CLIPS) ? bottomApi.BOTTOM_CLIPS : [];
+      const SPINS_PER_BOTTOM_CLIP = bottomApi && bottomApi.SPINS_PER_BOTTOM_CLIP ? bottomApi.SPINS_PER_BOTTOM_CLIP : 40;
+
+      const ROULETTE_CLIPS_DIR = rouletteApi && rouletteApi.ROULETTE_CLIPS_DIR ? rouletteApi.ROULETTE_CLIPS_DIR : "./roulette-clips";
+      const ROULETTE_CLIPS_40 = rouletteApi && Array.isArray(rouletteApi.ROULETTE_CLIPS_40) ? rouletteApi.ROULETTE_CLIPS_40 : [];
+      const ROULETTE_FALLBACK_CLIP = rouletteApi && rouletteApi.ROULETTE_FALLBACK_CLIP
+        ? rouletteApi.ROULETTE_FALLBACK_CLIP
+        : `${ROULETTE_CLIPS_DIR}/screen-20261204-232112~2.mp4`;
 
       const WIN_SHOW_START_SEC = 16.0;
       const WIN_SHOW_DURATION_SEC = 4.0;
@@ -1188,6 +1192,7 @@
 
       let bottomClipIndex = 0;
       let spinsOnCurrentBottomClip = 0;
+      let totalSpinsCount = 0;
       let currentWinningNumber = 0;
 
       let phase = "COUNTDOWN";
@@ -1232,23 +1237,74 @@
       const stat2 = document.getElementById("stat2");
 
       function getCurrentBottomClipSrc() {
-        if (clipsApi && typeof clipsApi.getBottomClipSrc === "function" && BOTTOM_CLIPS.length) {
-          return clipsApi.getBottomClipSrc(bottomClipIndex);
+        if (bottomApi && typeof bottomApi.getBottomClipSrc === "function") {
+          return bottomApi.getBottomClipSrc(bottomClipIndex);
         }
         if (!BOTTOM_CLIPS.length) return "";
         const idx = ((bottomClipIndex % BOTTOM_CLIPS.length) + BOTTOM_CLIPS.length) % BOTTOM_CLIPS.length;
         return `${BOTTOM_CLIPS_DIR}/${BOTTOM_CLIPS[idx]}`;
       }
 
-      function selectWinnerAndClip(betsObj) {
-        if (clipsApi && typeof clipsApi.pickLowestPointWinningNumber === "function") {
-          return clipsApi.pickLowestPointWinningNumber(betsObj);
+      function getCurrentCenterClipSrc(winNum) {
+        if (rouletteApi && typeof rouletteApi.getRouletteClipSrc === "function") {
+          return rouletteApi.getRouletteClipSrc(winNum, totalSpinsCount);
         }
-        const winNum = Math.floor(Math.random() * 37);
-        const clipSrc = clipsApi && typeof clipsApi.getRouletteClipSrc === "function"
-          ? clipsApi.getRouletteClipSrc(winNum)
-          : `./roulette-clips/${winNum}.mp4`;
-        return { winningNumber: winNum, clipSrc };
+        if (Array.isArray(ROULETTE_CLIPS_40) && ROULETTE_CLIPS_40.length > 0) {
+          const idx = ((totalSpinsCount % ROULETTE_CLIPS_40.length) + ROULETTE_CLIPS_40.length) % ROULETTE_CLIPS_40.length;
+          return `${ROULETTE_CLIPS_DIR}/${ROULETTE_CLIPS_40[idx]}`;
+        }
+        return ROULETTE_FALLBACK_CLIP;
+      }
+
+      function betCoversNumber(betKey, num) {
+        const key = String(betKey).toUpperCase();
+        const n = Number(num);
+        if (/^\d+$/.test(key)) return Number(key) === n;
+        if (n === 0) return false;
+        const isRed = RED_SET.has(n);
+        const isEven = n % 2 === 0;
+        if (key === "RED") return isRed;
+        if (key === "BLACK") return !isRed;
+        if (key === "EVEN") return isEven;
+        if (key === "ODD") return !isEven;
+        if (key === "LOW") return n >= 1 && n <= 18;
+        if (key === "HIGH") return n >= 19 && n <= 36;
+        if (key === "D1") return n >= 1 && n <= 12;
+        if (key === "D2") return n >= 13 && n <= 24;
+        if (key === "D3") return n >= 25 && n <= 36;
+        if (key === "COL1") return n % 3 === 1;
+        if (key === "COL2") return n % 3 === 2;
+        if (key === "COL3") return n % 3 === 0;
+        return false;
+      }
+
+      function getBetMultiplier(betKey) {
+        const key = String(betKey).toUpperCase();
+        if (/^\d+$/.test(key)) return 36;
+        if (["RED", "BLACK", "EVEN", "ODD", "LOW", "HIGH"].includes(key)) return 2;
+        if (["D1", "D2", "D3", "COL1", "COL2", "COL3"].includes(key)) return 3;
+        return 0;
+      }
+
+      function pickLowestPointWinningNumber(betsByKey = {}) {
+        let minPoints = Infinity;
+        let bestNumbers = [];
+        for (let num = 0; num <= 36; num++) {
+          let risk = 0;
+          for (const [k, rawAmt] of Object.entries(betsByKey || {})) {
+            const amt = Number(rawAmt) || 0;
+            if (amt > 0 && betCoversNumber(k, num)) {
+              risk += amt * getBetMultiplier(k);
+            }
+          }
+          if (risk < minPoints) {
+            minPoints = risk;
+            bestNumbers = [num];
+          } else if (risk === minPoints) {
+            bestNumbers.push(num);
+          }
+        }
+        return bestNumbers[Math.floor(Math.random() * bestNumbers.length)];
       }
 
       function showBalanceWarningToast(msg = "Bet Not Confirm Check Exposure Limit And Balance.") {
@@ -1333,21 +1389,13 @@
         });
       }
 
-      function computeWinMultiplier(betKey, winNum) {
-        if (clipsApi && typeof clipsApi.betCoversNumber === "function" && typeof clipsApi.getBetMultiplier === "function") {
-          return clipsApi.betCoversNumber(betKey, winNum) ? clipsApi.getBetMultiplier(betKey) : 0;
-        }
-        if (betKey === String(winNum)) return 36;
-        return 0;
-      }
-
       function settleRoundResult(winNum) {
         if (resultSettledForSpin) return;
         resultSettledForSpin = true;
 
         let totalReturn = 0;
         for (const [k, amt] of Object.entries(lockedRoundBets)) {
-          const mult = computeWinMultiplier(k, winNum);
+          const mult = betCoversNumber(k, winNum) ? getBetMultiplier(k) : 0;
           if (mult > 0) totalReturn += amt * mult;
         }
         if (totalReturn > 0) balance += totalReturn;
@@ -1381,6 +1429,7 @@
           });
         }
 
+        totalSpinsCount += 1;
         spinsOnCurrentBottomClip += 1;
         if (spinsOnCurrentBottomClip >= SPINS_PER_BOTTOM_CLIP && BOTTOM_CLIPS.length > 0) {
           spinsOnCurrentBottomClip = 0;
@@ -1565,9 +1614,7 @@
         exposure = 0;
         updateUI();
 
-        const pick = selectWinnerAndClip(lockedRoundBets);
-        currentWinningNumber = pick.winningNumber;
-        const spinSrc = pick.clipSrc || (pick.clip && pick.clip.src ? pick.clip.src : "");
+        currentWinningNumber = pickLowestPointWinningNumber(lockedRoundBets);
 
         renderTulaCountdown(0);
         setBoardLocked(true);
@@ -1580,13 +1627,10 @@
           centerSpinVideo.muted = true;
           centerSpinVideo.loop = false;
           centerSpinVideo.dataset.seekSec = String(Math.max(0, Number(seekSec) || 0));
-          if (spinSrc) {
-            centerSpinVideo.src = encodeURI(spinSrc);
-            centerSpinVideo.load();
-            safePlay(centerSpinVideo);
-          } else {
-            centerSpinVideo.removeAttribute("src");
-          }
+          const clipSrc = getCurrentCenterClipSrc(currentWinningNumber);
+          centerSpinVideo.src = encodeURI(clipSrc);
+          centerSpinVideo.load();
+          safePlay(centerSpinVideo);
         }
       }
 
