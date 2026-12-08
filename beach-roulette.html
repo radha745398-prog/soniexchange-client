@@ -782,7 +782,7 @@
       <div class="winning-number-popup" id="winningNumberPopup">16</div>
 
       <div class="center-spin-overlay" id="centerSpinOverlay">
-        <video id="centerSpinVideo" muted playsinline autoplay preload="auto"></video>
+        <video id="centerSpinVideo" muted playsinline preload="auto"></video>
       </div>
 
       <div class="left-column-wrap">
@@ -845,7 +845,7 @@
 
     <div class="below-board-video-row" id="belowBoardVideoRow">
       <div class="roulette-side-video-box">
-        <video id="rouletteLiveVideo" loop muted playsinline autoplay preload="auto"></video>
+        <video id="rouletteLiveVideo" loop muted playsinline preload="auto"></video>
       </div>
       <div class="bottom-video-status" id="bottomVideoStatus"></div>
     </div>
@@ -887,19 +887,13 @@
       const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
       const WINNING_NUMBER = 16;
 
-      // 20s se 00s tak 21 ticks (20, 19, ..., 02, 01, 00):
-      // - 20 se 02 (19s): Neeche wali video + board unlocked
-      // - 01 par pahunchte hi 3 kaam ek saath:
-      //   1) Neeche wali video band
-      //   2) Board lock
-      //   3) Beech wali video chalu (~20s, yani 01, 00 + agle 18s = 20s)
-      const OPEN_BET_SECONDS = 19; // 20s -> 02s
-      const SPIN_SECONDS = 20;     // 01s, 00s + 18s (beech wali video poori ~20s)
-      const CYCLE_SECONDS = OPEN_BET_SECONDS + SPIN_SECONDS; // 39s total loop
+      // 20s -> 02s open countdown (19s) + 01s, 00s & spin (20s) = 39s synced cycle
+      const OPEN_BET_SECONDS = 19;
+      const SPIN_SECONDS = 20;
+      const CYCLE_SECONDS = OPEN_BET_SECONDS + SPIN_SECONDS;
       const CYCLE_MS = CYCLE_SECONDS * 1000;
       const GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
 
-      // Beech wali video mein 16s se 19s tak 16 show hoga
       const POPUP_SHOW_AT_SEC = 16;
       const POPUP_HIDE_AT_SEC = 19;
 
@@ -967,11 +961,11 @@
 
       let bottomCandidates = [];
       let bottomCandidateIdx = 0;
-      let activeBottomUrl = "";
+      let bottomReadyForInstantShow = false;
 
       let centerCandidates = [];
       let centerCandidateIdx = 0;
-      let activeCenterUrl = "";
+      let prewarmedCenterUrl = "";
 
       function safePlay(videoEl) {
         if (!videoEl || !videoEl.getAttribute("src")) return;
@@ -1040,30 +1034,34 @@
         return uniqueList(list);
       }
 
-      function loadBottomCandidate(idx, seekSec) {
-        if (!rouletteLiveVideo || !bottomCandidates.length) return;
-        bottomCandidateIdx = idx % bottomCandidates.length;
-        const url = encodeURI(bottomCandidates[bottomCandidateIdx]);
-        activeBottomUrl = url;
+      // Neeche wali video kholte hi turant show aur play ho (buffering delay na aaye)
+      function startBottomImmediate(cycleIdx, elapsedSec) {
+        if (!rouletteLiveVideo) return;
+        bottomCandidates = getBottomCandidates(cycleIdx);
+        bottomCandidateIdx = 0;
+        bottomReadyForInstantShow = false;
+        const url = encodeURI(bottomCandidates[0] || `${BOTTOM_CLIPS_DIR}/screen0001.mp4`);
         rouletteLiveVideo.loop = true;
         rouletteLiveVideo.muted = true;
-        rouletteLiveVideo.dataset.pendingSeek = String(seekSec || 0);
+        rouletteLiveVideo.dataset.targetElapsed = String(elapsedSec || 0);
         rouletteLiveVideo.src = url;
         rouletteLiveVideo.load();
         safePlay(rouletteLiveVideo);
       }
 
-      function loadCenterCandidate(idx, seekSec) {
-        if (!centerSpinVideo || !centerCandidates.length) return;
-        centerCandidateIdx = idx % centerCandidates.length;
-        const url = encodeURI(centerCandidates[centerCandidateIdx]);
-        activeCenterUrl = url;
-        centerSpinVideo.loop = false;
+      // Countdown ke dauran beech wali video ko background mein pre-load/warm rakho
+      function prewarmCenterVideo(cycleIdx) {
+        if (!centerSpinVideo || currentPhase === "SPIN") return;
+        const list = getCenterCandidates(cycleIdx);
+        if (!list.length) return;
+        const url = encodeURI(list[0]);
+        if (prewarmedCenterUrl === url && centerSpinVideo.getAttribute("src") === url) return;
+        prewarmedCenterUrl = url;
+        centerSpinVideo.pause();
         centerSpinVideo.muted = true;
-        centerSpinVideo.dataset.pendingSeek = String(seekSec || 0);
+        centerSpinVideo.preload = "auto";
         centerSpinVideo.src = url;
         centerSpinVideo.load();
-        safePlay(centerSpinVideo);
       }
 
       function getColor(n) {
@@ -1119,7 +1117,6 @@
         tileEl.classList.add("flipping");
       }
 
-      // 20 se 00 tak render karega aur 00 par rukega
       function renderCountdown(sec) {
         const clamped = Math.max(0, Math.min(20, Number(sec) || 0));
         const str = String(clamped).padStart(2, "0");
@@ -1235,22 +1232,20 @@
           setPopupVisible(false);
 
           if (bettingMain) bettingMain.classList.remove("board-locked");
-
-          if (centerSpinVideo) {
-            centerSpinVideo.pause();
-            centerSpinVideo.removeAttribute("src");
-            centerSpinVideo.load();
-            activeCenterUrl = "";
-          }
           if (centerSpinOverlay) centerSpinOverlay.classList.remove("active");
           if (belowBoardVideoRow) belowBoardVideoRow.classList.remove("hidden-by-center");
 
-          bottomCandidates = getBottomCandidates(cycleIdx);
-          loadBottomCandidate(0, elapsedSec);
+          startBottomImmediate(cycleIdx, elapsedSec);
+          prewarmCenterVideo(cycleIdx);
           updateUI(cycleIdx);
+        } else if (bottomReadyForInstantShow && rouletteLiveVideo && Number.isFinite(rouletteLiveVideo.duration) && rouletteLiveVideo.duration > 0) {
+          const target = elapsedSec % rouletteLiveVideo.duration;
+          if (Math.abs((rouletteLiveVideo.currentTime || 0) - target) > 0.6) {
+            try { rouletteLiveVideo.currentTime = target; } catch (_) {}
+          }
+          safePlay(rouletteLiveVideo);
         }
 
-        // 20 se 02 tak countdown
         const secInt = Math.floor(elapsedSec);
         const displaySec = Math.max(2, 20 - secInt);
         if (displaySec !== lastDisplayedCount) {
@@ -1262,7 +1257,7 @@
       // Countdown 01 par pahunchte hi 3 kaam ek saath:
       // 1) Neeche wali video band
       // 2) Board lock
-      // 3) Beech wali video chalu (aur countdown 01 -> 00 par rukega)
+      // 3) Beech wali video chalu (pehle se pre-warmed hone ke kaaran turant dikhegi)
       function enterSpinState(cycleIdx, spinElapsedSec) {
         if (currentCycleIndex !== cycleIdx || currentPhase !== "SPIN") {
           currentCycleIndex = cycleIdx;
@@ -1288,12 +1283,29 @@
           // 3. Beech wali video chalu
           if (centerSpinOverlay) centerSpinOverlay.classList.add("active");
           centerCandidates = getCenterCandidates(cycleIdx);
-          loadCenterCandidate(0, spinElapsedSec);
+          centerCandidateIdx = 0;
+
+          const desiredUrl = encodeURI(centerCandidates[0] || `${ROULETTE_CLIPS_DIR}/16.mp4`);
+          if (centerSpinVideo) {
+            centerSpinVideo.loop = false;
+            centerSpinVideo.muted = true;
+            if (centerSpinVideo.getAttribute("src") !== desiredUrl) {
+              centerSpinVideo.src = desiredUrl;
+              centerSpinVideo.load();
+            }
+            if (Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
+              try {
+                centerSpinVideo.currentTime = Math.min(spinElapsedSec, Math.max(0, centerSpinVideo.duration - 0.2));
+              } catch (_) {}
+            } else {
+              centerSpinVideo.dataset.pendingSeek = String(spinElapsedSec);
+            }
+            safePlay(centerSpinVideo);
+          }
 
           updateUI(cycleIdx);
         }
 
-        // Countdown 01 par 1 sec, phir 00 par rukega jab tak spin khatam na ho
         const displaySec = spinElapsedSec < 1 ? 1 : 0;
         if (displaySec !== lastDisplayedCount) {
           lastDisplayedCount = displaySec;
@@ -1323,9 +1335,10 @@
             bottomVideoStatus.textContent = "";
             bottomVideoStatus.classList.remove("visible");
           }
-          const seek = Number(rouletteLiveVideo.dataset.pendingSeek || "0");
-          if (seek > 0 && Number.isFinite(rouletteLiveVideo.duration) && rouletteLiveVideo.duration > 0) {
-            try { rouletteLiveVideo.currentTime = seek % rouletteLiveVideo.duration; } catch (_) {}
+          bottomReadyForInstantShow = true;
+          const target = Number(rouletteLiveVideo.dataset.targetElapsed || "0");
+          if (target > 0 && Number.isFinite(rouletteLiveVideo.duration) && rouletteLiveVideo.duration > 0) {
+            try { rouletteLiveVideo.currentTime = target % rouletteLiveVideo.duration; } catch (_) {}
           }
           if (currentPhase === "OPEN") safePlay(rouletteLiveVideo);
         });
@@ -1333,8 +1346,13 @@
         rouletteLiveVideo.addEventListener("error", () => {
           if (currentPhase !== "OPEN") return;
           if (bottomCandidateIdx + 1 < bottomCandidates.length) {
+            bottomCandidateIdx += 1;
             const sinceEpoch = Math.max(0, Date.now() - GLOBAL_EPOCH_MS);
-            loadBottomCandidate(bottomCandidateIdx + 1, (sinceEpoch % CYCLE_MS) / 1000);
+            const url = encodeURI(bottomCandidates[bottomCandidateIdx]);
+            rouletteLiveVideo.dataset.targetElapsed = String((sinceEpoch % CYCLE_MS) / 1000);
+            rouletteLiveVideo.src = url;
+            rouletteLiveVideo.load();
+            safePlay(rouletteLiveVideo);
           } else if (bottomVideoStatus) {
             bottomVideoStatus.textContent = `Bottom video file missing: ${bottomCandidates[0] || "./bottom-clips/screen0001.mp4"}`;
             bottomVideoStatus.classList.add("visible");
@@ -1344,21 +1362,27 @@
 
       if (centerSpinVideo) {
         centerSpinVideo.addEventListener("loadedmetadata", () => {
-          const seek = Number(centerSpinVideo.dataset.pendingSeek || "0");
-          if (seek > 0 && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
+          if (currentPhase !== "SPIN") return;
+          const pending = Number(centerSpinVideo.dataset.pendingSeek || "0");
+          if (pending > 0 && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
             try {
-              centerSpinVideo.currentTime = Math.min(seek, Math.max(0, centerSpinVideo.duration - 0.2));
+              centerSpinVideo.currentTime = Math.min(pending, Math.max(0, centerSpinVideo.duration - 0.2));
             } catch (_) {}
+            centerSpinVideo.dataset.pendingSeek = "0";
           }
-          if (currentPhase === "SPIN") safePlay(centerSpinVideo);
+          safePlay(centerSpinVideo);
         });
 
         centerSpinVideo.addEventListener("error", () => {
           if (currentPhase !== "SPIN") return;
           if (centerCandidateIdx + 1 < centerCandidates.length) {
+            centerCandidateIdx += 1;
             const sinceEpoch = Math.max(0, Date.now() - GLOBAL_EPOCH_MS);
-            const spinSec = ((sinceEpoch % CYCLE_MS) / 1000) - OPEN_BET_SECONDS;
-            loadCenterCandidate(centerCandidateIdx + 1, Math.max(0, spinSec));
+            const spinSec = Math.max(0, ((sinceEpoch % CYCLE_MS) / 1000) - OPEN_BET_SECONDS);
+            centerSpinVideo.dataset.pendingSeek = String(spinSec);
+            centerSpinVideo.src = encodeURI(centerCandidates[centerCandidateIdx]);
+            centerSpinVideo.load();
+            safePlay(centerSpinVideo);
           }
         });
       }
@@ -1535,12 +1559,14 @@
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
           currentPhase = "";
+          prewarmedCenterUrl = "";
           syncToGlobalClock();
         }
       });
 
       window.addEventListener("pageshow", () => {
         currentPhase = "";
+        prewarmedCenterUrl = "";
         syncToGlobalClock();
       });
 
