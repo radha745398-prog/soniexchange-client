@@ -904,7 +904,8 @@
       const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
       const WINNING_NUMBER = 16;
 
-      // 20s -> 02s open countdown (19s) + 01s, 00s & spin (20s) = 39s synced cycle
+      // Global deterministic timeline: sabhi devices par ek hi waqt chalega
+      // 20s -> 02s open countdown (19s) + 01s, 00s & spin (20s) = 39s total cycle
       const OPEN_BET_SECONDS = 19;
       const SPIN_SECONDS = 20;
       const CYCLE_SECONDS = OPEN_BET_SECONDS + SPIN_SECONDS;
@@ -983,6 +984,13 @@
 
       let centerCandidates = [];
       let centerCandidateIdx = 0;
+
+      // Agar server/parent se exact server time aaye to clock drift aur kam ho jayega
+      let serverTimeOffsetMs = 0;
+
+      function getSyncedNowMs() {
+        return Date.now() + serverTimeOffsetMs;
+      }
 
       function safePlay(videoEl) {
         if (!videoEl || !videoEl.getAttribute("src")) return;
@@ -1262,7 +1270,7 @@
           updateUI(cycleIdx);
         } else if (bottomReadyForInstantShow && rouletteLiveVideo && Number.isFinite(rouletteLiveVideo.duration) && rouletteLiveVideo.duration > 0) {
           const target = elapsedSec % rouletteLiveVideo.duration;
-          if (Math.abs((rouletteLiveVideo.currentTime || 0) - target) > 0.6) {
+          if (Math.abs((rouletteLiveVideo.currentTime || 0) - target) > 0.35) {
             try { rouletteLiveVideo.currentTime = target; } catch (_) {}
           }
           safePlay(rouletteLiveVideo);
@@ -1276,10 +1284,6 @@
         }
       }
 
-      // Countdown 01 par pahunchte hi 3 kaam ek saath:
-      // 1) Neeche wali video band
-      // 2) Board lock
-      // 3) Beech wali video chalu
       function enterSpinState(cycleIdx, spinElapsedSec) {
         if (currentCycleIndex !== cycleIdx || currentPhase !== "SPIN") {
           currentCycleIndex = cycleIdx;
@@ -1295,18 +1299,19 @@
           betStack = [];
           exposure = 0;
 
-          // 1. Neeche wali video band
           if (rouletteLiveVideo) rouletteLiveVideo.pause();
           if (belowBoardVideoRow) belowBoardVideoRow.classList.add("hidden-by-center");
-
-          // 2. Board lock
           if (bettingMain) bettingMain.classList.add("board-locked");
-
-          // 3. Beech wali video chalu
           if (centerSpinOverlay) centerSpinOverlay.classList.add("active");
           startCenterVideoNow(cycleIdx, spinElapsedSec);
 
           updateUI(cycleIdx);
+        } else if (centerSpinVideo && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
+          const target = Math.min(spinElapsedSec, Math.max(0, centerSpinVideo.duration - 0.25));
+          if (Math.abs((centerSpinVideo.currentTime || 0) - target) > 0.35) {
+            try { centerSpinVideo.currentTime = target; } catch (_) {}
+          }
+          safePlay(centerSpinVideo);
         }
 
         const displaySec = spinElapsedSec < 1 ? 1 : 0;
@@ -1320,7 +1325,7 @@
       }
 
       function syncToGlobalClock() {
-        const now = Date.now();
+        const now = getSyncedNowMs();
         const sinceEpoch = Math.max(0, now - GLOBAL_EPOCH_MS);
         const cycleIdx = Math.floor(sinceEpoch / CYCLE_MS);
         const elapsedSec = (sinceEpoch % CYCLE_MS) / 1000;
@@ -1330,6 +1335,11 @@
         } else {
           enterSpinState(cycleIdx, elapsedSec - OPEN_BET_SECONDS);
         }
+      }
+
+      function rafClockLoop() {
+        syncToGlobalClock();
+        requestAnimationFrame(rafClockLoop);
       }
 
       if (rouletteLiveVideo) {
@@ -1350,7 +1360,7 @@
           if (currentPhase !== "OPEN") return;
           if (bottomCandidateIdx + 1 < bottomCandidates.length) {
             bottomCandidateIdx += 1;
-            const sinceEpoch = Math.max(0, Date.now() - GLOBAL_EPOCH_MS);
+            const sinceEpoch = Math.max(0, getSyncedNowMs() - GLOBAL_EPOCH_MS);
             const url = encodeURI(bottomCandidates[bottomCandidateIdx]);
             rouletteLiveVideo.dataset.targetElapsed = String((sinceEpoch % CYCLE_MS) / 1000);
             rouletteLiveVideo.src = url;
@@ -1384,7 +1394,7 @@
           if (currentPhase !== "SPIN") return;
           if (centerCandidateIdx + 1 < centerCandidates.length) {
             centerCandidateIdx += 1;
-            const sinceEpoch = Math.max(0, Date.now() - GLOBAL_EPOCH_MS);
+            const sinceEpoch = Math.max(0, getSyncedNowMs() - GLOBAL_EPOCH_MS);
             const spinSec = Math.max(0, ((sinceEpoch % CYCLE_MS) / 1000) - OPEN_BET_SECONDS);
             centerSpinVideo.dataset.pendingSeek = String(spinSec);
             centerSpinVideo.src = encodeURI(centerCandidates[centerCandidateIdx]);
@@ -1477,12 +1487,15 @@
         if (typeof payload.balance === "number") balance = payload.balance;
         if (typeof payload.exposure === "number") exposure = payload.exposure;
         if (typeof payload.username === "string" && payload.username.trim()) username = payload.username.trim();
+        if (typeof payload.serverNowMs === "number" && Number.isFinite(payload.serverNowMs)) {
+          serverTimeOffsetMs = payload.serverNowMs - Date.now();
+        }
         updateUI(currentCycleIndex);
       };
 
       window.addEventListener("message", (event) => {
         const d = event.data;
-        if (d && typeof d === "object" && (d.type === "EXCHANGE_USER" || "balance" in d || "username" in d)) {
+        if (d && typeof d === "object" && (d.type === "EXCHANGE_USER" || "balance" in d || "username" in d || "serverNowMs" in d)) {
           window.setExchangeUser(d);
         }
       });
@@ -1585,7 +1598,7 @@
 
       buildGrid();
       syncToGlobalClock();
-      setInterval(syncToGlobalClock, 100);
+      requestAnimationFrame(rafClockLoop);
     })();
   </script>
 </body>
