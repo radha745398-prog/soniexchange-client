@@ -359,17 +359,9 @@
       transition: filter 0.15s ease;
     }
 
-    .bl-btn.back {
-      background: #72b5e8;
-    }
-
-    .bl-btn.lay {
-      background: #f49ac2;
-    }
-
-    .bl-btn:not(.active) {
-      filter: brightness(0.86);
-    }
+    .bl-btn.back { background: #72b5e8; }
+    .bl-btn.lay { background: #f49ac2; }
+    .bl-btn:not(.active) { filter: brightness(0.86); }
 
     .betting-main {
       position: relative;
@@ -381,7 +373,6 @@
       align-items: stretch;
     }
 
-    /* Beech wali roulette video thodi neeche rakhi hai taaki popup bilkul iske UPAR dikhe */
     .center-spin-overlay {
       display: none;
       position: absolute;
@@ -413,25 +404,24 @@
       transform: scale(1.03);
     }
 
-    /* Winning Number Popup: Roulette video ke UPAR (top: 17%, video ke upar wale hisse mein) */
+    /* Popup roulette video ke UPAR */
     .winning-number-popup {
       display: none;
       position: absolute;
       left: 50%;
-      top: 17%;
-      transform: translate(-50%, -50%);
-      min-width: 96px;
-      height: 68px;
-      padding: 0 22px;
-      border-radius: 4px;
+      top: 8%;
+      transform: translate(-50%, 0);
+      min-width: 88px;
+      height: 58px;
+      padding: 0 20px;
+      border-radius: 6px;
       color: #ffffff;
-      font-size: 42px;
+      font-size: 36px;
       font-weight: 900;
       line-height: 1;
-      letter-spacing: -1px;
       align-items: center;
       justify-content: center;
-      z-index: 45;
+      z-index: 60;
       pointer-events: none;
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.85);
     }
@@ -440,17 +430,9 @@
       display: flex;
     }
 
-    .winning-number-popup.r {
-      background: var(--red);
-    }
-
-    .winning-number-popup.b {
-      background: #090d16;
-    }
-
-    .winning-number-popup.g {
-      background: var(--green);
-    }
+    .winning-number-popup.r { background: var(--red); }
+    .winning-number-popup.b { background: #090d16; }
+    .winning-number-popup.g { background: var(--green); }
 
     .n-cell.win-highlight,
     .zero-bar.win-highlight {
@@ -934,7 +916,7 @@
         top: 56%;
       }
       .winning-number-popup {
-        top: 15%;
+        top: 6%;
       }
       .below-board-video-row {
         padding: 6px 14px 12px;
@@ -1034,7 +1016,6 @@
     </div>
 
     <div class="betting-main" id="bettingMain">
-      <!-- Roulette video ke UPAR dikhne wala popup -->
       <div class="winning-number-popup" id="winningNumberPopup">16</div>
 
       <div class="center-spin-overlay" id="centerSpinOverlay">
@@ -1101,7 +1082,7 @@
 
     <div class="below-board-video-row" id="belowBoardVideoRow">
       <div class="roulette-side-video-box">
-        <video id="rouletteLiveVideo" loop muted playsinline preload="auto"></video>
+        <video id="rouletteLiveVideo" muted playsinline preload="auto"></video>
       </div>
       <div class="bottom-video-status" id="bottomVideoStatus"></div>
     </div>
@@ -1141,110 +1122,22 @@
   <script>
     (function () {
       const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
-
-      // 20s clip mein 16s par popup shuru hoga aur 19s (3s ke baad) hat jaayega
-      const SHOW_WINNING_NUMBER_POPUP = true;
-      const POPUP_SHOW_FROM_SEC = 16;
-      const POPUP_HIDE_AT_SEC = 19;
-      const POPUP_DURATION_MS = (POPUP_HIDE_AT_SEC - POPUP_SHOW_FROM_SEC) * 1000;
-
-      // Jis clip ka number fixed ho (e.g. clip.01.mp4 -> 16), woh map se uthega;
-      // baaki clips ke liye sabse kam paise (lowest stake) wala number khulega.
-      const CLIP_WINNING_NUMBER_MAP = {
-        "clip.01.mp4": 16
-      };
-
-      const BOTTOM_VIDEO_ENABLED = true;
-      const CENTER_VIDEO_ENABLED = true;
-      const CENTER_SPIN_TOTAL_MS = 20000; // 20 second ki spin video
-
-      const STORAGE_PHASE_KEY = "soni_roulette_phase_v20_00";
-      const STORAGE_ANCHOR_KEY = "soni_roulette_anchor_v20_00";
-      const STORAGE_CENTER_START_KEY = "soni_roulette_center_start_v20_00";
-      const STORAGE_ROUND_KEY = "soni_roulette_round_v20_00";
+      const WINNING_NUMBER = 16;
+      const COUNTDOWN_SECONDS = 20;
+      const POPUP_DURATION_MS = 3000;
 
       const bottomApi = window.BottomClips || null;
       const rouletteApi = window.RouletteClips || null;
 
       const BOTTOM_CLIPS_DIR = bottomApi && bottomApi.BOTTOM_CLIPS_DIR ? bottomApi.BOTTOM_CLIPS_DIR : "./bottom-clips";
       const BOTTOM_CLIPS = bottomApi && Array.isArray(bottomApi.BOTTOM_CLIPS) ? bottomApi.BOTTOM_CLIPS : [];
-      const SPINS_PER_BOTTOM_CLIP = bottomApi && bottomApi.SPINS_PER_BOTTOM_CLIP ? bottomApi.SPINS_PER_BOTTOM_CLIP : 40;
-
       const ROULETTE_CLIPS_DIR = rouletteApi && rouletteApi.ROULETTE_CLIPS_DIR ? rouletteApi.ROULETTE_CLIPS_DIR : "./roulette-clips";
       const ROULETTE_CLIPS_40 = rouletteApi && Array.isArray(rouletteApi.ROULETTE_CLIPS_40) ? rouletteApi.ROULETTE_CLIPS_40 : [];
       const ROULETTE_FALLBACK_CLIP = rouletteApi && rouletteApi.ROULETTE_FALLBACK_CLIP
         ? rouletteApi.ROULETTE_FALLBACK_CLIP
         : `${ROULETTE_CLIPS_DIR}/clip.01.mp4`;
 
-      const COUNTDOWN_START_SECONDS = 20;
-      const COUNTDOWN_END_SECONDS = 0;
-      const TICK_MS = 100;
       const LOCK_SVG_HTML = '<svg class="lock-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4V7z"/></svg>';
-
-      function readStorage(key) {
-        try {
-          return sessionStorage.getItem(key) || localStorage.getItem(key);
-        } catch (_) {
-          return null;
-        }
-      }
-
-      function writeStorage(key, val) {
-        try {
-          sessionStorage.setItem(key, String(val));
-          localStorage.setItem(key, String(val));
-        } catch (_) {}
-      }
-
-      function persistClockState() {
-        writeStorage(STORAGE_PHASE_KEY, phase);
-        writeStorage(STORAGE_ANCHOR_KEY, countdownStartAnchorMs);
-        writeStorage(STORAGE_CENTER_START_KEY, centerVideoStartMs);
-        writeStorage(STORAGE_ROUND_KEY, roundCounter);
-      }
-
-      function safePlay(videoEl) {
-        if (!videoEl || !videoEl.getAttribute("src")) return;
-        videoEl.muted = true;
-        const p = videoEl.play();
-        if (p && typeof p.catch === "function") {
-          p.catch(() => {});
-        }
-      }
-
-      let balance = 0;
-      let exposure = 0;
-      let username = "user";
-
-      let selectedChip = 25;
-      let betSide = "BACK";
-      let activeBets = {};
-      let lockedRoundBets = {};
-      let betStack = [];
-      let lastBets = {};
-      let historyList = [];
-      let roundCounter = Number(readStorage(STORAGE_ROUND_KEY)) || 1001;
-
-      let bottomClipIndex = 0;
-      let spinsOnCurrentBottomClip = 0;
-      let totalSpinsCount = 0;
-      let currentWinningNumber = 16;
-      let bottomFallbackAttempted = false;
-      let centerClipCandidates = [];
-      let centerCandidateIdx = 0;
-      let usingBottomAsFallbackCenter = false;
-
-      let phase = "COUNTDOWN";
-      let currentSec = COUNTDOWN_START_SECONDS;
-      let countdownStartAnchorMs = 0;
-      let centerVideoStartMs = 0;
-      let lastRenderedSec = -1;
-      let prevTens = "";
-      let prevOnes = "";
-      let resultSettledForSpin = false;
-      let popupTriggeredForThisSpin = false;
-      let popupHideTimerId = null;
-      let toastTimerId = null;
 
       const topToast = document.getElementById("topToast");
       const topToastText = document.getElementById("topToastText");
@@ -1278,145 +1171,73 @@
       const stat1 = document.getElementById("stat1");
       const stat2 = document.getElementById("stat2");
 
-      function setBottomVideoError(message = "") {
-        if (!bottomVideoStatus) return;
-        if (message) {
-          bottomVideoStatus.textContent = message;
-          bottomVideoStatus.classList.add("visible");
-        } else {
-          bottomVideoStatus.textContent = "";
-          bottomVideoStatus.classList.remove("visible");
+      let balance = 0;
+      let exposure = 0;
+      let username = "user";
+
+      let selectedChip = 25;
+      let betSide = "BACK";
+      let activeBets = {};
+      let lockedRoundBets = {};
+      let betStack = [];
+      let lastBets = {};
+      let historyList = [];
+      let roundCounter = 1001;
+      let bottomClipIdx = 0;
+      let centerClipIdx = 0;
+
+      // "COUNTDOWN" = neeche wali video + 20s countdown chal raha hai
+      // "CENTER_VIDEO" = neeche wali video khatam hone par beech wali video poori chal rahi hai
+      let phase = "COUNTDOWN";
+      let currentSec = COUNTDOWN_SECONDS;
+      let prevTens = "";
+      let prevOnes = "";
+      let countdownIntervalId = null;
+      let popupTimerId = null;
+      let toastTimerId = null;
+      let popupShownInCurrentCenter = false;
+
+      function safePlay(videoEl) {
+        if (!videoEl || !videoEl.getAttribute("src")) return;
+        videoEl.muted = true;
+        const p = videoEl.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => {});
         }
       }
 
-      function normalizeClipPath(item, dir) {
+      function resolveClip(item, dir) {
         if (!item) return "";
         const s = String(item).trim();
         if (!s) return "";
         return (s.startsWith(".") || s.startsWith("/") || s.startsWith("http")) ? s : `${dir}/${s}`;
       }
 
-      function getCurrentBottomClipSrc() {
-        if (!BOTTOM_VIDEO_ENABLED) return "";
+      function getBottomClipSrc() {
         if (bottomApi && typeof bottomApi.getBottomClipSrc === "function") {
-          const fromApi = bottomApi.getBottomClipSrc(bottomClipIndex);
-          if (fromApi) return fromApi;
+          const s = bottomApi.getBottomClipSrc(bottomClipIdx);
+          if (s) return s;
         }
         if (BOTTOM_CLIPS.length > 0) {
-          const idx = ((bottomClipIndex % BOTTOM_CLIPS.length) + BOTTOM_CLIPS.length) % BOTTOM_CLIPS.length;
-          return normalizeClipPath(BOTTOM_CLIPS[idx], BOTTOM_CLIPS_DIR);
+          return resolveClip(BOTTOM_CLIPS[bottomClipIdx % BOTTOM_CLIPS.length], BOTTOM_CLIPS_DIR);
         }
         return `${BOTTOM_CLIPS_DIR}/screen0001.mp4`;
       }
 
-      // 1 se zyada clips (jaise 40) hone par random/smart list banayega;
-      // 0 clips hone par empty list dega taaki neeche wali video chalti rahe.
-      function buildCenterClipCandidates(lowestNum) {
-        const api = window.RouletteClips || null;
-        const clipsArray =
-          (api && Array.isArray(api.ROULETTE_CLIPS_40) && api.ROULETTE_CLIPS_40) ||
-          (Array.isArray(ROULETTE_CLIPS_40) && ROULETTE_CLIPS_40) ||
-          [];
-
-        const clipsDir = (api && api.ROULETTE_CLIPS_DIR) || ROULETTE_CLIPS_DIR;
-        const list = [];
-
-        if (api && typeof api.getRouletteClipSrc === "function") {
-          const apiSrc = api.getRouletteClipSrc(lowestNum, totalSpinsCount);
-          if (apiSrc) list.push(apiSrc);
+      function getCenterClipSrc() {
+        if (ROULETTE_CLIPS_40.length > 0) {
+          return resolveClip(ROULETTE_CLIPS_40[centerClipIdx % ROULETTE_CLIPS_40.length], ROULETTE_CLIPS_DIR);
         }
-
-        if (clipsArray.length > 0) {
-          // 1 se zyada clips hain to random index se uthayega (aur baaki fallback order mein rakhega)
-          const randomStart = clipsArray.length > 1
-            ? Math.floor(Math.random() * clipsArray.length)
-            : 0;
-
-          for (let i = 0; i < clipsArray.length; i++) {
-            const idx = (randomStart + i) % clipsArray.length;
-            const fullPath = normalizeClipPath(clipsArray[idx], clipsDir);
-            if (fullPath && !list.includes(fullPath)) {
-              list.push(fullPath);
-            }
-          }
-        } else if (ROULETTE_FALLBACK_CLIP) {
-          list.push(ROULETTE_FALLBACK_CLIP);
+        if (rouletteApi && typeof rouletteApi.getRouletteClipSrc === "function") {
+          const s = rouletteApi.getRouletteClipSrc(WINNING_NUMBER, roundCounter);
+          if (s) return s;
         }
-
-        return list;
+        return ROULETTE_FALLBACK_CLIP;
       }
 
-      function getWinningNumberForClip(clipSrc, betsByKey = {}) {
-        const cleanSrc = String(clipSrc || "").split("?")[0].split("#")[0];
-        const fileName = cleanSrc.split("/").pop() || "";
-
-        // 1. Agar CLIP_WINNING_NUMBER_MAP mein is clip ka number fixed hai (e.g. clip.01.mp4 -> 16)
-        if (fileName && Object.prototype.hasOwnProperty.call(CLIP_WINNING_NUMBER_MAP, fileName)) {
-          return Number(CLIP_WINNING_NUMBER_MAP[fileName]);
-        }
-
-        // 2. Agar clip ke filename mein number likha hai (jaise 16.mp4 ya clip16.mp4)
-        const numMatch = fileName.match(/(?:^|\D)([0-9]|[12][0-9]|3[0-6])(?:\.\w+)?$/);
-        if (numMatch && Object.keys(betsByKey || {}).length === 0) {
-          return Number(numMatch[1]);
-        }
-
-        // 3. Warna jis number par sabse kam paisa laga ho, wahi number khulega
-        return pickLowestStakeWinningNumber(betsByKey);
-      }
-
-      function stopBottomVideoCompletely() {
-        if (rouletteLiveVideo) {
-          rouletteLiveVideo.pause();
-          try { rouletteLiveVideo.currentTime = 0; } catch (_) {}
-        }
-        if (belowBoardVideoRow) {
-          belowBoardVideoRow.classList.add("hidden-by-center");
-        }
-      }
-
-      // Jab beech wali koi video available na ho to neeche wali video hi chalti rahe
-      function keepBottomVideoRunningAsFallback() {
-        usingBottomAsFallbackCenter = true;
-        if (centerSpinVideo) {
-          centerSpinVideo.pause();
-          centerSpinVideo.removeAttribute("src");
-        }
-        if (centerSpinOverlay) {
-          centerSpinOverlay.classList.remove("active");
-        }
-        if (belowBoardVideoRow) {
-          belowBoardVideoRow.classList.remove("hidden-by-center");
-        }
-        if (rouletteLiveVideo && BOTTOM_VIDEO_ENABLED) {
-          if (!rouletteLiveVideo.getAttribute("src")) {
-            const src = getCurrentBottomClipSrc();
-            if (src) {
-              rouletteLiveVideo.src = encodeURI(src);
-              rouletteLiveVideo.load();
-            }
-          }
-          rouletteLiveVideo.loop = true;
-          safePlay(rouletteLiveVideo);
-        }
-      }
-
-      function getCountdownElapsedSec() {
-        const elapsedMs = Math.max(0, Date.now() - (countdownStartAnchorMs || Date.now()));
-        return Math.max(0, Math.min(COUNTDOWN_START_SECONDS, elapsedMs / 1000));
-      }
-
-      function syncBottomVideoToCountdown(videoEl, forceZero = false) {
-        if (!videoEl || !BOTTOM_VIDEO_ENABLED || phase !== "COUNTDOWN") return;
-        const dur = videoEl.duration;
-        if (!Number.isFinite(dur) || dur <= 0) return;
-
-        const targetSec = forceZero ? 0 : (getCountdownElapsedSec() % dur);
-        if (forceZero || Math.abs((videoEl.currentTime || 0) - targetSec) > 0.25) {
-          try {
-            videoEl.currentTime = targetSec;
-          } catch (_) {}
-        }
+      function getColor(n) {
+        if (n === 0) return "g";
+        return RED_SET.has(n) ? "r" : "b";
       }
 
       function betCoversNumber(betKey, num) {
@@ -1449,31 +1270,7 @@
         return 0;
       }
 
-      // Jis number par sabse kam paisa (payout risk) laga ho, wahi number chunega
-      function pickLowestStakeWinningNumber(betsByKey = {}) {
-        let minPayoutRisk = Infinity;
-        let bestNumbers = [];
-
-        for (let num = 0; num <= 36; num++) {
-          let risk = 0;
-          for (const [k, rawAmt] of Object.entries(betsByKey || {})) {
-            const amt = Number(rawAmt) || 0;
-            if (amt > 0 && betCoversNumber(k, num)) {
-              risk += amt * getBetMultiplier(k);
-            }
-          }
-          if (risk < minPayoutRisk) {
-            minPayoutRisk = risk;
-            bestNumbers = [num];
-          } else if (risk === minPayoutRisk) {
-            bestNumbers.push(num);
-          }
-        }
-
-        return bestNumbers[Math.floor(Math.random() * bestNumbers.length)];
-      }
-
-      function showBalanceWarningToast(msg = "Bet Not Confirm Check Exposure Limit And Balance.") {
+      function showToast(msg = "Bet Not Confirm Check Exposure Limit And Balance.") {
         if (!topToast || !topToastText) return;
         topToastText.textContent = msg;
         topToast.classList.add("show");
@@ -1483,177 +1280,62 @@
         }, 2500);
       }
 
-      function attachLockVeils() {
-        document.querySelectorAll("[data-bet]").forEach((el) => {
-          if (el.querySelector(".lock-veil")) return;
-          const veil = document.createElement("span");
-          veil.className = "lock-veil";
-          veil.innerHTML = LOCK_SVG_HTML;
-          el.appendChild(veil);
-        });
+      function animateTile(tileEl, ch) {
+        if (!tileEl) return;
+        tileEl.textContent = ch;
+        tileEl.classList.remove("flipping");
+        void tileEl.offsetWidth;
+        tileEl.classList.add("flipping");
       }
 
-      function animateTulaTile(el, newChar) {
-        if (!el) return;
-        el.textContent = newChar;
-        el.classList.remove("flipping");
-        void el.offsetWidth;
-        el.classList.add("flipping");
-      }
-
-      function renderTulaCountdown(sec) {
-        const clamped = Math.max(0, Math.min(COUNTDOWN_START_SECONDS, Number(sec) || 0));
+      function renderCountdown(sec) {
+        const clamped = Math.max(0, Math.min(COUNTDOWN_SECONDS, Number(sec) || 0));
         const str = String(clamped).padStart(2, "0");
-        const nextTens = str[0];
-        const nextOnes = str[1];
-
+        const t = str[0];
+        const o = str[1];
         if (prevTens === "" && prevOnes === "") {
-          prevTens = nextTens;
-          prevOnes = nextOnes;
-          if (flapTens) flapTens.textContent = nextTens;
-          if (flapOnes) flapOnes.textContent = nextOnes;
+          prevTens = t;
+          prevOnes = o;
+          if (flapTens) flapTens.textContent = t;
+          if (flapOnes) flapOnes.textContent = o;
           return;
         }
-
-        if (nextTens !== prevTens) {
-          prevTens = nextTens;
-          animateTulaTile(flapTens, nextTens);
+        if (t !== prevTens) {
+          prevTens = t;
+          animateTile(flapTens, t);
         } else if (flapTens) {
-          flapTens.textContent = nextTens;
+          flapTens.textContent = t;
         }
-
-        if (nextOnes !== prevOnes) {
-          prevOnes = nextOnes;
-          animateTulaTile(flapOnes, nextOnes);
+        if (o !== prevOnes) {
+          prevOnes = o;
+          animateTile(flapOnes, o);
         } else if (flapOnes) {
-          flapOnes.textContent = nextOnes;
+          flapOnes.textContent = o;
         }
       }
 
-      function setBoardLocked(locked) {
-        if (bettingMain) {
-          bettingMain.classList.toggle("board-locked", Boolean(locked));
-        }
-      }
-
-      function getColor(n) {
-        if (n === 0) return "g";
-        return RED_SET.has(n) ? "r" : "b";
-      }
-
-      function hideWinningPopup() {
-        if (popupHideTimerId) {
-          clearTimeout(popupHideTimerId);
-          popupHideTimerId = null;
+      function hidePopup() {
+        if (popupTimerId) {
+          clearTimeout(popupTimerId);
+          popupTimerId = null;
         }
         if (winningNumberPopup) {
           winningNumberPopup.classList.remove("visible", "r", "b", "g");
         }
-        document.querySelectorAll("[data-bet]").forEach((el) => {
-          el.classList.remove("win-highlight");
+        document.querySelectorAll("[data-bet]").forEach((node) => {
+          node.classList.remove("win-highlight");
         });
       }
 
-      // Roulette ke UPAR Red/Black/Green box mein popup dikhata hai
-      function showWinningPopupFor3Sec(winNum, durationMs = POPUP_DURATION_MS) {
-        if (!SHOW_WINNING_NUMBER_POPUP || typeof winNum !== "number" || !Number.isFinite(winNum)) return;
-        if (durationMs <= 0) return;
-
-        const colorCls = getColor(winNum);
-        if (winningNumberPopup) {
-          winningNumberPopup.textContent = String(winNum);
-          winningNumberPopup.classList.remove("r", "b", "g");
-          winningNumberPopup.classList.add(colorCls, "visible");
-        }
-
-        document.querySelectorAll("[data-bet]").forEach((el) => {
-          el.classList.toggle("win-highlight", el.dataset.bet === String(winNum));
+      function showPopup16() {
+        hidePopup();
+        if (!winningNumberPopup) return;
+        winningNumberPopup.textContent = String(WINNING_NUMBER);
+        winningNumberPopup.classList.add(getColor(WINNING_NUMBER), "visible");
+        document.querySelectorAll("[data-bet]").forEach((node) => {
+          node.classList.toggle("win-highlight", node.dataset.bet === String(WINNING_NUMBER));
         });
-
-        if (popupHideTimerId) clearTimeout(popupHideTimerId);
-        popupHideTimerId = setTimeout(() => {
-          hideWinningPopup();
-        }, durationMs);
-      }
-
-      function syncPopupWithSpinElapsed(elapsedSpinSec) {
-        if (!SHOW_WINNING_NUMBER_POPUP || phase !== "CENTER_VIDEO") return;
-        if (elapsedSpinSec >= POPUP_HIDE_AT_SEC) {
-          hideWinningPopup();
-          return;
-        }
-        if (elapsedSpinSec >= POPUP_SHOW_FROM_SEC) {
-          if (!popupTriggeredForThisSpin) {
-            popupTriggeredForThisSpin = true;
-            const remainingMs = Math.max(200, (POPUP_HIDE_AT_SEC - elapsedSpinSec) * 1000);
-            showWinningPopupFor3Sec(currentWinningNumber, remainingMs);
-          }
-        }
-      }
-
-      function settleRoundResult(winNum) {
-        if (resultSettledForSpin) return;
-        resultSettledForSpin = true;
-
-        if (typeof winNum === "number" && Number.isFinite(winNum)) {
-          let totalReturn = 0;
-          for (const [k, amt] of Object.entries(lockedRoundBets)) {
-            const mult = betCoversNumber(k, winNum) ? getBetMultiplier(k) : 0;
-            if (mult > 0) totalReturn += amt * mult;
-          }
-          if (totalReturn > 0) balance += totalReturn;
-
-          historyList.unshift(winNum);
-          if (historyList.length > 14) historyList.pop();
-
-          if (lastResultText) {
-            const colLabel = winNum === 0 ? "Green" : RED_SET.has(winNum) ? "Red" : "Black";
-            lastResultText.textContent = `Last Result: ${winNum} (${colLabel})`;
-          }
-
-          if (stat1) {
-            const prev = historyList[1];
-            stat1.textContent = prev !== undefined ? String(prev) : "--";
-            stat1.className = `stat-num ${prev !== undefined ? getColor(prev) : "b"}`;
-          }
-          if (stat2) {
-            stat2.textContent = String(winNum);
-            stat2.className = `stat-num ${getColor(winNum)}`;
-          }
-
-          if (sideHistory) {
-            sideHistory.innerHTML = "";
-            historyList.slice(0, 8).forEach((num) => {
-              const ball = document.createElement("span");
-              ball.className = `hist-ball ${getColor(num)}`;
-              ball.textContent = String(num);
-              sideHistory.appendChild(ball);
-            });
-          }
-        }
-
-        lockedRoundBets = {};
-        totalSpinsCount += 1;
-        spinsOnCurrentBottomClip += 1;
-        if (spinsOnCurrentBottomClip >= SPINS_PER_BOTTOM_CLIP && BOTTOM_CLIPS.length > 0) {
-          spinsOnCurrentBottomClip = 0;
-          bottomClipIndex = (bottomClipIndex + 1) % BOTTOM_CLIPS.length;
-        }
-
-        updateUI();
-      }
-
-      function buildGrid() {
-        if (!grid3col) return;
-        grid3col.innerHTML = "";
-        for (let n = 1; n <= 36; n++) {
-          const cell = document.createElement("div");
-          cell.className = `n-cell ${getColor(n)}`;
-          cell.dataset.bet = String(n);
-          cell.textContent = String(n);
-          grid3col.appendChild(cell);
-        }
-        attachLockVeils();
+        popupTimerId = setTimeout(hidePopup, POPUP_DURATION_MS);
       }
 
       function totalStake() {
@@ -1668,17 +1350,228 @@
         if (placedBetVal) placedBetVal.textContent = String(stake);
         if (roundIdText) roundIdText.textContent = `Round ID: ${roundCounter}`;
 
-        document.querySelectorAll("[data-bet]").forEach((el) => {
-          const k = el.dataset.bet;
-          const old = el.querySelector(".bet-chip-badge");
+        document.querySelectorAll("[data-bet]").forEach((node) => {
+          const old = node.querySelector(".bet-chip-badge");
           if (old) old.remove();
-
-          const amt = activeBets[k] || 0;
+          const amt = activeBets[node.dataset.bet] || 0;
           if (amt > 0) {
-            const badge = document.createElement("span");
-            badge.className = "bet-chip-badge";
-            badge.textContent = amt >= 1000 ? `${(amt / 1000).toFixed(1)}k` : String(amt);
-            el.appendChild(badge);
+            const b = document.createElement("span");
+            b.className = "bet-chip-badge";
+            b.textContent = amt >= 1000 ? `${(amt / 1000).toFixed(1)}k` : String(amt);
+            node.appendChild(b);
+          }
+        });
+      }
+
+      function settleResult16() {
+        let ret = 0;
+        for (const [k, amt] of Object.entries(lockedRoundBets)) {
+          if (betCoversNumber(k, WINNING_NUMBER)) ret += amt * getBetMultiplier(k);
+        }
+        if (ret > 0) balance += ret;
+        lockedRoundBets = {};
+
+        historyList.unshift(WINNING_NUMBER);
+        if (historyList.length > 14) historyList.pop();
+
+        if (lastResultText) {
+          lastResultText.textContent = `Last Result: ${WINNING_NUMBER} (${getColor(WINNING_NUMBER) === "r" ? "Red" : "Black"})`;
+        }
+        if (stat1) {
+          const prev = historyList[1];
+          stat1.textContent = prev !== undefined ? String(prev) : "--";
+          stat1.className = `stat-num ${prev !== undefined ? getColor(prev) : "b"}`;
+        }
+        if (stat2) {
+          stat2.textContent = String(WINNING_NUMBER);
+          stat2.className = `stat-num ${getColor(WINNING_NUMBER)}`;
+        }
+        if (sideHistory) {
+          sideHistory.innerHTML = "";
+          historyList.slice(0, 8).forEach((num) => {
+            const ball = document.createElement("span");
+            ball.className = `hist-ball ${getColor(num)}`;
+            ball.textContent = String(num);
+            sideHistory.appendChild(ball);
+          });
+        }
+        updateUI();
+      }
+
+      function stopCountdownTimer() {
+        if (countdownIntervalId) {
+          clearInterval(countdownIntervalId);
+          countdownIntervalId = null;
+        }
+      }
+
+      function startCountdownTimer() {
+        stopCountdownTimer();
+        currentSec = COUNTDOWN_SECONDS;
+        renderCountdown(currentSec);
+
+        countdownIntervalId = setInterval(() => {
+          if (phase !== "COUNTDOWN") return;
+          currentSec -= 1;
+          if (currentSec <= 0) {
+            currentSec = 0;
+            renderCountdown(0);
+            stopCountdownTimer();
+            if (phase === "COUNTDOWN") {
+              startCenterVideoAndLock();
+            }
+            return;
+          }
+          renderCountdown(currentSec);
+        }, 1000);
+      }
+
+      // Step 1: 20s countdown + neeche wali video
+      function startCountdownAndBottomPhase(nextRound = false) {
+        stopCountdownTimer();
+        hidePopup();
+        if (nextRound) {
+          settleResult16();
+          roundCounter += 1;
+          if (BOTTOM_CLIPS.length > 0) {
+            bottomClipIdx = (bottomClipIdx + 1) % BOTTOM_CLIPS.length;
+          }
+        }
+
+        phase = "COUNTDOWN";
+        popupShownInCurrentCenter = false;
+        if (bettingMain) bettingMain.classList.remove("board-locked");
+
+        if (centerSpinVideo) {
+          centerSpinVideo.pause();
+          centerSpinVideo.removeAttribute("src");
+          centerSpinVideo.load();
+        }
+        if (centerSpinOverlay) centerSpinOverlay.classList.remove("active");
+        if (belowBoardVideoRow) belowBoardVideoRow.classList.remove("hidden-by-center");
+        if (bottomVideoStatus) {
+          bottomVideoStatus.textContent = "";
+          bottomVideoStatus.classList.remove("visible");
+        }
+
+        if (rouletteLiveVideo) {
+          const src = getBottomClipSrc();
+          rouletteLiveVideo.loop = false;
+          rouletteLiveVideo.muted = true;
+          rouletteLiveVideo.src = encodeURI(src);
+          rouletteLiveVideo.load();
+          safePlay(rouletteLiveVideo);
+        }
+
+        updateUI();
+        startCountdownTimer();
+      }
+
+      // Step 2: Beech wali video start (jab tak poori na ho tab tak chalegi)
+      function startCenterVideoAndLock() {
+        if (phase === "CENTER_VIDEO") return;
+        phase = "CENTER_VIDEO";
+        popupShownInCurrentCenter = false;
+        stopCountdownTimer();
+        currentSec = 0;
+        renderCountdown(0);
+
+        if (totalStake() > 0) {
+          lastBets = { ...activeBets };
+          lockedRoundBets = { ...activeBets };
+        } else {
+          lockedRoundBets = {};
+        }
+        activeBets = {};
+        betStack = [];
+        exposure = 0;
+        updateUI();
+
+        if (bettingMain) bettingMain.classList.add("board-locked");
+        if (rouletteLiveVideo) rouletteLiveVideo.pause();
+        if (belowBoardVideoRow) belowBoardVideoRow.classList.add("hidden-by-center");
+
+        const src = getCenterClipSrc();
+        if (!src || !centerSpinVideo || !centerSpinOverlay) {
+          showPopup16();
+          setTimeout(() => startCountdownAndBottomPhase(true), POPUP_DURATION_MS);
+          return;
+        }
+
+        centerSpinOverlay.classList.add("active");
+        centerSpinVideo.loop = false;
+        centerSpinVideo.muted = true;
+        centerSpinVideo.src = encodeURI(src);
+        centerSpinVideo.load();
+        safePlay(centerSpinVideo);
+      }
+
+      if (rouletteLiveVideo) {
+        rouletteLiveVideo.addEventListener("ended", () => {
+          if (phase === "COUNTDOWN") {
+            startCenterVideoAndLock();
+          }
+        });
+
+        rouletteLiveVideo.addEventListener("error", () => {
+          if (phase !== "COUNTDOWN") return;
+          if (bottomVideoStatus) {
+            bottomVideoStatus.textContent = "Bottom video load nahi hui, countdown chal raha hai...";
+            bottomVideoStatus.classList.add("visible");
+          }
+        });
+      }
+
+      if (centerSpinVideo) {
+        centerSpinVideo.addEventListener("timeupdate", () => {
+          if (phase !== "CENTER_VIDEO" || popupShownInCurrentCenter) return;
+          const dur = centerSpinVideo.duration;
+          const cur = centerSpinVideo.currentTime || 0;
+          if (Number.isFinite(dur) && dur > 3 && cur >= dur - 3) {
+            popupShownInCurrentCenter = true;
+            showPopup16();
+          }
+        });
+
+        centerSpinVideo.addEventListener("ended", () => {
+          if (phase === "CENTER_VIDEO") {
+            if (ROULETTE_CLIPS_40.length > 0) {
+              centerClipIdx = (centerClipIdx + 1) % ROULETTE_CLIPS_40.length;
+            }
+            if (!popupShownInCurrentCenter) {
+              popupShownInCurrentCenter = true;
+              showPopup16();
+              setTimeout(() => startCountdownAndBottomPhase(true), 1200);
+            } else {
+              startCountdownAndBottomPhase(true);
+            }
+          }
+        });
+
+        centerSpinVideo.addEventListener("error", () => {
+          if (phase === "CENTER_VIDEO") {
+            showPopup16();
+            setTimeout(() => startCountdownAndBottomPhase(true), 1500);
+          }
+        });
+      }
+
+      function buildGrid() {
+        if (!grid3col) return;
+        grid3col.innerHTML = "";
+        for (let n = 1; n <= 36; n++) {
+          const cell = document.createElement("div");
+          cell.className = `n-cell ${getColor(n)}`;
+          cell.dataset.bet = String(n);
+          cell.textContent = String(n);
+          grid3col.appendChild(cell);
+        }
+        document.querySelectorAll("[data-bet]").forEach((node) => {
+          if (!node.querySelector(".lock-veil")) {
+            const veil = document.createElement("span");
+            veil.className = "lock-veil";
+            veil.innerHTML = LOCK_SVG_HTML;
+            node.appendChild(veil);
           }
         });
       }
@@ -1686,7 +1579,7 @@
       function placeBet(key) {
         if (phase !== "COUNTDOWN") return;
         if (balance <= 0 || balance < selectedChip) {
-          showBalanceWarningToast("Bet Not Confirm Check Exposure Limit And Balance.");
+          showToast();
           return;
         }
         balance -= selectedChip;
@@ -1725,7 +1618,7 @@
         if (!keys.length) return;
         const needed = Object.values(lastBets).reduce((a, b) => a + b, 0);
         if (balance + totalStake() < needed) {
-          showBalanceWarningToast("Bet Not Confirm Check Exposure Limit And Balance.");
+          showToast();
           return;
         }
         clearBets();
@@ -1739,335 +1632,22 @@
         updateUI();
       }
 
-      window.setExchangeUser = function setExchangeUser(payload = {}) {
+      window.setExchangeUser = function (payload = {}) {
         if (typeof payload.balance === "number") balance = payload.balance;
         if (typeof payload.exposure === "number") exposure = payload.exposure;
-        if (typeof payload.username === "string" && payload.username.trim()) {
-          username = payload.username.trim();
-        }
+        if (typeof payload.username === "string" && payload.username.trim()) username = payload.username.trim();
         updateUI();
       };
 
       window.addEventListener("message", (event) => {
-        const data = event.data;
-        if (data && typeof data === "object" && (data.type === "EXCHANGE_USER" || "balance" in data || "username" in data)) {
-          window.setExchangeUser(data);
+        const d = event.data;
+        if (d && typeof d === "object" && (d.type === "EXCHANGE_USER" || "balance" in d || "username" in d)) {
+          window.setExchangeUser(d);
         }
-      });
-
-      function startBottomVideo(forceFromStart = false) {
-        if (phase !== "COUNTDOWN") return;
-        if (belowBoardVideoRow) {
-          belowBoardVideoRow.classList.remove("hidden-by-center");
-        }
-        if (!BOTTOM_VIDEO_ENABLED || !rouletteLiveVideo) return;
-        const src = getCurrentBottomClipSrc();
-        if (!src) {
-          setBottomVideoError("Bottom clip path missing.");
-          return;
-        }
-        setBottomVideoError("");
-        bottomFallbackAttempted = false;
-        rouletteLiveVideo.muted = true;
-        rouletteLiveVideo.loop = true;
-
-        const encoded = encodeURI(src);
-        if (rouletteLiveVideo.getAttribute("src") !== encoded) {
-          rouletteLiveVideo.src = encoded;
-          rouletteLiveVideo.load();
-        } else {
-          syncBottomVideoToCountdown(rouletteLiveVideo, forceFromStart);
-        }
-        safePlay(rouletteLiveVideo);
-      }
-
-      if (rouletteLiveVideo) {
-        rouletteLiveVideo.addEventListener("loadedmetadata", () => {
-          setBottomVideoError("");
-          if (BOTTOM_VIDEO_ENABLED && phase === "COUNTDOWN") {
-            const atStart = getCountdownElapsedSec() < 0.8;
-            syncBottomVideoToCountdown(rouletteLiveVideo, atStart);
-            safePlay(rouletteLiveVideo);
-          }
-        });
-
-        rouletteLiveVideo.addEventListener("loadeddata", () => {
-          setBottomVideoError("");
-          if (BOTTOM_VIDEO_ENABLED && phase === "COUNTDOWN") {
-            const atStart = getCountdownElapsedSec() < 0.8;
-            syncBottomVideoToCountdown(rouletteLiveVideo, atStart);
-            safePlay(rouletteLiveVideo);
-          }
-        });
-
-        rouletteLiveVideo.addEventListener("error", () => {
-          if (phase !== "COUNTDOWN") return;
-          const currentSrc = rouletteLiveVideo.getAttribute("src") || "";
-          if (!bottomFallbackAttempted && ROULETTE_FALLBACK_CLIP && !currentSrc.includes(encodeURI(ROULETTE_FALLBACK_CLIP))) {
-            bottomFallbackAttempted = true;
-            rouletteLiveVideo.src = encodeURI(ROULETTE_FALLBACK_CLIP);
-            rouletteLiveVideo.load();
-            safePlay(rouletteLiveVideo);
-            return;
-          }
-          setBottomVideoError(`Video load nahi hui: ${decodeURIComponent(currentSrc)}`);
-        });
-      }
-
-      function tryPlayCenterCandidate(seekSec = 0) {
-        if (!CENTER_VIDEO_ENABLED || !centerSpinOverlay || !centerSpinVideo || centerCandidateIdx >= centerClipCandidates.length) {
-          // Agar beech wali koi video nahi hai ya saari fail ho gayin -> neeche wali video chalti rahe
-          keepBottomVideoRunningAsFallback();
-          currentWinningNumber = pickLowestStakeWinningNumber(lockedRoundBets);
-          return;
-        }
-
-        const clipSrc = centerClipCandidates[centerCandidateIdx];
-        currentWinningNumber = getWinningNumberForClip(clipSrc, lockedRoundBets);
-        usingBottomAsFallbackCenter = false;
-        stopBottomVideoCompletely();
-
-        centerSpinOverlay.classList.add("active");
-        centerSpinVideo.muted = true;
-        centerSpinVideo.loop = false;
-        centerSpinVideo.dataset.seekSec = String(Math.max(0, Number(seekSec) || 0));
-
-        const encoded = encodeURI(clipSrc);
-        if (centerSpinVideo.getAttribute("src") !== encoded) {
-          centerSpinVideo.src = encoded;
-          centerSpinVideo.load();
-        } else {
-          try { centerSpinVideo.currentTime = Math.max(0, Number(seekSec) || 0); } catch (_) {}
-        }
-        safePlay(centerSpinVideo);
-      }
-
-      function enterCenterVideoPhase(centerStartMs = Date.now(), seekSec = 0) {
-        phase = "CENTER_VIDEO";
-        centerVideoStartMs = centerStartMs;
-        currentSec = COUNTDOWN_END_SECONDS;
-        lastRenderedSec = COUNTDOWN_END_SECONDS;
-        resultSettledForSpin = false;
-        popupTriggeredForThisSpin = false;
-        hideWinningPopup();
-
-        if (totalStake() > 0) {
-          lastBets = { ...activeBets };
-          lockedRoundBets = { ...activeBets };
-        } else {
-          lockedRoundBets = {};
-        }
-        activeBets = {};
-        betStack = [];
-        exposure = 0;
-        updateUI();
-
-        const lowestStakeNum = pickLowestStakeWinningNumber(lockedRoundBets);
-        centerClipCandidates = buildCenterClipCandidates(lowestStakeNum);
-        centerCandidateIdx = 0;
-
-        renderTulaCountdown(COUNTDOWN_END_SECONDS);
-        setBoardLocked(true);
-
-        if (centerClipCandidates.length > 0) {
-          tryPlayCenterCandidate(seekSec);
-        } else {
-          keepBottomVideoRunningAsFallback();
-          currentWinningNumber = lowestStakeNum;
-        }
-
-        persistClockState();
-      }
-
-      function startCountdownAndBottomVideoFrom20(isNewRound = true, customAnchorMs = null) {
-        hideWinningPopup();
-        if (isNewRound && !resultSettledForSpin) {
-          settleRoundResult(currentWinningNumber);
-        }
-
-        if (centerSpinVideo) {
-          centerSpinVideo.pause();
-          centerSpinVideo.removeAttribute("src");
-          centerSpinVideo.load();
-        }
-        if (centerSpinOverlay) {
-          centerSpinOverlay.classList.remove("active");
-        }
-
-        phase = "COUNTDOWN";
-        centerVideoStartMs = 0;
-        popupTriggeredForThisSpin = false;
-        usingBottomAsFallbackCenter = false;
-        if (isNewRound) {
-          roundCounter++;
-        }
-        setBoardLocked(false);
-
-        countdownStartAnchorMs = typeof customAnchorMs === "number" && customAnchorMs > 0
-          ? customAnchorMs
-          : Date.now();
-
-        const elapsedSec = Math.max(0, Math.floor((Date.now() - countdownStartAnchorMs) / 1000));
-        currentSec = Math.max(
-          COUNTDOWN_END_SECONDS,
-          Math.min(COUNTDOWN_START_SECONDS, COUNTDOWN_START_SECONDS - elapsedSec)
-        );
-        lastRenderedSec = currentSec;
-        updateUI();
-
-        const freshFromStart = elapsedSec === 0;
-        renderTulaCountdown(currentSec);
-        startBottomVideo(freshFromStart);
-        persistClockState();
-      }
-
-      function initOrResumeContinuousClock() {
-        const savedPhase = readStorage(STORAGE_PHASE_KEY);
-        const savedAnchor = Number(readStorage(STORAGE_ANCHOR_KEY) || "0");
-        const savedCenterStart = Number(readStorage(STORAGE_CENTER_START_KEY) || "0");
-        const now = Date.now();
-
-        if (savedPhase === "CENTER_VIDEO" && savedCenterStart > 0) {
-          const elapsedCenterMs = now - savedCenterStart;
-          if (elapsedCenterMs < CENTER_SPIN_TOTAL_MS) {
-            enterCenterVideoPhase(savedCenterStart, elapsedCenterMs / 1000);
-            return;
-          }
-          startCountdownAndBottomVideoFrom20(true, now);
-          return;
-        }
-
-        if (savedPhase === "COUNTDOWN" && savedAnchor > 0) {
-          const elapsedSec = Math.floor((now - savedAnchor) / 1000);
-          const maxCountdownDurationSec = COUNTDOWN_START_SECONDS - COUNTDOWN_END_SECONDS;
-          if (elapsedSec >= 0 && elapsedSec < maxCountdownDurationSec) {
-            startCountdownAndBottomVideoFrom20(false, savedAnchor);
-            return;
-          }
-          enterCenterVideoPhase(now, 0);
-          return;
-        }
-
-        startCountdownAndBottomVideoFrom20(false, now);
-      }
-
-      function tickFlow() {
-        if (phase === "CENTER_VIDEO") {
-          renderTulaCountdown(COUNTDOWN_END_SECONDS);
-
-          const elapsedSpinSec = centerVideoStartMs > 0
-            ? (Date.now() - centerVideoStartMs) / 1000
-            : 0;
-
-          if (!usingBottomAsFallbackCenter && centerSpinVideo && centerSpinVideo.getAttribute("src")) {
-            stopBottomVideoCompletely();
-            if (centerSpinVideo.paused && !centerSpinVideo.ended) {
-              safePlay(centerSpinVideo);
-            }
-            const curVideoSec = Number(centerSpinVideo.currentTime || 0);
-            syncPopupWithSpinElapsed(curVideoSec > 0 ? curVideoSec : elapsedSpinSec);
-
-            if (Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
-              if (curVideoSec >= centerSpinVideo.duration - 0.12) {
-                startCountdownAndBottomVideoFrom20(true, Date.now());
-                return;
-              }
-            }
-          } else {
-            // Beech wali video nahi hai -> neeche wali video chalti rahe + 16s-19s par popup dikhe
-            syncPopupWithSpinElapsed(elapsedSpinSec);
-            if (elapsedSpinSec * 1000 >= CENTER_SPIN_TOTAL_MS) {
-              startCountdownAndBottomVideoFrom20(true, Date.now());
-              return;
-            }
-          }
-
-          if (centerVideoStartMs > 0 && Date.now() - centerVideoStartMs >= CENTER_SPIN_TOTAL_MS + 3000) {
-            startCountdownAndBottomVideoFrom20(true, Date.now());
-          }
-          return;
-        }
-
-        hideWinningPopup();
-        const elapsedSec = Math.floor((Date.now() - countdownStartAnchorMs) / 1000);
-        const remaining = COUNTDOWN_START_SECONDS - elapsedSec;
-
-        if (remaining <= COUNTDOWN_END_SECONDS) {
-          renderTulaCountdown(COUNTDOWN_END_SECONDS);
-          enterCenterVideoPhase(Date.now(), 0);
-          return;
-        }
-
-        currentSec = remaining;
-        if (currentSec !== lastRenderedSec) {
-          lastRenderedSec = currentSec;
-          renderTulaCountdown(currentSec);
-          if (rouletteLiveVideo && !rouletteLiveVideo.paused) {
-            syncBottomVideoToCountdown(rouletteLiveVideo, false);
-          }
-        }
-      }
-
-      if (centerSpinVideo) {
-        centerSpinVideo.addEventListener("timeupdate", () => {
-          if (phase !== "CENTER_VIDEO" || usingBottomAsFallbackCenter) return;
-          syncPopupWithSpinElapsed(Number(centerSpinVideo.currentTime || 0));
-        });
-
-        centerSpinVideo.addEventListener("loadedmetadata", () => {
-          if (phase !== "CENTER_VIDEO" || usingBottomAsFallbackCenter) return;
-          const seek = Number(centerSpinVideo.dataset.seekSec || "0");
-          if (seek > 0 && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
-            if (seek >= centerSpinVideo.duration - 0.35) {
-              startCountdownAndBottomVideoFrom20(true, Date.now());
-              return;
-            }
-            try { centerSpinVideo.currentTime = seek; } catch (_) {}
-          } else {
-            try { centerSpinVideo.currentTime = 0; } catch (_) {}
-          }
-          safePlay(centerSpinVideo);
-        });
-
-        centerSpinVideo.addEventListener("loadeddata", () => {
-          if (phase === "CENTER_VIDEO" && !usingBottomAsFallbackCenter) {
-            safePlay(centerSpinVideo);
-          }
-        });
-
-        // Agar ek clip load nahi hui to turant round band karne ke bajay agli available clip try karega,
-        // aur agar koi bhi clip nahi mili to neeche wali video ko hi chalu rakhega!
-        centerSpinVideo.addEventListener("error", () => {
-          if (phase !== "CENTER_VIDEO") return;
-          centerCandidateIdx += 1;
-          if (centerCandidateIdx < centerClipCandidates.length) {
-            tryPlayCenterCandidate(0);
-          } else {
-            keepBottomVideoRunningAsFallback();
-            currentWinningNumber = pickLowestStakeWinningNumber(lockedRoundBets);
-          }
-        });
-
-        centerSpinVideo.addEventListener("ended", () => {
-          if (phase === "CENTER_VIDEO" && !usingBottomAsFallbackCenter) {
-            startCountdownAndBottomVideoFrom20(true, Date.now());
-          }
-        });
-      }
-
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") {
-          initOrResumeContinuousClock();
-        }
-      });
-
-      window.addEventListener("pageshow", () => {
-        initOrResumeContinuousClock();
       });
 
       if (homeBtn) {
         homeBtn.addEventListener("click", () => {
-          persistClockState();
           if (typeof window.onNavigateDashboard === "function") {
             window.onNavigateDashboard();
             return;
@@ -2106,7 +1686,6 @@
             selectedChip = Number(chipEl.dataset.chip);
             return;
           }
-
           const betEl = e.target.closest("[data-bet]");
           if (betEl && betEl.dataset.bet !== undefined) {
             placeBet(betEl.dataset.bet);
@@ -2131,13 +1710,13 @@
       if (searchInput) {
         searchInput.addEventListener("input", () => {
           const q = searchInput.value.trim().toLowerCase();
-          document.querySelectorAll("[data-bet]").forEach((el) => {
+          document.querySelectorAll("[data-bet]").forEach((node) => {
             if (!q) {
-              el.style.opacity = "";
+              node.style.opacity = "";
               return;
             }
-            const match = el.dataset.bet.toLowerCase().includes(q) || el.textContent.toLowerCase().includes(q);
-            el.style.opacity = match ? "1" : "0.35";
+            const match = node.dataset.bet.toLowerCase().includes(q) || node.textContent.toLowerCase().includes(q);
+            node.style.opacity = match ? "1" : "0.35";
           });
         });
       }
@@ -2146,19 +1725,13 @@
       if (rebetBtn) rebetBtn.addEventListener("click", rebet);
       if (clearBtn) clearBtn.addEventListener("click", clearBets);
 
-      buildGrid();
-      initOrResumeContinuousClock();
-      setInterval(tickFlow, TICK_MS);
       document.addEventListener("touchstart", () => {
-        if (BOTTOM_VIDEO_ENABLED && (phase === "COUNTDOWN" || usingBottomAsFallbackCenter)) {
-          if (phase === "COUNTDOWN") syncBottomVideoToCountdown(rouletteLiveVideo, false);
-          safePlay(rouletteLiveVideo);
-        }
-        if (CENTER_VIDEO_ENABLED && phase === "CENTER_VIDEO" && !usingBottomAsFallbackCenter) {
-          safePlay(centerSpinVideo);
-        }
+        if (phase === "COUNTDOWN") safePlay(rouletteLiveVideo);
+        else if (phase === "CENTER_VIDEO") safePlay(centerSpinVideo);
       }, { once: true, passive: true });
-      updateUI();
+
+      buildGrid();
+      startCountdownAndBottomPhase(false);
     })();
   </script>
 </body>
