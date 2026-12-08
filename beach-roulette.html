@@ -76,9 +76,7 @@
       gap: 8px;
     }
 
-    .top-toast.show {
-      display: flex;
-    }
+    .top-toast.show { display: flex; }
 
     .top-toast-badge {
       width: 18px;
@@ -103,12 +101,7 @@
       border-bottom: 1px solid var(--border);
     }
 
-    .top-left {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-    }
+    .top-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
 
     .home-btn {
       width: 30px;
@@ -134,9 +127,7 @@
       white-space: nowrap;
     }
 
-    .brand-box span {
-      color: var(--gold);
-    }
+    .brand-box span { color: var(--gold); }
 
     .top-right {
       display: flex;
@@ -146,18 +137,8 @@
       text-align: right;
     }
 
-    .balance-line {
-      font-size: clamp(11px, 1.4vw, 13px);
-      font-weight: 800;
-      color: #e2e8f0;
-      white-space: nowrap;
-    }
-
-    .balance-line span {
-      color: var(--gold);
-      font-weight: 900;
-    }
-
+    .balance-line { font-size: clamp(11px, 1.4vw, 13px); font-weight: 800; color: #e2e8f0; white-space: nowrap; }
+    .balance-line span { color: var(--gold); font-weight: 900; }
     .exp-user-line {
       font-size: clamp(10px, 1.3vw, 12px);
       font-weight: 700;
@@ -167,16 +148,8 @@
       gap: 6px;
       white-space: nowrap;
     }
-
-    .exp-user-line .exp-val {
-      color: #f8fafc;
-      font-weight: 800;
-    }
-
-    .exp-user-line .user-id {
-      color: var(--cyan);
-      font-weight: 800;
-    }
+    .exp-user-line .exp-val { color: #f8fafc; font-weight: 800; }
+    .exp-user-line .user-id { color: var(--cyan); font-weight: 800; }
 
     .search-ticker-row {
       background: #0b2638;
@@ -225,16 +198,8 @@
       align-items: center;
     }
 
-    .ticker-track {
-      display: inline-block;
-      padding-left: 100%;
-      animation: tickerMove 16s linear infinite;
-    }
-
-    @keyframes tickerMove {
-      0% { transform: translateX(0); }
-      100% { transform: translateX(-100%); }
-    }
+    .ticker-track { display: inline-block; padding-left: 100%; animation: tickerMove 16s linear infinite; }
+    @keyframes tickerMove { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
 
     .search-drawer {
       display: none;
@@ -244,10 +209,7 @@
       align-items: center;
       gap: 8px;
     }
-
-    .search-drawer.open {
-      display: flex;
-    }
+    .search-drawer.open { display: flex; }
 
     .search-input {
       flex: 1;
@@ -259,10 +221,7 @@
       color: var(--text-light);
       outline: none;
     }
-
-    .search-input::placeholder {
-      color: #94a3b8;
-    }
+    .search-input::placeholder { color: #94a3b8; }
 
     .search-close-btn {
       background: transparent;
@@ -287,14 +246,7 @@
       flex-wrap: wrap;
       border-bottom: 1px solid var(--border);
     }
-
-    .sub-left {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
+    .sub-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .game-tag {
       background: var(--panel-dark);
       color: var(--cyan);
@@ -302,11 +254,7 @@
       border-radius: 3px;
       border: 1px solid rgba(34, 211, 238, 0.3);
     }
-
-    .round-id {
-      color: #e2e8f0;
-      font-size: clamp(10px, 1.3vw, 12px);
-    }
+    .round-id { color: #e2e8f0; font-size: clamp(10px, 1.3vw, 12px); }
 
     .mode-stats-row {
       background: var(--panel-slate);
@@ -317,7 +265,6 @@
       gap: 8px;
       border-bottom: 1px solid var(--border);
     }
-
     .stats-box {
       display: flex;
       align-items: center;
@@ -327,7 +274,6 @@
       color: #cbd5e1;
       justify-self: start;
     }
-
     .stat-num {
       padding: 2px 7px;
       border-radius: 3px;
@@ -337,17 +283,11 @@
       min-width: 22px;
       text-align: center;
     }
-
     .stat-num.g { background: var(--green); }
     .stat-num.r { background: var(--red); }
     .stat-num.b { background: var(--black); border: 1px solid rgba(255,255,255,0.25); }
 
-    .back-lay-group {
-      display: flex;
-      gap: 6px;
-      justify-self: center;
-    }
-
+    .back-lay-group { display: flex; gap: 6px; justify-self: center; }
     .bl-btn {
       border: none;
       border-radius: 10px;
@@ -358,7 +298,6 @@
       color: #111827;
       transition: filter 0.15s ease;
     }
-
     .bl-btn.back { background: #72b5e8; }
     .bl-btn.lay { background: #f49ac2; }
     .bl-btn:not(.active) { filter: brightness(0.86); }
@@ -390,11 +329,7 @@
       z-index: 30;
       pointer-events: none;
     }
-
-    .center-spin-overlay.active {
-      display: block;
-    }
-
+    .center-spin-overlay.active { display: block; }
     .center-spin-overlay video {
       width: 100%;
       height: 100%;
@@ -425,11 +360,7 @@
       pointer-events: none;
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.85);
     }
-
-    .winning-number-popup.visible {
-      display: flex;
-    }
-
+    .winning-number-popup.visible { display: flex; }
     .winning-number-popup.r { background: var(--red); }
     .winning-number-popup.b { background: #090d16; }
     .winning-number-popup.g { background: var(--green); }
@@ -440,11 +371,7 @@
       box-shadow: 0 0 14px rgba(245, 196, 81, 0.85);
     }
 
-    .left-column-wrap {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
+    .left-column-wrap { display: flex; flex-direction: column; gap: 5px; }
 
     .tula-flip-row {
       display: inline-flex;
@@ -470,7 +397,6 @@
       transform-style: preserve-3d;
       overflow: hidden;
     }
-
     .tula-flap-tile::after {
       content: "";
       position: absolute;
@@ -482,11 +408,7 @@
       box-shadow: 0 1px 0 rgba(255, 255, 255, 0.14);
       pointer-events: none;
     }
-
-    .tula-flap-tile.flipping {
-      animation: tulaFlapFold 0.36s cubic-bezier(0.25, 0.85, 0.35, 1);
-    }
-
+    .tula-flap-tile.flipping { animation: tulaFlapFold 0.36s cubic-bezier(0.25, 0.85, 0.35, 1); }
     @keyframes tulaFlapFold {
       0% { transform: rotateX(0deg); filter: brightness(1); }
       45% { transform: rotateX(-82deg); filter: brightness(0.75); }
@@ -494,24 +416,9 @@
       100% { transform: rotateX(0deg); filter: brightness(1); }
     }
 
-    .left-zones {
-      flex: 1;
-      display: grid;
-      grid-template-columns: 36px 1fr;
-      gap: 2px;
-    }
-
-    .even-col {
-      display: grid;
-      grid-template-rows: repeat(6, 1fr);
-      gap: 2px;
-    }
-
-    .dozen-col {
-      display: grid;
-      grid-template-rows: repeat(3, 1fr);
-      gap: 2px;
-    }
+    .left-zones { flex: 1; display: grid; grid-template-columns: 36px 1fr; gap: 2px; }
+    .even-col { display: grid; grid-template-rows: repeat(6, 1fr); gap: 2px; }
+    .dozen-col { display: grid; grid-template-rows: repeat(3, 1fr); gap: 2px; }
 
     .z-cell {
       position: relative;
@@ -531,11 +438,7 @@
       overflow: hidden;
     }
 
-    .center-board {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
+    .center-board { display: flex; flex-direction: column; gap: 2px; }
 
     .zero-bar {
       position: relative;
@@ -553,11 +456,7 @@
       overflow: hidden;
     }
 
-    .grid-3col {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 2px;
-    }
+    .grid-3col { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
 
     .n-cell {
       position: relative;
@@ -572,15 +471,10 @@
       border: 1px solid rgba(255,255,255,0.12);
       overflow: hidden;
     }
-
     .n-cell.r { background: var(--red); }
     .n-cell.b { background: var(--black); }
 
-    .col-2to1-row {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 2px;
-    }
+    .col-2to1-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
 
     .col2to1-cell {
       position: relative;
@@ -608,27 +502,11 @@
       z-index: 4;
       pointer-events: none;
     }
+    .lock-svg { width: 12px; height: 12px; color: #d1d5db; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.85)); }
 
-    .lock-svg {
-      width: 12px;
-      height: 12px;
-      color: #d1d5db;
-      filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.85));
-    }
-
-    .betting-main.board-locked [data-bet] .lock-veil {
-      display: flex;
-    }
-
-    .betting-main.board-locked [data-bet] {
-      filter: saturate(0.25) brightness(0.76);
-      cursor: not-allowed;
-    }
-
-    .betting-main.board-locked .right-chips {
-      opacity: 0.5;
-      pointer-events: none;
-    }
+    .betting-main.board-locked [data-bet] .lock-veil { display: flex; }
+    .betting-main.board-locked [data-bet] { filter: saturate(0.25) brightness(0.76); cursor: not-allowed; }
+    .betting-main.board-locked .right-chips { opacity: 0.5; pointer-events: none; }
 
     .bet-chip-badge {
       position: absolute;
@@ -668,29 +546,15 @@
       box-shadow: 0 2px 5px rgba(0,0,0,0.45);
       flex-shrink: 0;
     }
-
     .chip-circle[data-chip="25"] { background: #1d4ed8; }
     .chip-circle[data-chip="50"] { background: #0284c7; }
     .chip-circle[data-chip="100"] { background: #2563eb; }
     .chip-circle[data-chip="200"] { background: #16a34a; }
     .chip-circle[data-chip="500"] { background: #15803d; }
     .chip-circle[data-chip="1000"] { background: #7e22ce; }
+    .chip-circle.active { transform: scale(1.08); border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
 
-    .chip-circle.active {
-      transform: scale(1.08);
-      border-color: var(--gold);
-      box-shadow: 0 0 0 2px var(--gold);
-    }
-
-    .side-ctrl-item {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-      cursor: pointer;
-      margin-top: 2px;
-    }
-
+    .side-ctrl-item { display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; margin-top: 2px; }
     .side-ctrl-circle {
       width: 28px;
       height: 28px;
@@ -702,19 +566,10 @@
       color: #fff;
       box-shadow: 0 2px 4px rgba(0,0,0,0.4);
     }
-
     .side-ctrl-item.undo .side-ctrl-circle { background: #dc2626; }
     .side-ctrl-item.repeat .side-ctrl-circle { background: #0284c7; }
     .side-ctrl-item.clear .side-ctrl-circle { background: #eab308; color: #07131d; }
-
-    .side-ctrl-label {
-      font-size: 9px;
-      font-weight: 700;
-      color: #e2e8f0;
-      line-height: 1.1;
-      text-align: center;
-      white-space: nowrap;
-    }
+    .side-ctrl-label { font-size: 9px; font-weight: 700; color: #e2e8f0; line-height: 1.1; text-align: center; white-space: nowrap; }
 
     .below-board-video-row {
       width: 100%;
@@ -725,10 +580,7 @@
       gap: 4px;
       background: var(--bg-shell);
     }
-
-    .below-board-video-row.hidden-by-center {
-      display: none;
-    }
+    .below-board-video-row.hidden-by-center { display: none; }
 
     .roulette-side-video-box {
       width: 58%;
@@ -740,7 +592,6 @@
       overflow: hidden;
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
     }
-
     .roulette-side-video-box video {
       width: 100%;
       height: 100%;
@@ -755,10 +606,7 @@
       color: #f87171;
       display: none;
     }
-
-    .bottom-video-status.visible {
-      display: block;
-    }
+    .bottom-video-status.visible { display: block; }
 
     .history-footer {
       background: var(--panel-slate);
@@ -770,19 +618,8 @@
       gap: 10px;
       flex-wrap: wrap;
     }
-
-    .history-label {
-      font-size: clamp(11px, 1.4vw, 13px);
-      font-weight: 800;
-      color: var(--cyan);
-    }
-
-    .side-history {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-    }
-
+    .history-label { font-size: clamp(11px, 1.4vw, 13px); font-weight: 800; color: var(--cyan); }
+    .side-history { display: flex; flex-wrap: wrap; gap: 5px; }
     .hist-ball {
       width: 24px;
       height: 24px;
@@ -794,24 +631,13 @@
       place-items: center;
       border: 1px solid rgba(255,255,255,0.2);
     }
-
     .hist-ball.r { background: var(--red); }
     .hist-ball.b { background: var(--black); }
     .hist-ball.g { background: var(--green); }
 
-    .bottom-spacer {
-      flex: 1;
-      min-height: 220px;
-      background: var(--bg-shell);
-    }
+    .bottom-spacer { flex: 1; min-height: 220px; background: var(--bg-shell); }
 
-    .exchange-footer {
-      margin-top: auto;
-      background: var(--panel-dark);
-      border-top: 1px solid var(--border);
-      color: #cbd5e1;
-    }
-
+    .exchange-footer { margin-top: auto; background: var(--panel-dark); border-top: 1px solid var(--border); color: #cbd5e1; }
     .footer-links-bar {
       background: var(--teal-bar);
       padding: 9px 14px;
@@ -823,13 +649,7 @@
       font-size: 12px;
       font-weight: 700;
     }
-
-    .footer-links-bar span {
-      text-decoration: underline;
-      color: #ffffff;
-      cursor: pointer;
-    }
-
+    .footer-links-bar span { text-decoration: underline; color: #ffffff; cursor: pointer; }
     .support-banner {
       background: #0b2638;
       padding: 10px 12px;
@@ -839,7 +659,6 @@
       color: var(--gold);
       border-bottom: 1px solid var(--border);
     }
-
     .legal-box {
       background: #07141f;
       padding: 12px 14px 16px;
@@ -849,15 +668,7 @@
       gap: 8px;
       text-align: center;
     }
-
-    .ssl-row {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
+    .ssl-row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
     .ssl-badge {
       background: #15803d;
       color: #ffffff;
@@ -867,26 +678,9 @@
       border-radius: 4px;
       border: 1px solid rgba(255,255,255,0.2);
     }
-
-    .ssl-copy {
-      text-align: left;
-      font-size: 11px;
-      line-height: 1.3;
-    }
-
-    .ssl-copy strong {
-      color: var(--cyan);
-      display: block;
-    }
-
-    .badges-row {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      margin-top: 2px;
-    }
-
+    .ssl-copy { text-align: left; font-size: 11px; line-height: 1.3; }
+    .ssl-copy strong { color: var(--cyan); display: block; }
+    .badges-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 2px; }
     .age-pill {
       width: 26px;
       height: 26px;
@@ -899,53 +693,22 @@
       place-items: center;
       border: 1px solid rgba(255,255,255,0.25);
     }
-
-    .copy-text {
-      font-size: 11px;
-      color: #94a3b8;
-    }
+    .copy-text { font-size: 11px; color: #94a3b8; }
 
     @media (min-width: 768px) {
-      .betting-main {
-        padding: 8px 14px 8px;
-        gap: 10px;
-      }
-      .center-spin-overlay {
-        width: 94%;
-        max-width: 920px;
-        top: 56%;
-      }
-      .winning-number-popup {
-        top: 15%;
-      }
-      .below-board-video-row {
-        padding: 6px 14px 12px;
-      }
-      .roulette-side-video-box {
-        width: 360px;
-        max-width: 45%;
-      }
-      .zero-bar {
-        height: 42px;
-      }
-      .n-cell, .col2to1-cell {
-        height: 40px;
-      }
-      .chip-circle {
-        width: 40px;
-        height: 40px;
-        font-size: 10px;
-      }
-      .bottom-spacer {
-        min-height: 260px;
-      }
+      .betting-main { padding: 8px 14px 8px; gap: 10px; }
+      .center-spin-overlay { width: 94%; max-width: 920px; top: 56%; }
+      .winning-number-popup { top: 15%; }
+      .below-board-video-row { padding: 6px 14px 12px; }
+      .roulette-side-video-box { width: 360px; max-width: 45%; }
+      .zero-bar { height: 42px; }
+      .n-cell, .col2to1-cell { height: 40px; }
+      .chip-circle { width: 40px; height: 40px; font-size: 10px; }
+      .bottom-spacer { min-height: 260px; }
     }
 
     @media (min-width: 1024px) {
-      .center-spin-overlay {
-        width: 95%;
-        max-width: 1020px;
-      }
+      .center-spin-overlay { width: 95%; max-width: 1020px; }
     }
   </style>
 </head>
@@ -1019,11 +782,11 @@
       <div class="winning-number-popup" id="winningNumberPopup">16</div>
 
       <div class="center-spin-overlay" id="centerSpinOverlay">
-        <video id="centerSpinVideo" muted playsinline preload="auto"></video>
+        <video id="centerSpinVideo" muted playsinline autoplay preload="auto"></video>
       </div>
 
       <div class="left-column-wrap">
-        <div class="tula-flip-row" id="tulaFlipRow" title="Betting Time (20s to 01s)">
+        <div class="tula-flip-row" id="tulaFlipRow" title="Betting Time (20s to 00s)">
           <span class="tula-flap-tile" id="flapTens">2</span>
           <span class="tula-flap-tile" id="flapOnes">0</span>
         </div>
@@ -1082,7 +845,7 @@
 
     <div class="below-board-video-row" id="belowBoardVideoRow">
       <div class="roulette-side-video-box">
-        <video id="rouletteLiveVideo" loop muted playsinline preload="auto"></video>
+        <video id="rouletteLiveVideo" loop muted playsinline autoplay preload="auto"></video>
       </div>
       <div class="bottom-video-status" id="bottomVideoStatus"></div>
     </div>
@@ -1124,28 +887,29 @@
       const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
       const WINNING_NUMBER = 16;
 
-      // 20s countdown (20 -> 1) + ~20s beech spin video = ~40s global cycle
-      // Sabhi phones/devices mein ek hi epoch time se sync
-      const COUNTDOWN_SECONDS = 20;
-      const COUNTDOWN_MS = COUNTDOWN_SECONDS * 1000;
-      const SPIN_VIDEO_MS = 20000;
-      const CYCLE_MS = COUNTDOWN_MS + SPIN_VIDEO_MS;
+      // 20s se 00s tak 21 ticks (20, 19, ..., 02, 01, 00):
+      // - 20 se 02 (19s): Neeche wali video + board unlocked
+      // - 01 par pahunchte hi 3 kaam ek saath:
+      //   1) Neeche wali video band
+      //   2) Board lock
+      //   3) Beech wali video chalu (~20s, yani 01, 00 + agle 18s = 20s)
+      const OPEN_BET_SECONDS = 19; // 20s -> 02s
+      const SPIN_SECONDS = 20;     // 01s, 00s + 18s (beech wali video poori ~20s)
+      const CYCLE_SECONDS = OPEN_BET_SECONDS + SPIN_SECONDS; // 39s total loop
+      const CYCLE_MS = CYCLE_SECONDS * 1000;
       const GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
 
-      // Beech video ke ~16s par ball 16 par rukti hai -> 16s se 19s tak popup show hoga
+      // Beech wali video mein 16s se 19s tak 16 show hoga
       const POPUP_SHOW_AT_SEC = 16;
       const POPUP_HIDE_AT_SEC = 19;
 
       const bottomApi = window.BottomClips || null;
       const rouletteApi = window.RouletteClips || null;
 
-      const BOTTOM_CLIPS_DIR = bottomApi && bottomApi.BOTTOM_CLIPS_DIR ? bottomApi.BOTTOM_CLIPS_DIR : "./bottom-clips";
-      const BOTTOM_CLIPS = bottomApi && Array.isArray(bottomApi.BOTTOM_CLIPS) ? bottomApi.BOTTOM_CLIPS : [];
-      const ROULETTE_CLIPS_DIR = rouletteApi && rouletteApi.ROULETTE_CLIPS_DIR ? rouletteApi.ROULETTE_CLIPS_DIR : "./roulette-clips";
-      const ROULETTE_CLIPS_40 = rouletteApi && Array.isArray(rouletteApi.ROULETTE_CLIPS_40) ? rouletteApi.ROULETTE_CLIPS_40 : [];
-      const ROULETTE_FALLBACK_CLIP = rouletteApi && rouletteApi.ROULETTE_FALLBACK_CLIP
-        ? rouletteApi.ROULETTE_FALLBACK_CLIP
-        : `${ROULETTE_CLIPS_DIR}/clip.01.mp4`;
+      const BOTTOM_CLIPS_DIR = (bottomApi && bottomApi.BOTTOM_CLIPS_DIR) ? bottomApi.BOTTOM_CLIPS_DIR : "./bottom-clips";
+      const BOTTOM_CLIPS = (bottomApi && Array.isArray(bottomApi.BOTTOM_CLIPS)) ? bottomApi.BOTTOM_CLIPS : [];
+      const ROULETTE_CLIPS_DIR = (rouletteApi && rouletteApi.ROULETTE_CLIPS_DIR) ? rouletteApi.ROULETTE_CLIPS_DIR : "./roulette-clips";
+      const ROULETTE_CLIPS_40 = (rouletteApi && Array.isArray(rouletteApi.ROULETTE_CLIPS_40)) ? rouletteApi.ROULETTE_CLIPS_40 : [];
 
       const LOCK_SVG_HTML = '<svg class="lock-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4V7z"/></svg>';
 
@@ -1194,18 +958,26 @@
       let historyList = [];
 
       let currentCycleIndex = -1;
-      let currentPhase = ""; // "COUNTDOWN" | "SPIN"
+      let currentPhase = ""; // "OPEN" | "SPIN"
       let lastDisplayedCount = -1;
       let prevTens = "";
       let prevOnes = "";
-      let activeCenterClipSrc = "";
-      let activeBottomClipSrc = "";
       let settledCycleForIndex = -1;
       let toastTimerId = null;
+
+      let bottomCandidates = [];
+      let bottomCandidateIdx = 0;
+      let activeBottomUrl = "";
+
+      let centerCandidates = [];
+      let centerCandidateIdx = 0;
+      let activeCenterUrl = "";
 
       function safePlay(videoEl) {
         if (!videoEl || !videoEl.getAttribute("src")) return;
         videoEl.muted = true;
+        videoEl.setAttribute("muted", "");
+        videoEl.setAttribute("playsinline", "");
         const p = videoEl.play();
         if (p && typeof p.catch === "function") {
           p.catch(() => {});
@@ -1219,26 +991,79 @@
         return (s.startsWith(".") || s.startsWith("/") || s.startsWith("http")) ? s : `${dir}/${s}`;
       }
 
-      function getBottomClipSrc(cycleIdx) {
-        if (bottomApi && typeof bottomApi.getBottomClipSrc === "function") {
-          const s = bottomApi.getBottomClipSrc(cycleIdx);
-          if (s) return s;
-        }
-        if (BOTTOM_CLIPS.length > 0) {
-          return resolveClip(BOTTOM_CLIPS[Math.abs(cycleIdx) % BOTTOM_CLIPS.length], BOTTOM_CLIPS_DIR);
-        }
-        return `${BOTTOM_CLIPS_DIR}/screen0001.mp4`;
+      function uniqueList(arr) {
+        return Array.from(new Set(arr.filter(Boolean)));
       }
 
-      function getCenterClipSrc(cycleIdx) {
+      function getBottomCandidates(cycleIdx) {
+        const list = [];
+        if (bottomApi && typeof bottomApi.getBottomClipSrc === "function") {
+          list.push(bottomApi.getBottomClipSrc(cycleIdx));
+        }
+        if (BOTTOM_CLIPS.length > 0) {
+          list.push(resolveClip(BOTTOM_CLIPS[Math.abs(cycleIdx) % BOTTOM_CLIPS.length], BOTTOM_CLIPS_DIR));
+          list.push(resolveClip(BOTTOM_CLIPS[0], BOTTOM_CLIPS_DIR));
+        }
+        list.push(
+          `${BOTTOM_CLIPS_DIR}/screen0001.mp4`,
+          `${BOTTOM_CLIPS_DIR}/clip.01.mp4`,
+          `${BOTTOM_CLIPS_DIR}/clip1.mp4`,
+          `${BOTTOM_CLIPS_DIR}/1.mp4`,
+          `${BOTTOM_CLIPS_DIR}/0.mp4`,
+          `./roulette-clips/screen0001.mp4`,
+          `./roulette-clips/clip.01.mp4`,
+          `./roulette-clips/16.mp4`
+        );
+        return uniqueList(list);
+      }
+
+      function getCenterCandidates(cycleIdx) {
+        const list = [];
         if (ROULETTE_CLIPS_40.length > 0) {
-          return resolveClip(ROULETTE_CLIPS_40[Math.abs(cycleIdx) % ROULETTE_CLIPS_40.length], ROULETTE_CLIPS_DIR);
+          list.push(resolveClip(ROULETTE_CLIPS_40[Math.abs(cycleIdx) % ROULETTE_CLIPS_40.length], ROULETTE_CLIPS_DIR));
+          list.push(resolveClip(ROULETTE_CLIPS_40[0], ROULETTE_CLIPS_DIR));
         }
         if (rouletteApi && typeof rouletteApi.getRouletteClipSrc === "function") {
-          const s = rouletteApi.getRouletteClipSrc(WINNING_NUMBER, cycleIdx);
-          if (s) return s;
+          list.push(rouletteApi.getRouletteClipSrc(WINNING_NUMBER, cycleIdx));
         }
-        return ROULETTE_FALLBACK_CLIP;
+        if (rouletteApi && rouletteApi.ROULETTE_FALLBACK_CLIP) {
+          list.push(rouletteApi.ROULETTE_FALLBACK_CLIP);
+        }
+        list.push(
+          `${ROULETTE_CLIPS_DIR}/16.mp4`,
+          `${ROULETTE_CLIPS_DIR}/clip.01.mp4`,
+          `${ROULETTE_CLIPS_DIR}/clip1.mp4`,
+          `${ROULETTE_CLIPS_DIR}/1.mp4`,
+          `${ROULETTE_CLIPS_DIR}/0.mp4`,
+          `${ROULETTE_CLIPS_DIR}/screen0001.mp4`
+        );
+        return uniqueList(list);
+      }
+
+      function loadBottomCandidate(idx, seekSec) {
+        if (!rouletteLiveVideo || !bottomCandidates.length) return;
+        bottomCandidateIdx = idx % bottomCandidates.length;
+        const url = encodeURI(bottomCandidates[bottomCandidateIdx]);
+        activeBottomUrl = url;
+        rouletteLiveVideo.loop = true;
+        rouletteLiveVideo.muted = true;
+        rouletteLiveVideo.dataset.pendingSeek = String(seekSec || 0);
+        rouletteLiveVideo.src = url;
+        rouletteLiveVideo.load();
+        safePlay(rouletteLiveVideo);
+      }
+
+      function loadCenterCandidate(idx, seekSec) {
+        if (!centerSpinVideo || !centerCandidates.length) return;
+        centerCandidateIdx = idx % centerCandidates.length;
+        const url = encodeURI(centerCandidates[centerCandidateIdx]);
+        activeCenterUrl = url;
+        centerSpinVideo.loop = false;
+        centerSpinVideo.muted = true;
+        centerSpinVideo.dataset.pendingSeek = String(seekSec || 0);
+        centerSpinVideo.src = url;
+        centerSpinVideo.load();
+        safePlay(centerSpinVideo);
       }
 
       function getColor(n) {
@@ -1294,8 +1119,9 @@
         tileEl.classList.add("flipping");
       }
 
+      // 20 se 00 tak render karega aur 00 par rukega
       function renderCountdown(sec) {
-        const clamped = Math.max(1, Math.min(COUNTDOWN_SECONDS, Number(sec) || 1));
+        const clamped = Math.max(0, Math.min(20, Number(sec) || 0));
         const str = String(clamped).padStart(2, "0");
         const t = str[0];
         const o = str[1];
@@ -1398,65 +1224,49 @@
         }
       }
 
-      function enterCountdownState(cycleIdx, elapsedInCycleMs, seekBottomSec) {
+      function enterOpenState(cycleIdx, elapsedSec) {
         if (currentCycleIndex !== -1 && currentCycleIndex !== cycleIdx) {
           settleCycleResult(currentCycleIndex);
         }
 
-        currentCycleIndex = cycleIdx;
-        currentPhase = "COUNTDOWN";
-        setPopupVisible(false);
+        if (currentCycleIndex !== cycleIdx || currentPhase !== "OPEN") {
+          currentCycleIndex = cycleIdx;
+          currentPhase = "OPEN";
+          setPopupVisible(false);
 
-        if (bettingMain) bettingMain.classList.remove("board-locked");
+          if (bettingMain) bettingMain.classList.remove("board-locked");
 
-        if (centerSpinVideo) {
-          centerSpinVideo.pause();
-          centerSpinVideo.removeAttribute("src");
-          centerSpinVideo.load();
-        }
-        if (centerSpinOverlay) centerSpinOverlay.classList.remove("active");
-        if (belowBoardVideoRow) belowBoardVideoRow.classList.remove("hidden-by-center");
-
-        const bottomSrc = getBottomClipSrc(cycleIdx);
-        if (rouletteLiveVideo && bottomSrc) {
-          const encoded = encodeURI(bottomSrc);
-          rouletteLiveVideo.loop = true;
-          rouletteLiveVideo.muted = true;
-          if (activeBottomClipSrc !== encoded) {
-            activeBottomClipSrc = encoded;
-            rouletteLiveVideo.src = encoded;
-            rouletteLiveVideo.load();
+          if (centerSpinVideo) {
+            centerSpinVideo.pause();
+            centerSpinVideo.removeAttribute("src");
+            centerSpinVideo.load();
+            activeCenterUrl = "";
           }
-          if (Number.isFinite(rouletteLiveVideo.duration) && rouletteLiveVideo.duration > 0) {
-            const target = seekBottomSec % rouletteLiveVideo.duration;
-            if (Math.abs((rouletteLiveVideo.currentTime || 0) - target) > 0.35) {
-              try { rouletteLiveVideo.currentTime = target; } catch (_) {}
-            }
-          }
-          safePlay(rouletteLiveVideo);
+          if (centerSpinOverlay) centerSpinOverlay.classList.remove("active");
+          if (belowBoardVideoRow) belowBoardVideoRow.classList.remove("hidden-by-center");
+
+          bottomCandidates = getBottomCandidates(cycleIdx);
+          loadBottomCandidate(0, elapsedSec);
+          updateUI(cycleIdx);
         }
 
-        // Countdown 20 se 1 tak (jab 1 ke baad agla second aata hai tab 3 kaam ek saath hote hain)
-        const secPassed = Math.floor(elapsedInCycleMs / 1000);
-        const displaySec = Math.max(1, Math.min(COUNTDOWN_SECONDS, COUNTDOWN_SECONDS - secPassed));
+        // 20 se 02 tak countdown
+        const secInt = Math.floor(elapsedSec);
+        const displaySec = Math.max(2, 20 - secInt);
         if (displaySec !== lastDisplayedCount) {
           lastDisplayedCount = displaySec;
           renderCountdown(displaySec);
         }
-
-        updateUI(cycleIdx);
       }
 
-      // Jab countdown 1 se aage badhta hai -> 3 kaam ek saath:
+      // Countdown 01 par pahunchte hi 3 kaam ek saath:
       // 1) Neeche wali video band
       // 2) Board lock
-      // 3) Beech wali video chalu
-      function enterSpinState(cycleIdx, elapsedInSpinMs) {
+      // 3) Beech wali video chalu (aur countdown 01 -> 00 par rukega)
+      function enterSpinState(cycleIdx, spinElapsedSec) {
         if (currentCycleIndex !== cycleIdx || currentPhase !== "SPIN") {
           currentCycleIndex = cycleIdx;
           currentPhase = "SPIN";
-          lastDisplayedCount = 1;
-          renderCountdown(1);
 
           if (totalStake() > 0) {
             lastBets = { ...activeBets };
@@ -1469,46 +1279,28 @@
           exposure = 0;
 
           // 1. Neeche wali video band
-          if (rouletteLiveVideo) {
-            rouletteLiveVideo.pause();
-          }
-          if (belowBoardVideoRow) {
-            belowBoardVideoRow.classList.add("hidden-by-center");
-          }
+          if (rouletteLiveVideo) rouletteLiveVideo.pause();
+          if (belowBoardVideoRow) belowBoardVideoRow.classList.add("hidden-by-center");
 
           // 2. Board lock
-          if (bettingMain) {
-            bettingMain.classList.add("board-locked");
-          }
+          if (bettingMain) bettingMain.classList.add("board-locked");
 
-          // 3. Beech wali video start
-          const centerSrc = getCenterClipSrc(cycleIdx);
-          if (centerSpinVideo && centerSpinOverlay && centerSrc) {
-            const encoded = encodeURI(centerSrc);
-            centerSpinOverlay.classList.add("active");
-            centerSpinVideo.loop = false;
-            centerSpinVideo.muted = true;
-            if (activeCenterClipSrc !== encoded) {
-              activeCenterClipSrc = encoded;
-              centerSpinVideo.src = encoded;
-              centerSpinVideo.load();
-            }
-            const seekSec = Math.max(0, elapsedInSpinMs / 1000);
-            if (Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
-              if (Math.abs((centerSpinVideo.currentTime || 0) - seekSec) > 0.4) {
-                try { centerSpinVideo.currentTime = Math.min(seekSec, Math.max(0, centerSpinVideo.duration - 0.2)); } catch (_) {}
-              }
-            } else {
-              centerSpinVideo.dataset.pendingSeekSec = String(seekSec);
-            }
-            safePlay(centerSpinVideo);
-          }
+          // 3. Beech wali video chalu
+          if (centerSpinOverlay) centerSpinOverlay.classList.add("active");
+          centerCandidates = getCenterCandidates(cycleIdx);
+          loadCenterCandidate(0, spinElapsedSec);
 
           updateUI(cycleIdx);
         }
 
-        const spinSec = Math.max(0, elapsedInSpinMs / 1000);
-        const show16 = spinSec >= POPUP_SHOW_AT_SEC && spinSec <= POPUP_HIDE_AT_SEC;
+        // Countdown 01 par 1 sec, phir 00 par rukega jab tak spin khatam na ho
+        const displaySec = spinElapsedSec < 1 ? 1 : 0;
+        if (displaySec !== lastDisplayedCount) {
+          lastDisplayedCount = displaySec;
+          renderCountdown(displaySec);
+        }
+
+        const show16 = spinElapsedSec >= POPUP_SHOW_AT_SEC && spinElapsedSec <= POPUP_HIDE_AT_SEC;
         setPopupVisible(show16);
       }
 
@@ -1516,12 +1308,12 @@
         const now = Date.now();
         const sinceEpoch = Math.max(0, now - GLOBAL_EPOCH_MS);
         const cycleIdx = Math.floor(sinceEpoch / CYCLE_MS);
-        const elapsedInCycleMs = sinceEpoch % CYCLE_MS;
+        const elapsedSec = (sinceEpoch % CYCLE_MS) / 1000;
 
-        if (elapsedInCycleMs < COUNTDOWN_MS) {
-          enterCountdownState(cycleIdx, elapsedInCycleMs, elapsedInCycleMs / 1000);
+        if (elapsedSec < OPEN_BET_SECONDS) {
+          enterOpenState(cycleIdx, elapsedSec);
         } else {
-          enterSpinState(cycleIdx, elapsedInCycleMs - COUNTDOWN_MS);
+          enterSpinState(cycleIdx, elapsedSec - OPEN_BET_SECONDS);
         }
       }
 
@@ -1531,19 +1323,20 @@
             bottomVideoStatus.textContent = "";
             bottomVideoStatus.classList.remove("visible");
           }
-          if (currentPhase === "COUNTDOWN") {
-            const sinceEpoch = Math.max(0, Date.now() - GLOBAL_EPOCH_MS);
-            const elapsedInCycleSec = (sinceEpoch % CYCLE_MS) / 1000;
-            if (rouletteLiveVideo.duration > 0) {
-              try { rouletteLiveVideo.currentTime = elapsedInCycleSec % rouletteLiveVideo.duration; } catch (_) {}
-            }
-            safePlay(rouletteLiveVideo);
+          const seek = Number(rouletteLiveVideo.dataset.pendingSeek || "0");
+          if (seek > 0 && Number.isFinite(rouletteLiveVideo.duration) && rouletteLiveVideo.duration > 0) {
+            try { rouletteLiveVideo.currentTime = seek % rouletteLiveVideo.duration; } catch (_) {}
           }
+          if (currentPhase === "OPEN") safePlay(rouletteLiveVideo);
         });
 
         rouletteLiveVideo.addEventListener("error", () => {
-          if (currentPhase === "COUNTDOWN" && bottomVideoStatus) {
-            bottomVideoStatus.textContent = "Bottom video load nahi hui, countdown sync chal raha hai...";
+          if (currentPhase !== "OPEN") return;
+          if (bottomCandidateIdx + 1 < bottomCandidates.length) {
+            const sinceEpoch = Math.max(0, Date.now() - GLOBAL_EPOCH_MS);
+            loadBottomCandidate(bottomCandidateIdx + 1, (sinceEpoch % CYCLE_MS) / 1000);
+          } else if (bottomVideoStatus) {
+            bottomVideoStatus.textContent = `Bottom video file missing: ${bottomCandidates[0] || "./bottom-clips/screen0001.mp4"}`;
             bottomVideoStatus.classList.add("visible");
           }
         });
@@ -1551,25 +1344,21 @@
 
       if (centerSpinVideo) {
         centerSpinVideo.addEventListener("loadedmetadata", () => {
-          if (currentPhase !== "SPIN") return;
-          const pending = Number(centerSpinVideo.dataset.pendingSeekSec || "0");
-          if (pending > 0 && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
+          const seek = Number(centerSpinVideo.dataset.pendingSeek || "0");
+          if (seek > 0 && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
             try {
-              centerSpinVideo.currentTime = Math.min(pending, Math.max(0, centerSpinVideo.duration - 0.2));
+              centerSpinVideo.currentTime = Math.min(seek, Math.max(0, centerSpinVideo.duration - 0.2));
             } catch (_) {}
-            centerSpinVideo.dataset.pendingSeekSec = "0";
           }
-          safePlay(centerSpinVideo);
+          if (currentPhase === "SPIN") safePlay(centerSpinVideo);
         });
 
-        // Agar beech wali video ~20s se pehle khatam ho jaaye to bhi 16s-19s window ke hisaab se wait karega
-        centerSpinVideo.addEventListener("ended", () => {
-          if (currentPhase === "SPIN") {
+        centerSpinVideo.addEventListener("error", () => {
+          if (currentPhase !== "SPIN") return;
+          if (centerCandidateIdx + 1 < centerCandidates.length) {
             const sinceEpoch = Math.max(0, Date.now() - GLOBAL_EPOCH_MS);
-            const spinSec = ((sinceEpoch % CYCLE_MS) - COUNTDOWN_MS) / 1000;
-            if (spinSec >= POPUP_SHOW_AT_SEC && spinSec <= POPUP_HIDE_AT_SEC) {
-              setPopupVisible(true);
-            }
+            const spinSec = ((sinceEpoch % CYCLE_MS) / 1000) - OPEN_BET_SECONDS;
+            loadCenterCandidate(centerCandidateIdx + 1, Math.max(0, spinSec));
           }
         });
       }
@@ -1595,7 +1384,7 @@
       }
 
       function placeBet(key) {
-        if (currentPhase !== "COUNTDOWN") return;
+        if (currentPhase !== "OPEN") return;
         if (balance <= 0 || balance < selectedChip) {
           showToast();
           return;
@@ -1608,7 +1397,7 @@
       }
 
       function undoBet() {
-        if (currentPhase !== "COUNTDOWN") return;
+        if (currentPhase !== "OPEN") return;
         const last = betStack.pop();
         if (!last) return;
         const cur = activeBets[last.key] || 0;
@@ -1621,7 +1410,7 @@
       }
 
       function clearBets() {
-        if (currentPhase !== "COUNTDOWN") return;
+        if (currentPhase !== "OPEN") return;
         const stake = totalStake();
         balance += stake;
         exposure = Math.max(0, exposure - stake);
@@ -1631,7 +1420,7 @@
       }
 
       function rebet() {
-        if (currentPhase !== "COUNTDOWN") return;
+        if (currentPhase !== "OPEN") return;
         const keys = Object.keys(lastBets);
         if (!keys.length) return;
         const needed = Object.values(lastBets).reduce((a, b) => a + b, 0);
@@ -1696,7 +1485,7 @@
 
       if (bettingMain) {
         bettingMain.addEventListener("click", (e) => {
-          if (currentPhase !== "COUNTDOWN") return;
+          if (currentPhase !== "OPEN") return;
           const chipEl = e.target.closest(".chip-circle");
           if (chipEl) {
             document.querySelectorAll(".chip-circle").forEach((c) => c.classList.remove("active"));
@@ -1745,20 +1534,18 @@
 
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
-          activeCenterClipSrc = "";
-          activeBottomClipSrc = "";
+          currentPhase = "";
           syncToGlobalClock();
         }
       });
 
       window.addEventListener("pageshow", () => {
-        activeCenterClipSrc = "";
-        activeBottomClipSrc = "";
+        currentPhase = "";
         syncToGlobalClock();
       });
 
       document.addEventListener("touchstart", () => {
-        if (currentPhase === "COUNTDOWN") safePlay(rouletteLiveVideo);
+        if (currentPhase === "OPEN") safePlay(rouletteLiveVideo);
         else if (currentPhase === "SPIN") safePlay(centerSpinVideo);
       }, { once: true, passive: true });
 
