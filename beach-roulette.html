@@ -903,13 +903,14 @@
     (function () {
       const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 
-      // Global deterministic timeline: sabhi devices par ek hi waqt chalega
+      // Single global timeline for 1, 2, 1000+ devices:
       // 20s -> 02s open countdown (19s) + 01s, 00s & spin (20s) = 39s total cycle
       const OPEN_BET_SECONDS = 19;
       const SPIN_SECONDS = 20;
       const CYCLE_SECONDS = OPEN_BET_SECONDS + SPIN_SECONDS;
       const CYCLE_MS = CYCLE_SECONDS * 1000;
       const GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
+      const SERVER_SYNC_INTERVAL_MS = 8000;
 
       const POPUP_SHOW_AT_SEC = 16;
       const POPUP_HIDE_AT_SEC = 19;
@@ -992,9 +993,8 @@
       let centerCandidates = [];
       let centerCandidateIdx = 0;
 
-      // Smoothed server offset (RTT compensated) taaki 1 sec ka bhi fark na rahe
+      // Exact server clock offset (RTT midpoint compensated)
       let serverTimeOffsetMs = 0;
-      let hasServerOffset = false;
 
       function getSyncedNowMs() {
         return Date.now() + serverTimeOffsetMs;
@@ -1003,14 +1003,7 @@
       function applyServerClockSample(serverNowMs, rttMs = 0) {
         if (typeof serverNowMs !== "number" || !Number.isFinite(serverNowMs)) return;
         const estimatedServerNow = serverNowMs + Math.max(0, rttMs) * 0.5;
-        const sampleOffset = estimatedServerNow - Date.now();
-        if (!hasServerOffset) {
-          serverTimeOffsetMs = sampleOffset;
-          hasServerOffset = true;
-        } else {
-          // Smoothly blend to prevent sudden jumps while eliminating phone clock drift
-          serverTimeOffsetMs = serverTimeOffsetMs * 0.4 + sampleOffset * 0.6;
-        }
+        serverTimeOffsetMs = estimatedServerNow - Date.now();
         lastWholeSecond = -1;
         syncToGlobalClock();
       }
@@ -1027,7 +1020,7 @@
             applyServerClockSample(sNow, t1 - t0);
           }
         } catch (_) {
-          // Ignore if /api/time is not present; fallback to local Date.now()
+          // Fallback to local Date.now() if /api/time is unavailable
         }
       }
 
@@ -1315,6 +1308,8 @@
         if (phaseChanged) {
           currentCycleIndex = cycleIdx;
           currentPhase = "OPEN";
+          lastWholeSecond = -1;
+          lastDisplayedCount = -1;
           setPopupVisible(false);
 
           if (bettingMain) bettingMain.classList.remove("board-locked");
@@ -1330,7 +1325,7 @@
           updateUI(cycleIdx);
         } else if (bottomReadyForInstantShow && rouletteLiveVideo && Number.isFinite(rouletteLiveVideo.duration) && rouletteLiveVideo.duration > 0) {
           const target = elapsedSec % rouletteLiveVideo.duration;
-          if (Math.abs((rouletteLiveVideo.currentTime || 0) - target) > 0.22) {
+          if (Math.abs((rouletteLiveVideo.currentTime || 0) - target) > 0.2) {
             try { rouletteLiveVideo.currentTime = target; } catch (_) {}
           }
           safePlay(rouletteLiveVideo);
@@ -1351,6 +1346,8 @@
         if (phaseChanged) {
           currentCycleIndex = cycleIdx;
           currentPhase = "SPIN";
+          lastWholeSecond = -1;
+          lastDisplayedCount = -1;
 
           if (totalStake() > 0) {
             lastBets = { ...activeBets };
@@ -1371,7 +1368,7 @@
           updateUI(cycleIdx);
         } else if (centerSpinVideo && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
           const target = Math.min(spinElapsedSec, Math.max(0, centerSpinVideo.duration - 0.2));
-          if (Math.abs((centerSpinVideo.currentTime || 0) - target) > 0.22) {
+          if (Math.abs((centerSpinVideo.currentTime || 0) - target) > 0.2) {
             try { centerSpinVideo.currentTime = target; } catch (_) {}
           }
           safePlay(centerSpinVideo);
@@ -1447,7 +1444,7 @@
             centerVideoStatus.classList.remove("visible");
           }
           const pending = Number(centerSpinVideo.dataset.pendingSeek || "0");
-          if (pending > 0.25 && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
+          if (pending > 0.2 && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
             try {
               centerSpinVideo.currentTime = Math.min(pending, Math.max(0, centerSpinVideo.duration - 0.2));
             } catch (_) {}
@@ -1651,6 +1648,7 @@
         if (document.visibilityState === "visible") {
           currentPhase = "";
           lastWholeSecond = -1;
+          lastDisplayedCount = -1;
           fetchServerClock();
           syncToGlobalClock();
         }
@@ -1659,6 +1657,7 @@
       window.addEventListener("pageshow", () => {
         currentPhase = "";
         lastWholeSecond = -1;
+        lastDisplayedCount = -1;
         fetchServerClock();
         syncToGlobalClock();
       });
@@ -1671,7 +1670,7 @@
       buildGrid();
       syncToGlobalClock();
       fetchServerClock();
-      setInterval(fetchServerClock, 5000);
+      setInterval(fetchServerClock, SERVER_SYNC_INTERVAL_MS);
       requestAnimationFrame(rafClockLoop);
     })();
   </script>
