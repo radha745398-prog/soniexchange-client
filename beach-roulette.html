@@ -922,7 +922,6 @@
       const ROULETTE_CLIPS_DIR = (rouletteApi && rouletteApi.ROULETTE_CLIPS_DIR) ? rouletteApi.ROULETTE_CLIPS_DIR : "./roulette-clips";
       const ROULETTE_CLIPS_40 = (rouletteApi && Array.isArray(rouletteApi.ROULETTE_CLIPS_40)) ? rouletteApi.ROULETTE_CLIPS_40 : [];
 
-      // Sabhi uploaded videos beech wali mein chalengi; clip.2.mp4 par number 3 show hoga
       const CENTER_CLIP_CONFIGS = [
         { src: `${ROULETTE_CLIPS_DIR}/clip.01.mp4`, number: 16 },
         { src: `${ROULETTE_CLIPS_DIR}/clip.2.mp4`, number: 3 }
@@ -993,10 +992,43 @@
       let centerCandidates = [];
       let centerCandidateIdx = 0;
 
+      // Smoothed server offset (RTT compensated) taaki 1 sec ka bhi fark na rahe
       let serverTimeOffsetMs = 0;
+      let hasServerOffset = false;
 
       function getSyncedNowMs() {
         return Date.now() + serverTimeOffsetMs;
+      }
+
+      function applyServerClockSample(serverNowMs, rttMs = 0) {
+        if (typeof serverNowMs !== "number" || !Number.isFinite(serverNowMs)) return;
+        const estimatedServerNow = serverNowMs + Math.max(0, rttMs) * 0.5;
+        const sampleOffset = estimatedServerNow - Date.now();
+        if (!hasServerOffset) {
+          serverTimeOffsetMs = sampleOffset;
+          hasServerOffset = true;
+        } else {
+          // Smoothly blend to prevent sudden jumps while eliminating phone clock drift
+          serverTimeOffsetMs = serverTimeOffsetMs * 0.4 + sampleOffset * 0.6;
+        }
+        lastWholeSecond = -1;
+        syncToGlobalClock();
+      }
+
+      async function fetchServerClock() {
+        try {
+          const t0 = Date.now();
+          const res = await fetch("/api/time", { cache: "no-store" });
+          const t1 = Date.now();
+          if (!res.ok) return;
+          const data = await res.json();
+          const sNow = Number(data && (data.now ?? data.serverNowMs ?? data.timestamp));
+          if (Number.isFinite(sNow) && sNow > 1700000000000) {
+            applyServerClockSample(sNow, t1 - t0);
+          }
+        } catch (_) {
+          // Ignore if /api/time is not present; fallback to local Date.now()
+        }
       }
 
       function getWinningNumberForCycle(cycleIdx) {
@@ -1045,7 +1077,6 @@
         return uniqueList(list);
       }
 
-      // Beech wali video configs (clip.01.mp4 -> 16, clip.2.mp4 -> 3)
       function getCenterCandidateConfigs(cycleIdx) {
         const idx = Math.abs(cycleIdx) % CENTER_CLIP_CONFIGS.length;
         const primary = CENTER_CLIP_CONFIGS[idx];
@@ -1299,7 +1330,7 @@
           updateUI(cycleIdx);
         } else if (bottomReadyForInstantShow && rouletteLiveVideo && Number.isFinite(rouletteLiveVideo.duration) && rouletteLiveVideo.duration > 0) {
           const target = elapsedSec % rouletteLiveVideo.duration;
-          if (Math.abs((rouletteLiveVideo.currentTime || 0) - target) > 0.35) {
+          if (Math.abs((rouletteLiveVideo.currentTime || 0) - target) > 0.22) {
             try { rouletteLiveVideo.currentTime = target; } catch (_) {}
           }
           safePlay(rouletteLiveVideo);
@@ -1339,8 +1370,8 @@
 
           updateUI(cycleIdx);
         } else if (centerSpinVideo && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
-          const target = Math.min(spinElapsedSec, Math.max(0, centerSpinVideo.duration - 0.25));
-          if (Math.abs((centerSpinVideo.currentTime || 0) - target) > 0.35) {
+          const target = Math.min(spinElapsedSec, Math.max(0, centerSpinVideo.duration - 0.2));
+          if (Math.abs((centerSpinVideo.currentTime || 0) - target) > 0.22) {
             try { centerSpinVideo.currentTime = target; } catch (_) {}
           }
           safePlay(centerSpinVideo);
@@ -1416,9 +1447,9 @@
             centerVideoStatus.classList.remove("visible");
           }
           const pending = Number(centerSpinVideo.dataset.pendingSeek || "0");
-          if (pending > 0.4 && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
+          if (pending > 0.25 && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
             try {
-              centerSpinVideo.currentTime = Math.min(pending, Math.max(0, centerSpinVideo.duration - 0.25));
+              centerSpinVideo.currentTime = Math.min(pending, Math.max(0, centerSpinVideo.duration - 0.2));
             } catch (_) {}
             centerSpinVideo.dataset.pendingSeek = "0";
           }
@@ -1517,11 +1548,7 @@
       }
 
       window.syncRouletteServerTime = function (serverNowMs) {
-        if (typeof serverNowMs === "number" && Number.isFinite(serverNowMs)) {
-          serverTimeOffsetMs = serverNowMs - Date.now();
-          lastWholeSecond = -1;
-          syncToGlobalClock();
-        }
+        applyServerClockSample(serverNowMs, 0);
       };
 
       window.setExchangeUser = function (payload = {}) {
@@ -1529,8 +1556,7 @@
         if (typeof payload.exposure === "number") exposure = payload.exposure;
         if (typeof payload.username === "string" && payload.username.trim()) username = payload.username.trim();
         if (typeof payload.serverNowMs === "number" && Number.isFinite(payload.serverNowMs)) {
-          serverTimeOffsetMs = payload.serverNowMs - Date.now();
-          lastWholeSecond = -1;
+          applyServerClockSample(payload.serverNowMs, 0);
         }
         updateUI(currentCycleIndex);
       };
@@ -1625,6 +1651,7 @@
         if (document.visibilityState === "visible") {
           currentPhase = "";
           lastWholeSecond = -1;
+          fetchServerClock();
           syncToGlobalClock();
         }
       });
@@ -1632,6 +1659,7 @@
       window.addEventListener("pageshow", () => {
         currentPhase = "";
         lastWholeSecond = -1;
+        fetchServerClock();
         syncToGlobalClock();
       });
 
@@ -1642,6 +1670,8 @@
 
       buildGrid();
       syncToGlobalClock();
+      fetchServerClock();
+      setInterval(fetchServerClock, 5000);
       requestAnimationFrame(rafClockLoop);
     })();
   </script>
