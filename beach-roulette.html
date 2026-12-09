@@ -384,10 +384,19 @@
     .winning-number-popup.b { background: #090d16; }
     .winning-number-popup.g { background: var(--green); }
 
-    .n-cell.win-highlight,
-    .zero-bar.win-highlight {
+    /* Winning number unlocks and shines clearly while board stays locked */
+    .betting-main.board-locked [data-bet].win-highlight,
+    .betting-main.board-locked [data-bet].win-unlocked {
+      position: relative;
+      z-index: 42;
+      filter: none !important;
+      opacity: 1 !important;
       outline: 2px solid var(--gold);
-      box-shadow: 0 0 14px rgba(245, 196, 81, 0.85);
+      box-shadow: 0 0 16px rgba(245, 196, 81, 0.95);
+    }
+    .betting-main.board-locked [data-bet].win-highlight .lock-veil,
+    .betting-main.board-locked [data-bet].win-unlocked .lock-veil {
+      display: none !important;
     }
 
     .left-column-wrap { display: flex; flex-direction: column; gap: 5px; }
@@ -917,6 +926,8 @@
       const GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
       const SERVER_SYNC_INTERVAL_MS = 10000;
 
+      // Winning number unlocks & shows as soon as outcome opens in the clip
+      const UNLOCK_WIN_AT_SEC = 14;
       const POPUP_SHOW_AT_SEC = 16;
       const POPUP_HIDE_AT_SEC = 19;
 
@@ -928,6 +939,7 @@
       const ROULETTE_CLIPS_DIR = (rouletteApi && rouletteApi.ROULETTE_CLIPS_DIR) ? rouletteApi.ROULETTE_CLIPS_DIR : "./roulette-clips";
       const ROULETTE_CLIPS_40 = (rouletteApi && Array.isArray(rouletteApi.ROULETTE_CLIPS_40)) ? rouletteApi.ROULETTE_CLIPS_40 : [];
 
+      // Add any new clips here with their winning number: { src: "...", number: X }
       const CENTER_CLIP_CONFIGS = [
         { src: `${ROULETTE_CLIPS_DIR}/clip.01.mp4`, number: 16 },
         { src: `${ROULETTE_CLIPS_DIR}/clip.2.mp4`, number: 3 }
@@ -1242,6 +1254,16 @@
         }
       }
 
+      // Unlocks winning number cell (removes lock veil & dims, raises visibility) while keeping board locked
+      function setWinningCellUnlocked(unlocked, winNum = activeSpinWinningNumber) {
+        const targetKey = String(winNum);
+        document.querySelectorAll("[data-bet]").forEach((node) => {
+          const isWinner = unlocked && node.dataset.bet === targetKey;
+          node.classList.toggle("win-unlocked", isWinner);
+          node.classList.toggle("win-highlight", isWinner);
+        });
+      }
+
       function setPopupVisible(show, winNum = activeSpinWinningNumber) {
         if (!winningNumberPopup) return;
         if (show) {
@@ -1249,15 +1271,14 @@
           winningNumberPopup.textContent = String(winNum);
           winningNumberPopup.classList.remove("r", "b", "g");
           winningNumberPopup.classList.add(colorClass, "visible");
-          document.querySelectorAll("[data-bet]").forEach((node) => {
-            node.classList.toggle("win-highlight", node.dataset.bet === String(winNum));
-          });
         } else {
           winningNumberPopup.classList.remove("visible", "r", "b", "g");
-          document.querySelectorAll("[data-bet]").forEach((node) => {
-            node.classList.remove("win-highlight");
-          });
         }
+      }
+
+      function resetOutcomeVisuals() {
+        setPopupVisible(false);
+        setWinningCellUnlocked(false);
       }
 
       function totalStake() {
@@ -1339,7 +1360,7 @@
           currentPhase = "OPEN";
           lastWholeSecond = -1;
           lastDisplayedCount = -1;
-          setPopupVisible(false);
+          resetOutcomeVisuals();
 
           if (bettingMain) bettingMain.classList.remove("board-locked");
           if (centerSpinOverlay) centerSpinOverlay.classList.remove("active");
@@ -1351,7 +1372,6 @@
           startBottomImmediate(cycleIdx, elapsedSec);
           updateUI(cycleIdx);
         } else if (bottomReadyForInstantShow && rouletteLiveVideo && Number.isFinite(rouletteLiveVideo.duration) && rouletteLiveVideo.duration > 0) {
-          // Only correct if drift exceeds 0.75s so playback stays smooth
           seekIfNeeded(rouletteLiveVideo, elapsedSec % rouletteLiveVideo.duration, 0.75);
           safePlay(rouletteLiveVideo);
         }
@@ -1373,6 +1393,7 @@
           currentPhase = "SPIN";
           lastWholeSecond = -1;
           lastDisplayedCount = -1;
+          resetOutcomeVisuals();
 
           if (totalStake() > 0) {
             lastBets = { ...activeBets };
@@ -1392,7 +1413,6 @@
 
           updateUI(cycleIdx);
         } else if (centerSpinVideo && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
-          // Avoid micro-seeks that cause stuttering on mobile decoders
           seekIfNeeded(centerSpinVideo, spinElapsedSec, 0.75);
           safePlay(centerSpinVideo);
         }
@@ -1404,6 +1424,10 @@
             lastDisplayedCount = displaySec;
             renderCountdown(displaySec);
           }
+
+          const shouldUnlockNumber = spinElapsedSec >= UNLOCK_WIN_AT_SEC;
+          setWinningCellUnlocked(shouldUnlockNumber, activeSpinWinningNumber);
+
           const showNum = spinElapsedSec >= POPUP_SHOW_AT_SEC && spinElapsedSec <= POPUP_HIDE_AT_SEC;
           setPopupVisible(showNum, activeSpinWinningNumber);
         }
