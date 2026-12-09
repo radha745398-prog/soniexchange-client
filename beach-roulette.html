@@ -317,7 +317,7 @@
       position: absolute;
       left: 50%;
       top: 56%;
-      transform: translate(-50%, -50%);
+      transform: translate3d(-50%, -50%, 0);
       width: 97%;
       max-width: none;
       aspect-ratio: 16 / 9;
@@ -328,6 +328,7 @@
       box-shadow: 0 14px 34px rgba(0, 0, 0, 0.85);
       z-index: 30;
       pointer-events: none;
+      contain: layout style paint;
     }
     .center-spin-overlay.active { display: block; }
     .center-spin-overlay video {
@@ -336,7 +337,9 @@
       object-fit: cover;
       display: block;
       background: var(--bg-shell);
-      transform: scale(1.03);
+      transform: translate3d(0, 0, 0) scale(1.01);
+      will-change: transform;
+      backface-visibility: hidden;
     }
 
     .center-video-status {
@@ -614,6 +617,8 @@
       object-fit: cover;
       display: block;
       background: #040d14;
+      transform: translate3d(0, 0, 0);
+      will-change: transform;
     }
 
     .bottom-video-status {
@@ -910,7 +915,7 @@
       const CYCLE_SECONDS = OPEN_BET_SECONDS + SPIN_SECONDS;
       const CYCLE_MS = CYCLE_SECONDS * 1000;
       const GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
-      const SERVER_SYNC_INTERVAL_MS = 8000;
+      const SERVER_SYNC_INTERVAL_MS = 10000;
 
       const POPUP_SHOW_AT_SEC = 16;
       const POPUP_HIDE_AT_SEC = 19;
@@ -993,7 +998,6 @@
       let centerCandidates = [];
       let centerCandidateIdx = 0;
 
-      // Exact server clock offset (RTT midpoint compensated)
       let serverTimeOffsetMs = 0;
 
       function getSyncedNowMs() {
@@ -1034,9 +1038,25 @@
         videoEl.muted = true;
         videoEl.setAttribute("muted", "");
         videoEl.setAttribute("playsinline", "");
+        if (!videoEl.paused) return;
         const p = videoEl.play();
         if (p && typeof p.catch === "function") {
           p.catch(() => {});
+        }
+      }
+
+      function seekIfNeeded(videoEl, targetSec, maxDriftSec) {
+        if (!videoEl || !Number.isFinite(videoEl.duration) || videoEl.duration <= 0) return;
+        const clampedTarget = Math.min(Math.max(0, targetSec), Math.max(0, videoEl.duration - 0.15));
+        const cur = videoEl.currentTime || 0;
+        if (Math.abs(cur - clampedTarget) > maxDriftSec) {
+          try {
+            if (typeof videoEl.fastSeek === "function") {
+              videoEl.fastSeek(clampedTarget);
+            } else {
+              videoEl.currentTime = clampedTarget;
+            }
+          } catch (_) {}
         }
       }
 
@@ -1105,8 +1125,13 @@
         rouletteLiveVideo.loop = true;
         rouletteLiveVideo.muted = true;
         rouletteLiveVideo.dataset.targetElapsed = String(elapsedSec || 0);
-        rouletteLiveVideo.src = url;
-        rouletteLiveVideo.load();
+        if (rouletteLiveVideo.getAttribute("src") !== url) {
+          rouletteLiveVideo.src = url;
+          rouletteLiveVideo.load();
+        } else if (Number.isFinite(rouletteLiveVideo.duration) && rouletteLiveVideo.duration > 0) {
+          bottomReadyForInstantShow = true;
+          seekIfNeeded(rouletteLiveVideo, elapsedSec % rouletteLiveVideo.duration, 0.75);
+        }
         safePlay(rouletteLiveVideo);
       }
 
@@ -1116,8 +1141,12 @@
         activeSpinWinningByCycle[cycleIdx] = cfg.number;
         const url = encodeURI(cfg.src);
         centerSpinVideo.dataset.pendingSeek = String(spinElapsedSec || 0);
-        centerSpinVideo.src = url;
-        centerSpinVideo.load();
+        if (centerSpinVideo.getAttribute("src") !== url) {
+          centerSpinVideo.src = url;
+          centerSpinVideo.load();
+        } else if (Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
+          seekIfNeeded(centerSpinVideo, spinElapsedSec, 0.75);
+        }
         safePlay(centerSpinVideo);
       }
 
@@ -1314,20 +1343,16 @@
 
           if (bettingMain) bettingMain.classList.remove("board-locked");
           if (centerSpinOverlay) centerSpinOverlay.classList.remove("active");
-          if (centerSpinVideo) {
+          if (centerSpinVideo && !centerSpinVideo.paused) {
             centerSpinVideo.pause();
-            centerSpinVideo.removeAttribute("src");
-            centerSpinVideo.load();
           }
           if (belowBoardVideoRow) belowBoardVideoRow.classList.remove("hidden-by-center");
 
           startBottomImmediate(cycleIdx, elapsedSec);
           updateUI(cycleIdx);
         } else if (bottomReadyForInstantShow && rouletteLiveVideo && Number.isFinite(rouletteLiveVideo.duration) && rouletteLiveVideo.duration > 0) {
-          const target = elapsedSec % rouletteLiveVideo.duration;
-          if (Math.abs((rouletteLiveVideo.currentTime || 0) - target) > 0.2) {
-            try { rouletteLiveVideo.currentTime = target; } catch (_) {}
-          }
+          // Only correct if drift exceeds 0.75s so playback stays smooth
+          seekIfNeeded(rouletteLiveVideo, elapsedSec % rouletteLiveVideo.duration, 0.75);
           safePlay(rouletteLiveVideo);
         }
 
@@ -1359,7 +1384,7 @@
           betStack = [];
           exposure = 0;
 
-          if (rouletteLiveVideo) rouletteLiveVideo.pause();
+          if (rouletteLiveVideo && !rouletteLiveVideo.paused) rouletteLiveVideo.pause();
           if (belowBoardVideoRow) belowBoardVideoRow.classList.add("hidden-by-center");
           if (bettingMain) bettingMain.classList.add("board-locked");
           if (centerSpinOverlay) centerSpinOverlay.classList.add("active");
@@ -1367,10 +1392,8 @@
 
           updateUI(cycleIdx);
         } else if (centerSpinVideo && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
-          const target = Math.min(spinElapsedSec, Math.max(0, centerSpinVideo.duration - 0.2));
-          if (Math.abs((centerSpinVideo.currentTime || 0) - target) > 0.2) {
-            try { centerSpinVideo.currentTime = target; } catch (_) {}
-          }
+          // Avoid micro-seeks that cause stuttering on mobile decoders
+          seekIfNeeded(centerSpinVideo, spinElapsedSec, 0.75);
           safePlay(centerSpinVideo);
         }
 
@@ -1414,7 +1437,7 @@
           bottomReadyForInstantShow = true;
           const target = Number(rouletteLiveVideo.dataset.targetElapsed || "0");
           if (target > 0 && Number.isFinite(rouletteLiveVideo.duration) && rouletteLiveVideo.duration > 0) {
-            try { rouletteLiveVideo.currentTime = target % rouletteLiveVideo.duration; } catch (_) {}
+            seekIfNeeded(rouletteLiveVideo, target % rouletteLiveVideo.duration, 0.05);
           }
           if (currentPhase === "OPEN") safePlay(rouletteLiveVideo);
         });
@@ -1444,10 +1467,8 @@
             centerVideoStatus.classList.remove("visible");
           }
           const pending = Number(centerSpinVideo.dataset.pendingSeek || "0");
-          if (pending > 0.2 && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
-            try {
-              centerSpinVideo.currentTime = Math.min(pending, Math.max(0, centerSpinVideo.duration - 0.2));
-            } catch (_) {}
+          if (pending > 0.25 && Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
+            seekIfNeeded(centerSpinVideo, pending, 0.05);
             centerSpinVideo.dataset.pendingSeek = "0";
           }
           safePlay(centerSpinVideo);
