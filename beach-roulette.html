@@ -312,6 +312,7 @@
       align-items: stretch;
     }
 
+    /* Roulette overlay sits above board cells (z-index: 30) so covered cells stay hidden behind it */
     .center-spin-overlay {
       display: none;
       position: absolute;
@@ -358,6 +359,7 @@
     }
     .center-video-status.visible { display: block; }
 
+    /* Big popup stays static (no blink) */
     .winning-number-popup {
       display: none;
       position: absolute;
@@ -379,23 +381,15 @@
       pointer-events: none;
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.85);
     }
-    .winning-number-popup.visible {
-      display: flex;
-      animation: popupBlink 0.55s ease-in-out infinite alternate;
-    }
+    .winning-number-popup.visible { display: flex; }
     .winning-number-popup.r { background: #ef2323; }
     .winning-number-popup.b { background: #090d16; }
     .winning-number-popup.g { background: var(--green); }
 
-    @keyframes popupBlink {
-      0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-      100% { opacity: 0.45; transform: translate(-50%, -50%) scale(1.04); }
-    }
-
-    /* Winning number unlocks & blinks strictly while the big result popup is visible */
+    /* Only the locked board cell unlocks & blinks; z-index stays below center-spin-overlay (30) so covered cells never pop over the video */
     .betting-main.board-locked [data-bet].win-blink {
       position: relative;
-      z-index: 42;
+      z-index: 5;
       filter: none !important;
       opacity: 1 !important;
       outline: 2px solid #ffffff;
@@ -943,7 +937,7 @@
       const GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
       const SERVER_SYNC_INTERVAL_MS = 10000;
 
-      // Exact window when the big winning number popup appears
+      // Exact window when the big winning number popup appears & board cell unlocks/blinks
       const POPUP_SHOW_AT_SEC = 16;
       const POPUP_HIDE_AT_SEC = 19;
 
@@ -1270,7 +1264,7 @@
         }
       }
 
-      // Synchronized strictly with the big winning-number popup window
+      // Unlocks & blinks ONLY the board cell during the big popup window; big popup stays static
       function setOutcomeRevealActive(active, winNum = activeSpinWinningNumber) {
         const targetKey = String(winNum);
         document.querySelectorAll("[data-bet]").forEach((node) => {
