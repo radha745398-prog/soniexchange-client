@@ -379,24 +379,41 @@
       pointer-events: none;
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.85);
     }
-    .winning-number-popup.visible { display: flex; }
-    .winning-number-popup.r { background: var(--red); }
+    .winning-number-popup.visible {
+      display: flex;
+      animation: popupBlink 0.55s ease-in-out infinite alternate;
+    }
+    .winning-number-popup.r { background: #ef2323; }
     .winning-number-popup.b { background: #090d16; }
     .winning-number-popup.g { background: var(--green); }
 
-    /* Winning number unlocks and shines clearly while board stays locked */
-    .betting-main.board-locked [data-bet].win-highlight,
-    .betting-main.board-locked [data-bet].win-unlocked {
+    @keyframes popupBlink {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      100% { opacity: 0.45; transform: translate(-50%, -50%) scale(1.04); }
+    }
+
+    /* Winning number unlocks and blinks continuously while board remains locked */
+    .betting-main.board-locked [data-bet].win-blink {
       position: relative;
       z-index: 42;
       filter: none !important;
       opacity: 1 !important;
-      outline: 2px solid var(--gold);
-      box-shadow: 0 0 16px rgba(245, 196, 81, 0.95);
+      outline: 2px solid #ffffff;
+      animation: numberCellBlink 0.5s ease-in-out infinite alternate;
     }
-    .betting-main.board-locked [data-bet].win-highlight .lock-veil,
-    .betting-main.board-locked [data-bet].win-unlocked .lock-veil {
+    .betting-main.board-locked [data-bet].win-blink .lock-veil {
       display: none !important;
+    }
+
+    @keyframes numberCellBlink {
+      0% {
+        opacity: 1;
+        box-shadow: 0 0 14px rgba(255, 255, 255, 0.95), 0 0 24px rgba(245, 196, 81, 0.85);
+      }
+      100% {
+        opacity: 0.25;
+        box-shadow: 0 0 4px rgba(255, 255, 255, 0.35);
+      }
     }
 
     .left-column-wrap { display: flex; flex-direction: column; gap: 5px; }
@@ -809,7 +826,7 @@
     </div>
 
     <div class="betting-main" id="bettingMain">
-      <div class="winning-number-popup" id="winningNumberPopup">16</div>
+      <div class="winning-number-popup" id="winningNumberPopup">36</div>
 
       <div class="center-spin-overlay" id="centerSpinOverlay">
         <video id="centerSpinVideo" muted playsinline preload="auto"></video>
@@ -926,7 +943,7 @@
       const GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
       const SERVER_SYNC_INTERVAL_MS = 10000;
 
-      // Winning number unlocks & shows as soon as outcome opens in the clip
+      // Unlock & blink the winning number as soon as outcome opens
       const UNLOCK_WIN_AT_SEC = 14;
       const POPUP_SHOW_AT_SEC = 16;
       const POPUP_HIDE_AT_SEC = 19;
@@ -941,7 +958,7 @@
 
       // Add any new clips here with their winning number: { src: "...", number: X }
       const CENTER_CLIP_CONFIGS = [
-        { src: `${ROULETTE_CLIPS_DIR}/clip.01.mp4`, number: 16 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip.01.mp4`, number: 36 },
         { src: `${ROULETTE_CLIPS_DIR}/clip.2.mp4`, number: 3 }
       ];
 
@@ -994,7 +1011,7 @@
 
       let currentCycleIndex = -1;
       let currentPhase = ""; // "OPEN" | "SPIN"
-      let activeSpinWinningNumber = 16;
+      let activeSpinWinningNumber = 36;
       let activeSpinWinningByCycle = {};
       let lastWholeSecond = -1;
       let lastDisplayedCount = -1;
@@ -1042,7 +1059,7 @@
 
       function getWinningNumberForCycle(cycleIdx) {
         const cfg = CENTER_CLIP_CONFIGS[Math.abs(cycleIdx) % CENTER_CLIP_CONFIGS.length];
-        return cfg ? cfg.number : 16;
+        return cfg ? cfg.number : 36;
       }
 
       function safePlay(videoEl) {
@@ -1110,7 +1127,7 @@
 
         if (ROULETTE_CLIPS_40.length > 0) {
           const extraSrc = resolveClip(ROULETTE_CLIPS_40[Math.abs(cycleIdx) % ROULETTE_CLIPS_40.length], ROULETTE_CLIPS_DIR);
-          const extraNum = extraSrc.includes("clip.2.mp4") ? 3 : 16;
+          const extraNum = extraSrc.includes("clip.2.mp4") ? 3 : 36;
           list.push({ src: extraSrc, number: extraNum });
         }
         if (rouletteApi && typeof rouletteApi.getRouletteClipSrc === "function") {
@@ -1254,13 +1271,12 @@
         }
       }
 
-      // Unlocks winning number cell (removes lock veil & dims, raises visibility) while keeping board locked
-      function setWinningCellUnlocked(unlocked, winNum = activeSpinWinningNumber) {
+      // Unlocks & blinks winning number box on the board while keeping other cells locked
+      function setWinningCellBlinking(blinking, winNum = activeSpinWinningNumber) {
         const targetKey = String(winNum);
         document.querySelectorAll("[data-bet]").forEach((node) => {
-          const isWinner = unlocked && node.dataset.bet === targetKey;
-          node.classList.toggle("win-unlocked", isWinner);
-          node.classList.toggle("win-highlight", isWinner);
+          const isWinner = blinking && node.dataset.bet === targetKey;
+          node.classList.toggle("win-blink", isWinner);
         });
       }
 
@@ -1278,7 +1294,7 @@
 
       function resetOutcomeVisuals() {
         setPopupVisible(false);
-        setWinningCellUnlocked(false);
+        setWinningCellBlinking(false);
       }
 
       function totalStake() {
@@ -1425,8 +1441,8 @@
             renderCountdown(displaySec);
           }
 
-          const shouldUnlockNumber = spinElapsedSec >= UNLOCK_WIN_AT_SEC;
-          setWinningCellUnlocked(shouldUnlockNumber, activeSpinWinningNumber);
+          const shouldBlinkNumber = spinElapsedSec >= UNLOCK_WIN_AT_SEC;
+          setWinningCellBlinking(shouldBlinkNumber, activeSpinWinningNumber);
 
           const showNum = spinElapsedSec >= POPUP_SHOW_AT_SEC && spinElapsedSec <= POPUP_HIDE_AT_SEC;
           setPopupVisible(showNum, activeSpinWinningNumber);
