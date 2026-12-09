@@ -992,6 +992,14 @@ async function loadMatchData(matchId) {
     };
 }
 
+// SERVER CLOCK SYNC ROUTE
+app.get('/api/time', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    res.json({ now: Date.now() });
+});
+
 // HOME
 app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
