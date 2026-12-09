@@ -392,7 +392,7 @@
       100% { opacity: 0.45; transform: translate(-50%, -50%) scale(1.04); }
     }
 
-    /* Winning number unlocks and blinks continuously while board remains locked */
+    /* Winning number unlocks & blinks strictly while the big result popup is visible */
     .betting-main.board-locked [data-bet].win-blink {
       position: relative;
       z-index: 42;
@@ -826,7 +826,7 @@
     </div>
 
     <div class="betting-main" id="bettingMain">
-      <div class="winning-number-popup" id="winningNumberPopup">36</div>
+      <div class="winning-number-popup" id="winningNumberPopup">16</div>
 
       <div class="center-spin-overlay" id="centerSpinOverlay">
         <video id="centerSpinVideo" muted playsinline preload="auto"></video>
@@ -943,8 +943,7 @@
       const GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
       const SERVER_SYNC_INTERVAL_MS = 10000;
 
-      // Unlock & blink the winning number as soon as outcome opens
-      const UNLOCK_WIN_AT_SEC = 14;
+      // Exact window when the big winning number popup appears
       const POPUP_SHOW_AT_SEC = 16;
       const POPUP_HIDE_AT_SEC = 19;
 
@@ -958,7 +957,7 @@
 
       // Add any new clips here with their winning number: { src: "...", number: X }
       const CENTER_CLIP_CONFIGS = [
-        { src: `${ROULETTE_CLIPS_DIR}/clip.01.mp4`, number: 36 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip.01.mp4`, number: 16 },
         { src: `${ROULETTE_CLIPS_DIR}/clip.2.mp4`, number: 3 }
       ];
 
@@ -1011,7 +1010,7 @@
 
       let currentCycleIndex = -1;
       let currentPhase = ""; // "OPEN" | "SPIN"
-      let activeSpinWinningNumber = 36;
+      let activeSpinWinningNumber = 16;
       let activeSpinWinningByCycle = {};
       let lastWholeSecond = -1;
       let lastDisplayedCount = -1;
@@ -1059,7 +1058,7 @@
 
       function getWinningNumberForCycle(cycleIdx) {
         const cfg = CENTER_CLIP_CONFIGS[Math.abs(cycleIdx) % CENTER_CLIP_CONFIGS.length];
-        return cfg ? cfg.number : 36;
+        return cfg ? cfg.number : 16;
       }
 
       function safePlay(videoEl) {
@@ -1127,7 +1126,7 @@
 
         if (ROULETTE_CLIPS_40.length > 0) {
           const extraSrc = resolveClip(ROULETTE_CLIPS_40[Math.abs(cycleIdx) % ROULETTE_CLIPS_40.length], ROULETTE_CLIPS_DIR);
-          const extraNum = extraSrc.includes("clip.2.mp4") ? 3 : 36;
+          const extraNum = extraSrc.includes("clip.2.mp4") ? 3 : 16;
           list.push({ src: extraSrc, number: extraNum });
         }
         if (rouletteApi && typeof rouletteApi.getRouletteClipSrc === "function") {
@@ -1271,18 +1270,16 @@
         }
       }
 
-      // Unlocks & blinks winning number box on the board while keeping other cells locked
-      function setWinningCellBlinking(blinking, winNum = activeSpinWinningNumber) {
+      // Synchronized strictly with the big winning-number popup window
+      function setOutcomeRevealActive(active, winNum = activeSpinWinningNumber) {
         const targetKey = String(winNum);
         document.querySelectorAll("[data-bet]").forEach((node) => {
-          const isWinner = blinking && node.dataset.bet === targetKey;
+          const isWinner = active && node.dataset.bet === targetKey;
           node.classList.toggle("win-blink", isWinner);
         });
-      }
 
-      function setPopupVisible(show, winNum = activeSpinWinningNumber) {
         if (!winningNumberPopup) return;
-        if (show) {
+        if (active) {
           const colorClass = getColor(winNum);
           winningNumberPopup.textContent = String(winNum);
           winningNumberPopup.classList.remove("r", "b", "g");
@@ -1290,11 +1287,6 @@
         } else {
           winningNumberPopup.classList.remove("visible", "r", "b", "g");
         }
-      }
-
-      function resetOutcomeVisuals() {
-        setPopupVisible(false);
-        setWinningCellBlinking(false);
       }
 
       function totalStake() {
@@ -1376,7 +1368,7 @@
           currentPhase = "OPEN";
           lastWholeSecond = -1;
           lastDisplayedCount = -1;
-          resetOutcomeVisuals();
+          setOutcomeRevealActive(false);
 
           if (bettingMain) bettingMain.classList.remove("board-locked");
           if (centerSpinOverlay) centerSpinOverlay.classList.remove("active");
@@ -1409,7 +1401,7 @@
           currentPhase = "SPIN";
           lastWholeSecond = -1;
           lastDisplayedCount = -1;
-          resetOutcomeVisuals();
+          setOutcomeRevealActive(false);
 
           if (totalStake() > 0) {
             lastBets = { ...activeBets };
@@ -1441,11 +1433,8 @@
             renderCountdown(displaySec);
           }
 
-          const shouldBlinkNumber = spinElapsedSec >= UNLOCK_WIN_AT_SEC;
-          setWinningCellBlinking(shouldBlinkNumber, activeSpinWinningNumber);
-
-          const showNum = spinElapsedSec >= POPUP_SHOW_AT_SEC && spinElapsedSec <= POPUP_HIDE_AT_SEC;
-          setPopupVisible(showNum, activeSpinWinningNumber);
+          const showBigResult = spinElapsedSec >= POPUP_SHOW_AT_SEC && spinElapsedSec <= POPUP_HIDE_AT_SEC;
+          setOutcomeRevealActive(showBigResult, activeSpinWinningNumber);
         }
       }
 
