@@ -937,7 +937,7 @@
       const GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
       const SERVER_SYNC_INTERVAL_MS = 10000;
 
-      // Exact window when the big winning number popup appears & board cell unlocks/blinks
+      // Default popup timing (used if a clip entry doesn't define showAt/hideAt)
       const POPUP_SHOW_AT_SEC = 16;
       const POPUP_HIDE_AT_SEC = 19;
 
@@ -949,10 +949,31 @@
       const ROULETTE_CLIPS_DIR = (rouletteApi && rouletteApi.ROULETTE_CLIPS_DIR) ? rouletteApi.ROULETTE_CLIPS_DIR : "./roulette-clips";
       const ROULETTE_CLIPS_40 = (rouletteApi && Array.isArray(rouletteApi.ROULETTE_CLIPS_40)) ? rouletteApi.ROULETTE_CLIPS_40 : [];
 
-      // Add any new clips here with their winning number: { src: "...", number: X }
+      // Each clip config supports its own winning number + showAt / hideAt seconds
       const CENTER_CLIP_CONFIGS = [
-        { src: `${ROULETTE_CLIPS_DIR}/clip.01.mp4`, number: 16 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip.2.mp4`, number: 3 }
+        { src: `${ROULETTE_CLIPS_DIR}/clip.01.mp4`, number: 16, showAt: 16, hideAt: 19 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip.2.mp4`, number: 3, showAt: 16, hideAt: 19 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip03.mp4`, number: 31, showAt: 17, hideAt: 20 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip04.mp4`, number: 17, showAt: 16, hideAt: 20 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip05.mp4`, number: 2, showAt: 16, hideAt: 19 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip06.mp4`, number: 27, showAt: 16, hideAt: 20 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip07.mp4`, number: 20, showAt: 15, hideAt: 19 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip08.mp4`, number: 31, showAt: 17, hideAt: 21 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip09.mp4`, number: 28, showAt: 16, hideAt: 20 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip10.mp4`, number: 17, showAt: 14, hideAt: 17 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip11.mp4`, number: 3, showAt: 15, hideAt: 18 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip12.mp4`, number: 0, showAt: 16, hideAt: 19 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip13.mp4`, number: 18, showAt: 15, hideAt: 18 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip14.mp4`, number: 25, showAt: 15, hideAt: 19 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip15.mp4`, number: 13, showAt: 19, hideAt: 23 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip16.mp4`, number: 10, showAt: 15, hideAt: 18 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip17.mp4`, number: 17, showAt: 16, hideAt: 19 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip18.mp4`, number: 2, showAt: 15, hideAt: 19 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip19.mp4`, number: 12, showAt: 15, hideAt: 18 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip20.mp4`, number: 15, showAt: 18, hideAt: 21 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip21.mp4`, number: 1, showAt: 14, hideAt: 18 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip22.mp4`, number: 23, showAt: 16, hideAt: 19 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip23.mp4`, number: 25, showAt: 16, hideAt: 19 }
       ];
 
       const LOCK_SVG_HTML = '<svg class="lock-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4V7z"/></svg>';
@@ -1005,6 +1026,8 @@
       let currentCycleIndex = -1;
       let currentPhase = ""; // "OPEN" | "SPIN"
       let activeSpinWinningNumber = 16;
+      let activePopupShowAtSec = POPUP_SHOW_AT_SEC;
+      let activePopupHideAtSec = POPUP_HIDE_AT_SEC;
       let activeSpinWinningByCycle = {};
       let lastWholeSecond = -1;
       let lastDisplayedCount = -1;
@@ -1121,13 +1144,23 @@
         if (ROULETTE_CLIPS_40.length > 0) {
           const extraSrc = resolveClip(ROULETTE_CLIPS_40[Math.abs(cycleIdx) % ROULETTE_CLIPS_40.length], ROULETTE_CLIPS_DIR);
           const extraNum = extraSrc.includes("clip.2.mp4") ? 3 : 16;
-          list.push({ src: extraSrc, number: extraNum });
+          list.push({ src: extraSrc, number: extraNum, showAt: POPUP_SHOW_AT_SEC, hideAt: POPUP_HIDE_AT_SEC });
         }
         if (rouletteApi && typeof rouletteApi.getRouletteClipSrc === "function") {
-          list.push({ src: rouletteApi.getRouletteClipSrc(primary.number, cycleIdx), number: primary.number });
+          list.push({
+            src: rouletteApi.getRouletteClipSrc(primary.number, cycleIdx),
+            number: primary.number,
+            showAt: primary.showAt ?? POPUP_SHOW_AT_SEC,
+            hideAt: primary.hideAt ?? POPUP_HIDE_AT_SEC
+          });
         }
         if (rouletteApi && rouletteApi.ROULETTE_FALLBACK_CLIP) {
-          list.push({ src: rouletteApi.ROULETTE_FALLBACK_CLIP, number: primary.number });
+          list.push({
+            src: rouletteApi.ROULETTE_FALLBACK_CLIP,
+            number: primary.number,
+            showAt: primary.showAt ?? POPUP_SHOW_AT_SEC,
+            hideAt: primary.hideAt ?? POPUP_HIDE_AT_SEC
+          });
         }
 
         const seen = new Set();
@@ -1160,6 +1193,8 @@
       function applyCenterCandidateAtIndex(idx, cycleIdx, spinElapsedSec) {
         const cfg = centerCandidates[idx] || CENTER_CLIP_CONFIGS[0];
         activeSpinWinningNumber = cfg.number;
+        activePopupShowAtSec = Number.isFinite(cfg.showAt) ? cfg.showAt : POPUP_SHOW_AT_SEC;
+        activePopupHideAtSec = Number.isFinite(cfg.hideAt) ? cfg.hideAt : POPUP_HIDE_AT_SEC;
         activeSpinWinningByCycle[cycleIdx] = cfg.number;
         const url = encodeURI(cfg.src);
         centerSpinVideo.dataset.pendingSeek = String(spinElapsedSec || 0);
@@ -1427,7 +1462,7 @@
             renderCountdown(displaySec);
           }
 
-          const showBigResult = spinElapsedSec >= POPUP_SHOW_AT_SEC && spinElapsedSec <= POPUP_HIDE_AT_SEC;
+          const showBigResult = spinElapsedSec >= activePopupShowAtSec && spinElapsedSec <= activePopupHideAtSec;
           setOutcomeRevealActive(showBigResult, activeSpinWinningNumber);
         }
       }
