@@ -1,16 +1,21 @@
 // clientViews/dashboardView.js
 
-function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
+function renderDashboardPage(user = {}, liveMatches = [], upcomingMatches = []) {
     const username = user.username || 'Client';
-    const hasServerPoints = user && user.points !== undefined && user.points !== null && user.points !== '';
-    const rawPoints = hasServerPoints ? Number(user.points) : 50000;
-    const initialPoints = Number.isFinite(rawPoints) && rawPoints >= 0 ? rawPoints : 50000;
-    const balance = initialPoints.toLocaleString();
-    const exposure = Number(user.exposure || 0).toLocaleString();
+    const rawBalance = user.balance !== undefined && user.balance !== null && user.balance !== ''
+        ? Number(user.balance)
+        : (user.points !== undefined && user.points !== null && user.points !== '' ? Number(user.points) : 0);
+    const initialBalance = Number.isFinite(rawBalance) && rawBalance >= 0 ? rawBalance : 0;
 
-    const aviatorHref = `/aviator.html?user=${encodeURIComponent(username)}&points=${encodeURIComponent(initialPoints)}`;
-    const diamondxHref = `/diamondx.html?user=${encodeURIComponent(username)}&points=${encodeURIComponent(initialPoints)}`;
-    const beachRouletteHref = `/beach-roulette.html?user=${encodeURIComponent(username)}&points=${encodeURIComponent(initialPoints)}`;
+    const rawExposure = user.exposure !== undefined && user.exposure !== null ? Number(user.exposure) : 0;
+    const initialExposure = Number.isFinite(rawExposure) && rawExposure >= 0 ? rawExposure : 0;
+
+    const balanceText = initialBalance.toLocaleString();
+    const exposureText = initialExposure.toLocaleString();
+
+    const aviatorHref = `/aviator.html?user=${encodeURIComponent(username)}&balance=${encodeURIComponent(initialBalance)}&points=${encodeURIComponent(initialBalance)}`;
+    const diamondxHref = `/diamondx.html?user=${encodeURIComponent(username)}&balance=${encodeURIComponent(initialBalance)}&points=${encodeURIComponent(initialBalance)}`;
+    const beachRouletteHref = `/beach-roulette.html?user=${encodeURIComponent(username)}&balance=${encodeURIComponent(initialBalance)}&points=${encodeURIComponent(initialBalance)}`;
 
     let tickerHTML = '';
     let liveMatchesHTML = '';
@@ -220,8 +225,8 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
 
             <div class="flex items-center space-x-3 text-[11px]">
                 <div class="text-right">
-                    <div class="text-gray-300">Balance: <span id="dash-balance-val" class="font-bold text-green-400">${balance}</span></div>
-                    <div class="text-gray-400">Exp: <span class="font-bold text-red-400">${exposure}</span></div>
+                    <div class="text-gray-300">Balance: <span id="dash-balance-val" class="font-bold text-green-400">${balanceText}</span></div>
+                    <div class="text-gray-400">Exp: <span id="dash-exposure-val" class="font-bold text-red-400">${exposureText}</span></div>
                 </div>
                 <div class="bg-[#1f2937] px-2.5 py-1 rounded border border-gray-700 font-bold text-white flex items-center space-x-1">
                     <i class="fa-solid fa-user text-[#00c0FF]"></i>
@@ -549,76 +554,84 @@ function renderDashboardPage(user, liveMatches = [], upcomingMatches = []) {
         <script>
         (function () {
             const currentUser = ${JSON.stringify(username)};
-            const defaultServerPts = ${JSON.stringify(initialPoints)};
-            const ptsKey = 'soniexchange_pts_' + String(currentUser).toLowerCase();
+            const defaultServerBal = ${JSON.stringify(initialBalance)};
+            const defaultServerExp = ${JSON.stringify(initialExposure)};
+            const balKey = 'soniexchange_bal_' + String(currentUser).toLowerCase();
+            const expKey = 'soniexchange_exp_' + String(currentUser).toLowerCase();
 
             const urlParams = new URLSearchParams(window.location.search);
-            const hasUrlPts = urlParams.has('points') && urlParams.get('points') !== '';
-            const urlPtsVal = hasUrlPts ? Number(urlParams.get('points')) : NaN;
-            const savedPtsRaw = localStorage.getItem(ptsKey);
-            const savedPtsVal = savedPtsRaw !== null ? Number(savedPtsRaw) : NaN;
+            const rawParamBal = urlParams.has('balance') ? urlParams.get('balance') : urlParams.get('points');
+            const hasUrlBal = rawParamBal !== null && rawParamBal !== '';
+            const urlBalVal = hasUrlBal ? Number(rawParamBal) : NaN;
 
-            function getActivePoints() {
-                if (Number.isFinite(urlPtsVal) && urlPtsVal >= 0) {
-                    const clean = Number(urlPtsVal.toFixed(2));
-                    localStorage.setItem(ptsKey, String(clean));
-                    return clean;
-                }
-                if (Number.isFinite(savedPtsVal) && savedPtsVal >= 0) {
-                    return Number(savedPtsVal.toFixed(2));
-                }
-                localStorage.setItem(ptsKey, String(defaultServerPts));
-                return defaultServerPts;
+            function formatNum(val) {
+                const safe = Number.isFinite(val) && val >= 0 ? Number(val.toFixed(2)) : 0;
+                return safe.toLocaleString(undefined, {
+                    minimumFractionDigits: Number.isInteger(safe) ? 0 : 2,
+                    maximumFractionDigits: 2
+                });
             }
 
-            function applyPointsToUI(pts) {
-                const safePts = Number.isFinite(pts) && pts >= 0 ? Number(pts.toFixed(2)) : 0;
-                localStorage.setItem(ptsKey, String(safePts));
+            function applyWalletToUI(bal, exp) {
+                const safeBal = Number.isFinite(bal) && bal >= 0 ? Number(bal.toFixed(2)) : 0;
+                const safeExp = Number.isFinite(exp) && exp >= 0 ? Number(exp.toFixed(2)) : 0;
+
+                localStorage.setItem(balKey, String(safeBal));
+                localStorage.setItem(expKey, String(safeExp));
 
                 const balEl = document.getElementById('dash-balance-val');
-                if (balEl) {
-                    balEl.textContent = safePts.toLocaleString(undefined, {
-                        minimumFractionDigits: Number.isInteger(safePts) ? 0 : 2,
-                        maximumFractionDigits: 2
-                    });
-                }
+                if (balEl) balEl.textContent = formatNum(safeBal);
+
+                const expEl = document.getElementById('dash-exposure-val');
+                if (expEl) expEl.textContent = formatNum(safeExp);
+
+                const querySuffix = '&balance=' + encodeURIComponent(safeBal) + '&points=' + encodeURIComponent(safeBal) + '&exposure=' + encodeURIComponent(safeExp);
 
                 const dxBtn = document.getElementById('diamondx-play-btn');
-                if (dxBtn) {
-                    dxBtn.href = '/diamondx.html?user=' + encodeURIComponent(currentUser) + '&points=' + encodeURIComponent(safePts);
-                }
+                if (dxBtn) dxBtn.href = '/diamondx.html?user=' + encodeURIComponent(currentUser) + querySuffix;
 
                 const avBtn = document.getElementById('aviator-play-btn');
-                if (avBtn) {
-                    avBtn.href = '/aviator.html?user=' + encodeURIComponent(currentUser) + '&points=' + encodeURIComponent(safePts);
-                }
+                if (avBtn) avBtn.href = '/aviator.html?user=' + encodeURIComponent(currentUser) + querySuffix;
 
                 const brBtn = document.getElementById('beach-roulette-play-btn');
-                if (brBtn) {
-                    brBtn.href = '/beach-roulette.html?user=' + encodeURIComponent(currentUser) + '&points=' + encodeURIComponent(safePts);
-                }
+                if (brBtn) brBtn.href = '/beach-roulette.html?user=' + encodeURIComponent(currentUser) + querySuffix;
 
                 const noticeAvLink = document.getElementById('crash-notice-aviator-link');
-                if (noticeAvLink) {
-                    noticeAvLink.href = '/aviator.html?user=' + encodeURIComponent(currentUser) + '&points=' + encodeURIComponent(safePts);
-                }
+                if (noticeAvLink) noticeAvLink.href = '/aviator.html?user=' + encodeURIComponent(currentUser) + querySuffix;
             }
 
-            applyPointsToUI(getActivePoints());
+            async function syncWalletFromBackend() {
+                try {
+                    const res = await fetch('/api/wallet/' + encodeURIComponent(currentUser), { cache: 'no-store' });
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data && data.success && data.wallet) {
+                            applyWalletToUI(Number(data.wallet.balance || 0), Number(data.wallet.exposure || 0));
+                            return;
+                        }
+                    }
+                } catch (_) {}
+
+                const savedBal = Number(localStorage.getItem(balKey));
+                const savedExp = Number(localStorage.getItem(expKey));
+                const startBal = Number.isFinite(urlBalVal) && urlBalVal >= 0
+                    ? urlBalVal
+                    : (Number.isFinite(savedBal) && savedBal >= 0 ? savedBal : defaultServerBal);
+                const startExp = Number.isFinite(savedExp) && savedExp >= 0 ? savedExp : defaultServerExp;
+                applyWalletToUI(startBal, startExp);
+            }
+
+            syncWalletFromBackend();
 
             window.addEventListener('pageshow', () => {
-                const latestRaw = localStorage.getItem(ptsKey);
-                if (latestRaw !== null && Number.isFinite(Number(latestRaw)) && Number(latestRaw) >= 0) {
-                    applyPointsToUI(Number(latestRaw));
-                }
+                syncWalletFromBackend();
             });
 
             window.addEventListener('storage', (ev) => {
-                if (ev.key === ptsKey && ev.newValue !== null) {
-                    const nextVal = Number(ev.newValue);
-                    if (Number.isFinite(nextVal) && nextVal >= 0) {
-                        applyPointsToUI(nextVal);
-                    }
+                if (ev.key === balKey || ev.key === expKey) {
+                    const b = Number(localStorage.getItem(balKey));
+                    const e = Number(localStorage.getItem(expKey));
+                    applyWalletToUI(Number.isFinite(b) ? b : 0, Number.isFinite(e) ? e : 0);
                 }
             });
 
