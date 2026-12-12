@@ -934,11 +934,15 @@
       // 20s -> 02s open countdown (19s) + 01s, 00s & spin (20s) = 39s total cycle
       const OPEN_BET_SECONDS = 19;
       const SPIN_SECONDS = 20;
+      const OPEN_BET_MS = OPEN_BET_SECONDS * 1000;
+      const SPIN_MS = SPIN_SECONDS * 1000;
       const CYCLE_SECONDS = OPEN_BET_SECONDS + SPIN_SECONDS;
       const CYCLE_MS = CYCLE_SECONDS * 1000;
       const GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
       const SERVER_SYNC_INTERVAL_MS = 10000;
       const PRELOAD_SPIN_LEAD_MS = 600;
+      const CLOCK_OFFSET_SMOOTH_ALPHA = 0.25;
+      const CLOCK_OFFSET_HARD_SNAP_MS = 250;
 
       // Default popup timing (used if a clip entry doesn't define showAt/hideAt)
       const POPUP_SHOW_AT_SEC = 16;
@@ -1038,6 +1042,8 @@
       let prevOnes = "";
       let settledCycleForIndex = -1;
       let preloadedCycleForIndex = -1;
+      let lastOutcomeRevealState = null;
+      let lastOutcomeRevealNumber = null;
       let toastTimerId = null;
 
       let bottomCandidates = [];
@@ -1048,20 +1054,35 @@
       let centerCandidateIdx = 0;
 
       let serverTimeOffsetMs = 0;
+      let hasServerTimeSample = false;
 
       function getSyncedNowMs() {
         return Date.now() + serverTimeOffsetMs;
       }
 
-      function applyServerClockSample(serverNowMs, rttMs = 0) {
+      function applyServerClockSample(serverNowMs, rttMs = 0, options = {}) {
         if (typeof serverNowMs !== "number" || !Number.isFinite(serverNowMs)) return;
+        const forceImmediate = Boolean(options && options.immediate);
         const estimatedServerNow = serverNowMs + Math.max(0, rttMs) * 0.5;
-        serverTimeOffsetMs = estimatedServerNow - Date.now();
+        const targetOffset = estimatedServerNow - Date.now();
+
+        if (!hasServerTimeSample || forceImmediate) {
+          serverTimeOffsetMs = targetOffset;
+          hasServerTimeSample = true;
+        } else {
+          const delta = targetOffset - serverTimeOffsetMs;
+          if (Math.abs(delta) >= CLOCK_OFFSET_HARD_SNAP_MS) {
+            serverTimeOffsetMs = targetOffset;
+          } else {
+            serverTimeOffsetMs += delta * CLOCK_OFFSET_SMOOTH_ALPHA;
+          }
+        }
+
         lastWholeSecond = -1;
         syncToGlobalClock();
       }
 
-      async function fetchServerClock() {
+      async function fetchServerClock(forceImmediate = false) {
         try {
           const t0 = Date.now();
           const res = await fetch("/api/time", { cache: "no-store" });
@@ -1070,7 +1091,7 @@
           const data = await res.json();
           const sNow = Number(data && (data.now ?? data.serverNowMs ?? data.timestamp));
           if (Number.isFinite(sNow) && sNow > 1700000000000) {
-            applyServerClockSample(sNow, t1 - t0);
+            applyServerClockSample(sNow, t1 - t0, { immediate: forceImmediate });
           }
         } catch (_) {
           // Fallback to local Date.now() if /api/time is unavailable
@@ -1314,17 +1335,25 @@
       }
 
       // Unlocks & blinks ONLY the board cell during the big popup window; big popup stays static
-      function setOutcomeRevealActive(active, winNum = activeSpinWinningNumber) {
-        const targetKey = String(winNum);
+      function setOutcomeRevealActive(active, winNum = activeSpinWinningNumber, forceUpdate = false) {
+        const nextActive = Boolean(active);
+        const nextNum = Number(winNum);
+        if (!forceUpdate && lastOutcomeRevealState === nextActive && (!nextActive || lastOutcomeRevealNumber === nextNum)) {
+          return;
+        }
+        lastOutcomeRevealState = nextActive;
+        lastOutcomeRevealNumber = nextNum;
+
+        const targetKey = String(nextNum);
         document.querySelectorAll("[data-bet]").forEach((node) => {
-          const isWinner = active && node.dataset.bet === targetKey;
+          const isWinner = nextActive && node.dataset.bet === targetKey;
           node.classList.toggle("win-blink", isWinner);
         });
 
         if (!winningNumberPopup) return;
-        if (active) {
-          const colorClass = getColor(winNum);
-          winningNumberPopup.textContent = String(winNum);
+        if (nextActive) {
+          const colorClass = getColor(nextNum);
+          winningNumberPopup.textContent = String(nextNum);
           winningNumberPopup.classList.remove("r", "b", "g");
           winningNumberPopup.classList.add(colorClass, "visible");
         } else {
@@ -1400,7 +1429,8 @@
         }
       }
 
-      function enterOpenState(cycleIdx, elapsedSec, wholeSecInCycle) {
+      function enterOpenState(cycleIdx, cycleElapsedMs, wholeSecInCycle) {
+        const elapsedSec = cycleElapsedMs / 1000;
         if (currentCycleIndex !== -1 && currentCycleIndex !== cycleIdx) {
           settleCycleResult(currentCycleIndex);
         }
@@ -1411,7 +1441,7 @@
           currentPhase = "OPEN";
           lastWholeSecond = -1;
           lastDisplayedCount = -1;
-          setOutcomeRevealActive(false);
+          setOutcomeRevealActive(false, activeSpinWinningNumber, true);
 
           if (bettingMain) bettingMain.classList.remove("board-locked");
           if (centerSpinOverlay) centerSpinOverlay.classList.remove("active");
@@ -1427,9 +1457,9 @@
           safePlay(rouletteLiveVideo);
         }
 
-        const remainingOpenMs = (OPEN_BET_SECONDS - elapsedSec) * 1000;
+        const remainingOpenMs = OPEN_BET_MS - cycleElapsedMs;
         if (remainingOpenMs > 0 && remainingOpenMs <= PRELOAD_SPIN_LEAD_MS) {
-          preloadUpcomingCenterVideo(cycleIdx, Math.max(0, elapsedSec - OPEN_BET_SECONDS));
+          preloadUpcomingCenterVideo(cycleIdx, Math.max(0, (cycleElapsedMs - OPEN_BET_MS) / 1000));
         }
 
         if (phaseChanged || wholeSecInCycle !== lastWholeSecond) {
@@ -1442,14 +1472,15 @@
         }
       }
 
-      function enterSpinState(cycleIdx, spinElapsedSec, wholeSecInCycle) {
+      function enterSpinState(cycleIdx, spinElapsedMs, wholeSecInCycle) {
+        const spinElapsedSec = spinElapsedMs / 1000;
         const phaseChanged = (currentCycleIndex !== cycleIdx || currentPhase !== "SPIN");
         if (phaseChanged) {
           currentCycleIndex = cycleIdx;
           currentPhase = "SPIN";
           lastWholeSecond = -1;
           lastDisplayedCount = -1;
-          setOutcomeRevealActive(false);
+          setOutcomeRevealActive(false, activeSpinWinningNumber, true);
 
           if (totalStake() > 0) {
             lastBets = { ...activeBets };
@@ -1483,28 +1514,30 @@
 
         if (phaseChanged || wholeSecInCycle !== lastWholeSecond) {
           lastWholeSecond = wholeSecInCycle;
-          const displaySec = spinElapsedSec < 1 ? 1 : 0;
+          const displaySec = spinElapsedMs < 1000 ? 1 : 0;
           if (displaySec !== lastDisplayedCount) {
             lastDisplayedCount = displaySec;
             renderCountdown(displaySec);
           }
-
-          const showBigResult = spinElapsedSec >= activePopupShowAtSec && spinElapsedSec <= activePopupHideAtSec;
-          setOutcomeRevealActive(showBigResult, activeSpinWinningNumber);
         }
+
+        const showAtMs = activePopupShowAtSec * 1000;
+        const hideAtMs = activePopupHideAtSec * 1000;
+        const showBigResult = spinElapsedMs >= showAtMs && spinElapsedMs <= hideAtMs;
+        setOutcomeRevealActive(showBigResult, activeSpinWinningNumber, false);
       }
 
       function syncToGlobalClock() {
         const now = getSyncedNowMs();
-        const sinceEpoch = Math.max(0, now - GLOBAL_EPOCH_MS);
-        const cycleIdx = Math.floor(sinceEpoch / CYCLE_MS);
-        const elapsedSec = (sinceEpoch % CYCLE_MS) / 1000;
-        const wholeSecInCycle = Math.floor(elapsedSec);
+        const sinceEpochMs = Math.max(0, now - GLOBAL_EPOCH_MS);
+        const cycleIdx = Math.floor(sinceEpochMs / CYCLE_MS);
+        const cycleElapsedMs = sinceEpochMs % CYCLE_MS;
+        const wholeSecInCycle = Math.floor(cycleElapsedMs / 1000);
 
-        if (elapsedSec < OPEN_BET_SECONDS) {
-          enterOpenState(cycleIdx, elapsedSec, wholeSecInCycle);
+        if (cycleElapsedMs < OPEN_BET_MS) {
+          enterOpenState(cycleIdx, cycleElapsedMs, wholeSecInCycle);
         } else {
-          enterSpinState(cycleIdx, elapsedSec - OPEN_BET_SECONDS, wholeSecInCycle);
+          enterSpinState(cycleIdx, cycleElapsedMs - OPEN_BET_MS, wholeSecInCycle);
         }
       }
 
@@ -1651,7 +1684,7 @@
       }
 
       window.syncRouletteServerTime = function (serverNowMs) {
-        applyServerClockSample(serverNowMs, 0);
+        applyServerClockSample(serverNowMs, 0, { immediate: true });
       };
 
       window.setExchangeUser = function (payload = {}) {
@@ -1659,7 +1692,7 @@
         if (typeof payload.exposure === "number") exposure = payload.exposure;
         if (typeof payload.username === "string" && payload.username.trim()) username = payload.username.trim();
         if (typeof payload.serverNowMs === "number" && Number.isFinite(payload.serverNowMs)) {
-          applyServerClockSample(payload.serverNowMs, 0);
+          applyServerClockSample(payload.serverNowMs, 0, { immediate: true });
         }
         updateUI(currentCycleIndex);
       };
@@ -1755,7 +1788,8 @@
           currentPhase = "";
           lastWholeSecond = -1;
           lastDisplayedCount = -1;
-          fetchServerClock();
+          lastOutcomeRevealState = null;
+          fetchServerClock(true);
           syncToGlobalClock();
         }
       });
@@ -1764,7 +1798,8 @@
         currentPhase = "";
         lastWholeSecond = -1;
         lastDisplayedCount = -1;
-        fetchServerClock();
+        lastOutcomeRevealState = null;
+        fetchServerClock(true);
         syncToGlobalClock();
       });
 
@@ -1775,8 +1810,8 @@
 
       buildGrid();
       syncToGlobalClock();
-      fetchServerClock();
-      setInterval(fetchServerClock, SERVER_SYNC_INTERVAL_MS);
+      fetchServerClock(true);
+      setInterval(() => fetchServerClock(false), SERVER_SYNC_INTERVAL_MS);
       requestAnimationFrame(rafClockLoop);
     })();
   </script>
