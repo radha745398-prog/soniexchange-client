@@ -338,9 +338,14 @@
       object-fit: cover;
       display: block;
       background: var(--bg-shell);
+      opacity: 0;
+      transition: none;
       transform: translate3d(0, 0, 0) scale(1.01);
-      will-change: transform;
+      will-change: transform, opacity;
       backface-visibility: hidden;
+    }
+    .center-spin-overlay video.frame-ready {
+      opacity: 1;
     }
 
     .center-video-status {
@@ -1078,11 +1083,19 @@
         return cfg ? cfg.number : 16;
       }
 
+      function markCenterFrameReady(videoEl) {
+        if (!videoEl) return;
+        if (videoEl.readyState >= 2) {
+          videoEl.classList.add("frame-ready");
+        }
+      }
+
       function safePlay(videoEl) {
         if (!videoEl || !videoEl.getAttribute("src")) return;
         videoEl.muted = true;
         videoEl.setAttribute("muted", "");
         videoEl.setAttribute("playsinline", "");
+        markCenterFrameReady(videoEl);
         if (!videoEl.paused) return;
         const p = videoEl.play();
         if (p && typeof p.catch === "function") {
@@ -1199,10 +1212,12 @@
         const url = encodeURI(cfg.src);
         centerSpinVideo.dataset.pendingSeek = String(spinElapsedSec || 0);
         if (centerSpinVideo.getAttribute("src") !== url) {
+          centerSpinVideo.classList.remove("frame-ready");
           centerSpinVideo.src = url;
           centerSpinVideo.load();
         } else if (Number.isFinite(centerSpinVideo.duration) && centerSpinVideo.duration > 0) {
           seekIfNeeded(centerSpinVideo, spinElapsedSec, 0.75);
+          markCenterFrameReady(centerSpinVideo);
         }
         safePlay(centerSpinVideo);
       }
@@ -1213,6 +1228,7 @@
           centerVideoStatus.textContent = "";
           centerVideoStatus.classList.remove("visible");
         }
+        centerSpinVideo.classList.remove("frame-ready");
         centerCandidates = getCenterCandidateConfigs(cycleIdx);
         centerCandidateIdx = 0;
         centerSpinVideo.loop = false;
@@ -1401,8 +1417,9 @@
 
           if (bettingMain) bettingMain.classList.remove("board-locked");
           if (centerSpinOverlay) centerSpinOverlay.classList.remove("active");
-          if (centerSpinVideo && !centerSpinVideo.paused) {
-            centerSpinVideo.pause();
+          if (centerSpinVideo) {
+            centerSpinVideo.classList.remove("frame-ready");
+            if (!centerSpinVideo.paused) centerSpinVideo.pause();
           }
           if (belowBoardVideoRow) belowBoardVideoRow.classList.remove("hidden-by-center");
 
@@ -1532,8 +1549,21 @@
           safePlay(centerSpinVideo);
         });
 
+        centerSpinVideo.addEventListener("loadeddata", () => {
+          if (currentPhase === "SPIN") {
+            centerSpinVideo.classList.add("frame-ready");
+          }
+        });
+
+        centerSpinVideo.addEventListener("playing", () => {
+          if (currentPhase === "SPIN") {
+            centerSpinVideo.classList.add("frame-ready");
+          }
+        });
+
         centerSpinVideo.addEventListener("error", () => {
           if (currentPhase !== "SPIN") return;
+          centerSpinVideo.classList.remove("frame-ready");
           if (centerCandidateIdx + 1 < centerCandidates.length) {
             centerCandidateIdx += 1;
             const sinceEpoch = Math.max(0, getSyncedNowMs() - GLOBAL_EPOCH_MS);
