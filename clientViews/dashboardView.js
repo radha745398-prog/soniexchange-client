@@ -553,6 +553,7 @@ function renderDashboardPage(user = {}, liveMatches = [], upcomingMatches = []) 
 
         <script>
         (function () {
+            const WALLET_API_BASE = 'https://soniexchange-1.onrender.com';
             const currentUser = ${JSON.stringify(username)};
             const defaultServerBal = ${JSON.stringify(initialBalance)};
             const defaultServerExp = ${JSON.stringify(initialExposure)};
@@ -602,7 +603,7 @@ function renderDashboardPage(user = {}, liveMatches = [], upcomingMatches = []) 
 
             async function syncWalletFromBackend() {
                 try {
-                    const res = await fetch('/api/wallet/' + encodeURIComponent(currentUser), { cache: 'no-store' });
+                    const res = await fetch(WALLET_API_BASE + '/api/wallet/' + encodeURIComponent(currentUser), { cache: 'no-store' });
                     if (res.ok) {
                         const data = await res.json();
                         if (data && data.success && data.wallet) {
@@ -622,6 +623,7 @@ function renderDashboardPage(user = {}, liveMatches = [], upcomingMatches = []) 
             }
 
             syncWalletFromBackend();
+            setInterval(syncWalletFromBackend, 5000);
 
             window.addEventListener('pageshow', () => {
                 syncWalletFromBackend();
