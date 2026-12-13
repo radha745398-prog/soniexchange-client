@@ -2,6 +2,7 @@
 (function () {
   const API_BASE = 'https://soniexchange-1.onrender.com';
   const POLL_MS = 4000;
+  const POINTS_KEYS = new Set(['userPoints', 'points', 'balance']);
 
   let state = {
     username: '',
@@ -9,8 +10,12 @@
     exposure: 0,
     openStake: 0,
     lastBalanceSeen: null,
-    settledThisRound: false
+    settledThisRound: false,
+    isSyncingFromServer: false,
+    settleTimer: null
   };
+
+  const rawSetItem = Storage.prototype.setItem.bind(localStorage);
 
   function detectGameName() {
     const p = (window.location.pathname || '').toLowerCase();
@@ -35,8 +40,8 @@
       ''
     ).trim();
     if (u) {
-      localStorage.setItem('username', u);
-      localStorage.setItem('userName', u);
+      rawSetItem('username', u);
+      rawSetItem('userName', u);
     }
     return u;
   }
@@ -49,17 +54,22 @@
   }
 
   function saveStorage(username, bal, exp) {
-    const b = Math.max(0, Number(bal) || 0);
-    const e = Math.max(0, Number(exp) || 0);
-    const low = String(username || '').toLowerCase();
-    if (low) {
-      localStorage.setItem('soniexchange_bal_' + low, String(b));
-      localStorage.setItem('soniexchange_exp_' + low, String(e));
+    state.isSyncingFromServer = true;
+    try {
+      const b = Math.max(0, Number(bal) || 0);
+      const e = Math.max(0, Number(exp) || 0);
+      const low = String(username || '').toLowerCase();
+      if (low) {
+        rawSetItem('soniexchange_bal_' + low, String(b));
+        rawSetItem('soniexchange_exp_' + low, String(e));
+      }
+      rawSetItem('balance', String(b));
+      rawSetItem('points', String(b));
+      rawSetItem('userPoints', String(b));
+      rawSetItem('exposure', String(e));
+    } finally {
+      state.isSyncingFromServer = false;
     }
-    localStorage.setItem('balance', String(b));
-    localStorage.setItem('points', String(b));
-    localStorage.setItem('userPoints', String(b));
-    localStorage.setItem('exposure', String(e));
   }
 
   function applyToDOM(bal, exp) {
@@ -96,6 +106,22 @@
         detail: { username: state.username, balance: Number(bal), exposure: Number(exp) }
       })
     );
+
+    if (window.parent === window) {
+      try {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            data: {
+              type: 'SONI_WALLET_SYNC',
+              user: state.username,
+              points: Number(bal),
+              balance: Number(bal),
+              exposure: Number(exp)
+            }
+          })
+        );
+      } catch (_) {}
+    }
   }
 
   async function refreshWallet() {
@@ -113,7 +139,6 @@
         const bal = Math.max(0, Number(data.wallet.balance ?? 0));
         const exp = Math.max(0, Number(data.wallet.exposure ?? 0));
 
-        // If an open stake existed and round ended/crashed without explicit win settle, settle as loss (0)
         if (state.openStake > 0 && exp === 0 && !state.settledThisRound) {
           state.settledThisRound = true;
           const stakeToSettle = state.openStake;
@@ -205,16 +230,53 @@
     }
   }
 
-  // Auto-detect crash/loss text on screen so loss settle fires even if game script wasn't edited
+  // Auto-hook localStorage point changes when a game updates balance directly
+  let lastHandledLocalBal = null;
+  let lastHandledTime = 0;
+
+  Storage.prototype.setItem = function (key, value) {
+    rawSetItem(key, value);
+
+    if (this !== localStorage || state.isSyncingFromServer) return;
+    if (!POINTS_KEYS.has(key)) return;
+    if (state.lastBalanceSeen === null) return;
+
+    const nextBal = Number(value);
+    if (!Number.isFinite(nextBal) || nextBal < 0) return;
+
+    const now = Date.now();
+    if (lastHandledLocalBal === nextBal && now - lastHandledTime < 150) return;
+    lastHandledLocalBal = nextBal;
+    lastHandledTime = now;
+
+    const diff = nextBal - state.lastBalanceSeen;
+    if (Math.abs(diff) < 0.01) return;
+
+    state.lastBalanceSeen = nextBal;
+    state.balance = nextBal;
+
+    if (diff < 0) {
+      placeBet(Math.abs(diff), detectGameName());
+    } else if (diff > 0) {
+      const stakeToSettle = state.openStake > 0 ? Math.min(state.openStake, diff) : diff;
+      settleBet(stakeToSettle, diff, detectGameName());
+    }
+  };
+
   function watchGameCrashLoss() {
     const observer = new MutationObserver(() => {
       if (state.openStake <= 0 || state.settledThisRound) return;
       const bodyText = (document.body && document.body.innerText) || '';
       if (/FLEW AWAY|CRASHED|YOU LOST|LOST/i.test(bodyText)) {
-        const stake = state.openStake;
-        state.openStake = 0;
-        state.settledThisRound = true;
-        settleBet(stake, 0, detectGameName());
+        clearTimeout(state.settleTimer);
+        state.settleTimer = setTimeout(() => {
+          if (state.openStake > 0 && !state.settledThisRound) {
+            const stake = state.openStake;
+            state.openStake = 0;
+            state.settledThisRound = true;
+            settleBet(stake, 0, detectGameName());
+          }
+        }, 300);
       }
     });
 
