@@ -1,6 +1,7 @@
 // server.js - SportBex Live Matches, Upcoming Series, Ball-by-Ball Commentary & Markets
 
 const express = require('express');
+const fs = require('fs');
 const path = require('path');
 const app = express();
 
@@ -24,8 +25,27 @@ const { renderMatchDetailPage } = require('./clientViews/matchDetailView');
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
 app.use('/roulette-clips', express.static(path.join(__dirname, 'roulette-clips')));
 app.use('/bottom-clips', express.static(path.join(__dirname, 'bottom-clips')));
+
+function sendGameHtmlWithWallet(res, filePath) {
+    fs.readFile(filePath, 'utf8', (err, html) => {
+        if (err) return res.status(404).send('Game not found');
+        const bridgeTag = '<script src="/soni-wallet-bridge.js"></script>';
+        if (html.includes('/soni-wallet-bridge.js')) {
+            res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-store');
+            return res.send(html);
+        }
+        const injected = html.includes('</head>')
+            ? html.replace('</head>', `${bridgeTag}\n</head>`)
+            : `${bridgeTag}\n${html}`;
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        return res.send(injected);
+    });
+}
 
 const UPCOMING_24H_MS = 24 * 60 * 60 * 1000;
 const UPCOMING_30D_MS = 30 * 24 * 60 * 60 * 1000;
@@ -1019,21 +1039,32 @@ app.get('/roulette-clips.js', (req, res) => {
 });
 
 app.get('/beach-roulette.html', (req, res) => {
-    res.sendFile(path.join(__dirname, 'beach-roulette.html'));
+    sendGameHtmlWithWallet(res, path.join(__dirname, 'beach-roulette.html'));
 });
 
 app.get('/beach-roulette', (req, res) => {
-    res.sendFile(path.join(__dirname, 'beach-roulette.html'));
+    sendGameHtmlWithWallet(res, path.join(__dirname, 'beach-roulette.html'));
 });
 
 // AVIATOR CRASH GAME PAGE
 app.get('/aviator.html', (req, res) => {
-    res.sendFile(path.join(__dirname, 'aviator.html'));
+    sendGameHtmlWithWallet(res, path.join(__dirname, 'aviator.html'));
 });
 
 // DIAMONDX CRASH GAME PAGE
 app.get('/diamondx.html', (req, res) => {
-    res.sendFile(path.join(__dirname, 'diamondx.html'));
+    sendGameHtmlWithWallet(res, path.join(__dirname, 'diamondx.html'));
+});
+
+// AUTO-INJECT WALLET BRIDGE INTO ANY FUTURE .HTML GAME
+app.get('/:page.html', (req, res, next) => {
+    const safeName = path.basename(req.params.page) + '.html';
+    if (safeName === 'index.html') return next();
+    const fullPath = path.join(__dirname, safeName);
+    if (fs.existsSync(fullPath)) {
+        return sendGameHtmlWithWallet(res, fullPath);
+    }
+    return next();
 });
 
 // SWITCH TO CLIENT
@@ -1053,8 +1084,8 @@ app.get('/dashboard', async (req, res) => {
 
     const user = {
         username: esc(req.query.user || 'Client'),
-        points: 50000,
-        exposure: 1200
+        points: 0,
+        exposure: 0
     };
 
     let liveMatches = [];
@@ -1238,8 +1269,8 @@ app.get('/match/:id', async (req, res) => {
 
     const user = {
         username: esc(req.query.user || 'Client'),
-        points: 50000,
-        exposure: 1200
+        points: 0,
+        exposure: 0
     };
 
     const matchId = req.params.id;
