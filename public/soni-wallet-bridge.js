@@ -1,17 +1,16 @@
 // public/soni-wallet-bridge.js
 (function () {
   const API_BASE = 'https://soniexchange-1.onrender.com';
-  const POLL_MS = 1000; // 1 second live sync for Client, Super & Master
   const POINTS_KEYS = new Set(['userPoints', 'points', 'balance']);
 
   let state = {
     username: '',
-    balance: 0,
+    displayBalance: 0,
     exposure: 0,
     openStake: 0,
-    lastBalanceSeen: null,
-    settledThisRound: false,
+    lastKnownServerBalance: null,
     isSyncingFromServer: false,
+    pendingSettle: false,
     inFlight: null,
     settleTimer: null
   };
@@ -23,8 +22,6 @@
     if (p.includes('aviator')) return 'aviator';
     if (p.includes('diamondx')) return 'diamondx';
     if (p.includes('beach-roulette') || p.includes('roulette')) return 'beach-roulette';
-    if (p.includes('mines')) return 'mines';
-    if (p.includes('jetx')) return 'jetx';
     return p.replace(/^\/+|\.html$/g, '') || 'game';
   }
 
@@ -54,7 +51,7 @@
       : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
-  function saveStorage(username, bal, exp) {
+  function writeStorage(username, bal, exp) {
     state.isSyncingFromServer = true;
     try {
       const b = Math.max(0, Number(bal) || 0);
@@ -73,9 +70,18 @@
     }
   }
 
-  function applyToDOM(bal, exp) {
-    const bText = fmt(bal);
-    const eText = fmt(exp);
+  function renderBalance(bal, exp) {
+    const cleanBal = Math.max(0, Number(bal) || 0);
+    const cleanExp = Math.max(0, Number(exp) || 0);
+    state.displayBalance = cleanBal;
+    state.exposure = cleanExp;
+
+    if (state.username) {
+      writeStorage(state.username, cleanBal, cleanExp);
+    }
+
+    const bText = fmt(cleanBal);
+    const eText = fmt(cleanExp);
 
     [
       '#balance-display',
@@ -104,7 +110,7 @@
 
     window.dispatchEvent(
       new CustomEvent('soni:wallet-updated', {
-        detail: { username: state.username, balance: Number(bal), exposure: Number(exp) }
+        detail: { username: state.username, balance: cleanBal, exposure: cleanExp }
       })
     );
 
@@ -115,9 +121,9 @@
             data: {
               type: 'SONI_WALLET_SYNC',
               user: state.username,
-              points: Number(bal),
-              balance: Number(bal),
-              exposure: Number(exp)
+              points: cleanBal,
+              balance: cleanBal,
+              exposure: cleanExp
             }
           })
         );
@@ -125,25 +131,97 @@
     }
   }
 
-  // Show cached balance immediately (0ms) before network finishes
-  function paintCachedImmediately() {
+  function paintCachedFirst() {
     const username = getUsername();
     if (!username) return;
     state.username = username;
     const low = username.toLowerCase();
-    const cachedBal = Number(localStorage.getItem('soniexchange_bal_' + low) ?? localStorage.getItem('balance') ?? 0);
-    const cachedExp = Number(localStorage.getItem('soniexchange_exp_' + low) ?? localStorage.getItem('exposure') ?? 0);
-    if (Number.isFinite(cachedBal) && cachedBal > 0) {
-      state.balance = cachedBal;
-      state.exposure = Number.isFinite(cachedExp) ? cachedExp : 0;
-      applyToDOM(state.balance, state.exposure);
+    const raw =
+      localStorage.getItem('soniexchange_bal_' + low) ??
+      localStorage.getItem('balance') ??
+      localStorage.getItem('points');
+    const cached = Number(raw);
+    if (raw !== null && Number.isFinite(cached) && cached >= 0) {
+      renderBalance(cached, state.exposure);
     }
+  }
+
+  async function onBetPlaced(stakeAmount, gameName) {
+    const stake = Number(stakeAmount);
+    const username = getUsername();
+    const game = gameName || detectGameName();
+    if (!username || !Number.isFinite(stake) || stake <= 0) return;
+
+    state.openStake += stake;
+    state.pendingSettle = true;
+
+    const afterMinus = Math.max(0, state.displayBalance - stake);
+    renderBalance(afterMinus, state.exposure + stake);
+
+    try {
+      const res = await fetch(`${API_BASE}/api/wallet/bet`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, amount: stake, game })
+      });
+      const data = await res.json().catch(() => null);
+      if (data && data.success && data.wallet) {
+        const srvBal = Math.max(0, Number(data.wallet.balance ?? afterMinus));
+        const srvExp = Math.max(0, Number(data.wallet.exposure ?? state.exposure));
+        state.lastKnownServerBalance = srvBal;
+        const finalBal = Math.min(afterMinus, srvBal);
+        renderBalance(finalBal, srvExp);
+      }
+    } catch (_) {}
+  }
+
+  async function onRoundSettle(stakeAmount, payoutAmount = 0, gameName) {
+    const username = getUsername();
+    const stake = Number(stakeAmount) || state.openStake || 0;
+    const payout = Math.max(0, Number(payoutAmount) || 0);
+    const game = gameName || detectGameName();
+    if (!username || stake <= 0) return;
+
+    const currentShown = state.displayBalance;
+    const targetBal = payout > 0 ? currentShown + payout : currentShown;
+
+    state.openStake = 0;
+    state.pendingSettle = false;
+    renderBalance(targetBal, 0);
+
+    try {
+      const res = await fetch(`${API_BASE}/api/wallet/settle`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({
+          username,
+          stakeAmount: stake,
+          payoutAmount: payout,
+          game
+        })
+      });
+      const data = await res.json().catch(() => null);
+      if (data && data.success && data.wallet && typeof data.wallet.balance === 'number') {
+        const srvBal = Math.max(0, Number(data.wallet.balance));
+        if (payout === 0 && srvBal > targetBal) {
+          renderBalance(targetBal, 0);
+        } else {
+          state.lastKnownServerBalance = srvBal;
+          renderBalance(srvBal, Math.max(0, Number(data.wallet.exposure ?? 0)));
+        }
+      }
+    } catch (_) {}
   }
 
   async function refreshWallet() {
     const username = getUsername();
     if (!username) return null;
     state.username = username;
+
+    if (state.openStake > 0 || state.pendingSettle) {
+      return null;
+    }
 
     if (state.inFlight) return state.inFlight;
 
@@ -156,27 +234,14 @@
         if (!res.ok) return null;
         const data = await res.json();
         if (data && data.success && data.wallet) {
-          const bal = Math.max(0, Number(data.wallet.balance ?? 0));
-          const exp = Math.max(0, Number(data.wallet.exposure ?? 0));
-
-          if (state.openStake > 0 && exp === 0 && !state.settledThisRound) {
-            state.settledThisRound = true;
-            const stakeToSettle = state.openStake;
-            state.openStake = 0;
-            await settleBet(stakeToSettle, 0, detectGameName());
-            return null;
-          }
-
-          state.balance = bal;
-          state.exposure = exp;
-          state.lastBalanceSeen = bal;
-          saveStorage(username, bal, exp);
-          applyToDOM(bal, exp);
+          const srvBal = Math.max(0, Number(data.wallet.balance ?? 0));
+          const srvExp = Math.max(0, Number(data.wallet.exposure ?? 0));
+          state.lastKnownServerBalance = srvBal;
+          renderBalance(srvBal, srvExp);
           return data.wallet;
         }
-      } catch (e) {
-        console.error('[SoniWalletBridge] refreshWallet error:', e);
-      } finally {
+      } catch (_) {}
+      finally {
         state.inFlight = null;
       }
       return null;
@@ -185,137 +250,62 @@
     return state.inFlight;
   }
 
-  async function placeBet(amount, gameName) {
-    const username = getUsername();
-    const stake = Number(amount);
-    const game = gameName || detectGameName();
-    if (!username || !Number.isFinite(stake) || stake <= 0) {
-      return { success: false, error: 'Invalid bet' };
-    }
-
-    try {
-      const res = await fetch(`${API_BASE}/api/wallet/bet`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, amount: stake, game })
-      });
-      const data = await res.json();
-      if (res.ok && data && data.success && data.wallet) {
-        state.openStake += stake;
-        state.settledThisRound = false;
-        const bal = Math.max(0, Number(data.wallet.balance ?? 0));
-        const exp = Math.max(0, Number(data.wallet.exposure ?? 0));
-        state.balance = bal;
-        state.exposure = exp;
-        state.lastBalanceSeen = bal;
-        saveStorage(username, bal, exp);
-        applyToDOM(bal, exp);
-      }
-      return data;
-    } catch (e) {
-      return { success: false, error: 'Network error on bet' };
-    }
-  }
-
-  async function settleBet(stakeAmount, payoutAmount = 0, gameName) {
-    const username = getUsername();
-    const stake = Number(stakeAmount) || state.openStake || 0;
-    const payout = Math.max(0, Number(payoutAmount) || 0);
-    const game = gameName || detectGameName();
-    if (!username || stake <= 0) {
-      return { success: false, error: 'Invalid settle' };
-    }
-
-    try {
-      const res = await fetch(`${API_BASE}/api/wallet/settle`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username,
-          stakeAmount: stake,
-          payoutAmount: payout,
-          game
-        })
-      });
-      const data = await res.json();
-      state.openStake = 0;
-      state.settledThisRound = true;
-      if (res.ok && data && data.success && data.wallet) {
-        const bal = Math.max(0, Number(data.wallet.balance ?? 0));
-        const exp = Math.max(0, Number(data.wallet.exposure ?? 0));
-        state.balance = bal;
-        state.exposure = exp;
-        state.lastBalanceSeen = bal;
-        saveStorage(username, bal, exp);
-        applyToDOM(bal, exp);
-      }
-      return data;
-    } catch (e) {
-      return { success: false, error: 'Network error on settle' };
-    }
-  }
-
-  let lastHandledLocalBal = null;
-  let lastHandledTime = 0;
+  let lastVal = null;
+  let lastTs = 0;
 
   Storage.prototype.setItem = function (key, value) {
     rawSetItem(key, value);
 
     if (this !== localStorage || state.isSyncingFromServer) return;
     if (!POINTS_KEYS.has(key)) return;
-    if (state.lastBalanceSeen === null) return;
 
-    const nextBal = Number(value);
-    if (!Number.isFinite(nextBal) || nextBal < 0) return;
+    const nextNum = Number(value);
+    if (!Number.isFinite(nextNum) || nextNum < 0) return;
 
     const now = Date.now();
-    if (lastHandledLocalBal === nextBal && now - lastHandledTime < 150) return;
-    lastHandledLocalBal = nextBal;
-    lastHandledTime = now;
+    if (lastVal === nextNum && now - lastTs < 120) return;
+    lastVal = nextNum;
+    lastTs = now;
 
-    const diff = nextBal - state.lastBalanceSeen;
+    const prevNum = state.displayBalance;
+    const diff = nextNum - prevNum;
     if (Math.abs(diff) < 0.01) return;
 
-    state.lastBalanceSeen = nextBal;
-    state.balance = nextBal;
-
     if (diff < 0) {
-      placeBet(Math.abs(diff), detectGameName());
+      onBetPlaced(Math.abs(diff), detectGameName());
     } else if (diff > 0) {
-      const stakeToSettle = state.openStake > 0 ? Math.min(state.openStake, diff) : diff;
-      settleBet(stakeToSettle, diff, detectGameName());
+      const stakeUsed = state.openStake > 0 ? Math.min(state.openStake, diff) : diff;
+      onRoundSettle(stakeUsed, diff, detectGameName());
     }
   };
 
-  function watchGameCrashLoss() {
-    const observer = new MutationObserver(() => {
-      if (state.openStake <= 0 || state.settledThisRound) return;
-      const bodyText = (document.body && document.body.innerText) || '';
-      if (/FLEW AWAY|CRASHED|YOU LOST|LOST/i.test(bodyText)) {
+  function watchLoss() {
+    const obs = new MutationObserver(() => {
+      if (state.openStake <= 0) return;
+      const txt = (document.body && document.body.innerText) || '';
+      if (/FLEW AWAY|CRASHED|YOU LOST|BET LOST/i.test(txt)) {
         clearTimeout(state.settleTimer);
         state.settleTimer = setTimeout(() => {
-          if (state.openStake > 0 && !state.settledThisRound) {
-            const stake = state.openStake;
-            state.openStake = 0;
-            state.settledThisRound = true;
-            settleBet(stake, 0, detectGameName());
+          if (state.openStake > 0) {
+            const lostStake = state.openStake;
+            onRoundSettle(lostStake, 0, detectGameName());
           }
-        }, 300);
+        }, 250);
       }
     });
 
     if (document.body) {
-      observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+      obs.observe(document.body, { childList: true, subtree: true, characterData: true });
     } else {
       document.addEventListener('DOMContentLoaded', () => {
-        observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+        obs.observe(document.body, { childList: true, subtree: true, characterData: true });
       });
     }
   }
 
   window.addEventListener('beforeunload', () => {
     const username = getUsername();
-    if (!username || state.openStake <= 0 || state.settledThisRound) return;
+    if (!username || state.openStake <= 0) return;
     try {
       fetch(`${API_BASE}/api/wallet/settle`, {
         method: 'POST',
@@ -333,39 +323,36 @@
 
   window.SoniWallet = {
     getUsername,
-    getBalance: () => state.balance,
+    getBalance: () => state.displayBalance,
     getExposure: () => state.exposure,
     refresh: refreshWallet,
-    bet: placeBet,
-    placeBet,
-    settle: settleBet,
-    settleBet,
-    win: (stake, payout, game) => settleBet(stake, payout, game),
-    loss: (stake, game) => settleBet(stake, 0, game)
+    bet: onBetPlaced,
+    placeBet: onBetPlaced,
+    settle: onRoundSettle,
+    settleBet: onRoundSettle,
+    win: (stake, payout, game) => onRoundSettle(stake, payout, game),
+    loss: (stake, game) => onRoundSettle(stake, 0, game)
   };
 
-  // Run immediately on load + on tab/window focus + every 1 second
-  paintCachedImmediately();
+  paintCachedFirst();
   refreshWallet();
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
-      paintCachedImmediately();
+      paintCachedFirst();
       refreshWallet();
-      watchGameCrashLoss();
+      watchLoss();
     });
   } else {
-    watchGameCrashLoss();
+    watchLoss();
   }
 
   window.addEventListener('pageshow', () => {
-    paintCachedImmediately();
+    paintCachedFirst();
     refreshWallet();
   });
   window.addEventListener('focus', refreshWallet);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refreshWallet();
   });
-
-  setInterval(refreshWallet, POLL_MS);
 })();
