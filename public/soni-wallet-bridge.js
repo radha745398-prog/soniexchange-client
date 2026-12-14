@@ -95,6 +95,7 @@
     let currentBalance = readStoredBalance(currentUser);
     let currentExposure = readStoredExposure(currentUser);
     let lastMutationAt = 0;
+    let isMutating = false;
     const listeners = new Set();
 
     function notifyListeners() {
@@ -125,6 +126,7 @@
         try {
             localStorage.setItem(ACTIVE_USER_KEY, currentUser);
             localStorage.setItem(STORAGE_PREFIX + keyLow, currentBalance.toFixed(2));
+            localStorage.setItem('soniexchange_pts_' + keyLow, currentBalance.toFixed(2));
             localStorage.setItem(EXP_PREFIX + keyLow, currentExposure.toFixed(2));
             localStorage.setItem('userPoints', currentBalance.toFixed(2));
             localStorage.setItem('points', currentBalance.toFixed(2));
@@ -158,6 +160,7 @@
     }
 
     async function postWalletAction(routePath, payload, mutationTimestamp) {
+        isMutating = true;
         try {
             const res = await fetch(`${getApiBase()}${routePath}`, {
                 method: 'POST',
@@ -172,10 +175,19 @@
             return data;
         } catch (_) {
             return null;
+        } finally {
+            isMutating = false;
         }
     }
 
     async function refreshFromServer(targetUser) {
+        if (isMutating) {
+            return {
+                username: currentUser,
+                balance: currentBalance,
+                exposure: currentExposure
+            };
+        }
         const u = cleanUsername(targetUser || currentUser);
         const startedAt = Date.now();
         try {
