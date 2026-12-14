@@ -172,8 +172,20 @@ app.post('/api/wallet/sync', async (req, res) => {
     try {
         const username = String(req.body?.username || 'Client').trim() || 'Client';
         const existing = await getWalletRecord(username);
-        const nextBalance = req.body?.balance !== undefined ? roundPts(req.body.balance) : existing.balance;
-        const nextExposure = req.body?.exposure !== undefined ? roundPts(req.body.exposure) : existing.exposure;
+        const force = Boolean(req.body?.force);
+
+        let nextBalance = existing.balance;
+        if (req.body?.balance !== undefined && req.body?.balance !== null) {
+            const incomingBal = roundPts(req.body.balance);
+            if (incomingBal > 0 || force || existing.balance === 0) {
+                nextBalance = incomingBal;
+            }
+        }
+
+        const nextExposure = (req.body?.exposure !== undefined && req.body?.exposure !== null)
+            ? roundPts(req.body.exposure)
+            : existing.exposure;
+
         const wallet = await saveWalletRecord({
             username,
             balance: nextBalance,
@@ -198,8 +210,8 @@ app.post('/api/wallet/bet', async (req, res) => {
         }
         const wallet = await saveWalletRecord({
             username,
-            balance: current.balance - amount,
-            exposure: current.exposure + amount
+            balance: roundPts(current.balance - amount),
+            exposure: roundPts(current.exposure + amount)
         });
         return res.json({ success: true, wallet });
     } catch (err) {
@@ -212,12 +224,13 @@ app.post('/api/wallet/settle', async (req, res) => {
         const username = String(req.body?.username || 'Client').trim() || 'Client';
         const payout = roundPts(req.body?.payout || 0);
         const stakeReleased = roundPts(req.body?.stakeReleased || 0);
+        const releaseAll = Boolean(req.body?.releaseAll);
         const current = await getWalletRecord(username);
 
-        const nextBalance = current.balance + payout;
-        const nextExposure = stakeReleased > 0
-            ? Math.max(0, current.exposure - stakeReleased)
-            : 0;
+        const nextBalance = roundPts(current.balance + payout);
+        const nextExposure = releaseAll
+            ? 0
+            : roundPts(current.exposure - stakeReleased);
 
         const wallet = await saveWalletRecord({
             username,
