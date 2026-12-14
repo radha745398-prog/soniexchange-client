@@ -1054,7 +1054,7 @@
                 }
             });
 
-            const clientUser = window.SoniWallet
+            let clientUser = window.SoniWallet
                 ? window.SoniWallet.getUser()
                 : ((new URLSearchParams(window.location.search).get('user') || 'Client').trim() || 'Client');
 
@@ -1063,11 +1063,13 @@
 
             const exitLinkEl = document.getElementById('dx-exit-link');
             const balanceEl = document.getElementById('dx-balance-text');
-            document.getElementById('dx-player-id').textContent = clientUser;
+            const playerIdEl = document.getElementById('dx-player-id');
+            if (playerIdEl) playerIdEl.textContent = clientUser;
 
             function renderBalance() {
                 balance = Math.max(0, Number(balance) || 0);
                 exposure = Math.max(0, Number(exposure) || 0);
+                if (playerIdEl) playerIdEl.textContent = clientUser;
                 if (exitLinkEl) {
                     exitLinkEl.href = '/dashboard?user=' + encodeURIComponent(clientUser) + '&points=' + encodeURIComponent(balance.toFixed(2));
                 }
@@ -1080,15 +1082,37 @@
             }
             renderBalance();
 
-            if (window.SoniWallet) {
+            if (window.SoniWallet && typeof window.SoniWallet.subscribe === 'function') {
                 window.SoniWallet.subscribe((st) => {
                     if (!st) return;
+                    if (st.username && String(st.username).trim()) {
+                        clientUser = String(st.username).trim();
+                    }
                     balance = Number(st.balance) || 0;
                     exposure = Number(st.exposure) || 0;
                     renderBalance();
                     syncSlotButtons(currentMult);
                 });
             }
+
+            async function refreshWalletNow() {
+                if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === 'function') {
+                    const w = await window.SoniWallet.refreshFromServer(clientUser);
+                    if (w) {
+                        balance = Number(w.balance) || 0;
+                        exposure = Number(w.exposure) || 0;
+                        renderBalance();
+                        syncSlotButtons(currentMult);
+                    }
+                }
+            }
+
+            window.addEventListener('pageshow', refreshWalletNow);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                    refreshWalletNow();
+                }
+            });
 
             const connectingEl = document.getElementById('connecting-screen');
             const cashbackModal = document.getElementById('cashback-modal');
@@ -1238,8 +1262,10 @@
                         s.cashMult = currentMult;
                         if (window.SoniWallet) {
                             const wRes = await window.SoniWallet.win(payout, s.activeStake, { game: 'DIAMONDX' });
-                            balance = wRes.balance;
-                            exposure = wRes.exposure;
+                            if (wRes) {
+                                balance = Number(wRes.balance) || 0;
+                                exposure = Number(wRes.exposure) || 0;
+                            }
                         } else {
                             balance += payout;
                         }
@@ -1257,12 +1283,12 @@
                         }
                         if (window.SoniWallet) {
                             const bRes = await window.SoniWallet.bet(stake, { game: 'DIAMONDX' });
-                            if (!bRes.ok) {
+                            if (!bRes || !bRes.ok) {
                                 alert('Insufficient virtual points balance. Ask Super Admin to add points.');
                                 return;
                             }
-                            balance = bRes.balance;
-                            exposure = bRes.exposure;
+                            balance = Number(bRes.balance) || 0;
+                            exposure = Number(bRes.exposure) || 0;
                         } else {
                             balance -= stake;
                         }
@@ -1637,11 +1663,13 @@
                 [1, 2].forEach(p => {
                     const s = slots[p];
                     if (s.activeStake > 0) {
-                        if (s.state === 'ACTIVE' && window.SoniWallet) {
+                        if ((s.state === 'ACTIVE' || s.state === 'QUEUED') && window.SoniWallet) {
                             window.SoniWallet.loss(s.activeStake, { game: 'DIAMONDX' }).then((res) => {
-                                balance = res.balance;
-                                exposure = res.exposure;
-                                renderBalance();
+                                if (res) {
+                                    balance = Number(res.balance) || 0;
+                                    exposure = Number(res.exposure) || 0;
+                                    renderBalance();
+                                }
                             });
                         }
                         const row = {
@@ -1681,6 +1709,7 @@
                 }, 2200);
             }
 
+            refreshWalletNow();
             startWaitingPhase();
 
             function loop(now) {
