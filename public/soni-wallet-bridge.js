@@ -8,7 +8,6 @@
     displayBalance: 0,
     exposure: 0,
     openStake: 0,
-    lastKnownServerBalance: null,
     isSyncingFromServer: false,
     pendingSettle: false,
     inFlight: null,
@@ -25,23 +24,51 @@
     return p.replace(/^\/+|\.html$/g, '') || 'game';
   }
 
+  function cleanUser(val) {
+    const s = String(val || '').trim();
+    if (!s || s.toLowerCase() === 'user' || s.toLowerCase() === 'guest') return '';
+    return s;
+  }
+
   function getUsername() {
     const params = new URLSearchParams(window.location.search);
-    const u = (
-      params.get('user') ||
-      params.get('username') ||
-      params.get('id') ||
-      params.get('name') ||
-      localStorage.getItem('username') ||
-      localStorage.getItem('userName') ||
-      localStorage.getItem('userId') ||
-      ''
-    ).trim();
-    if (u) {
-      rawSetItem('username', u);
-      rawSetItem('userName', u);
+    const queryUser =
+      cleanUser(params.get('user')) ||
+      cleanUser(params.get('username')) ||
+      cleanUser(params.get('id')) ||
+      cleanUser(params.get('name')) ||
+      cleanUser(params.get('client'));
+
+    if (queryUser) {
+      rawSetItem('username', queryUser);
+      rawSetItem('userName', queryUser);
+      rawSetItem('soni_active_user', queryUser);
+      return queryUser;
     }
-    return u;
+
+    try {
+      if (document.referrer) {
+        const refUrl = new URL(document.referrer);
+        const refUser =
+          cleanUser(refUrl.searchParams.get('user')) ||
+          cleanUser(refUrl.searchParams.get('username')) ||
+          cleanUser(refUrl.searchParams.get('id'));
+        if (refUser) {
+          rawSetItem('username', refUser);
+          rawSetItem('userName', refUser);
+          rawSetItem('soni_active_user', refUser);
+          return refUser;
+        }
+      }
+    } catch (_) {}
+
+    return (
+      cleanUser(localStorage.getItem('soni_active_user')) ||
+      cleanUser(localStorage.getItem('username')) ||
+      cleanUser(localStorage.getItem('userName')) ||
+      cleanUser(localStorage.getItem('userId')) ||
+      ''
+    );
   }
 
   function fmt(val) {
@@ -60,6 +87,7 @@
       if (low) {
         rawSetItem('soniexchange_bal_' + low, String(b));
         rawSetItem('soniexchange_exp_' + low, String(e));
+        rawSetItem('soni_active_user', username);
       }
       rawSetItem('balance', String(b));
       rawSetItem('points', String(b));
@@ -121,6 +149,7 @@
             data: {
               type: 'SONI_WALLET_SYNC',
               user: state.username,
+              username: state.username,
               points: cleanBal,
               balance: cleanBal,
               exposure: cleanExp
@@ -131,15 +160,18 @@
     }
   }
 
-  function paintCachedFirst() {
-    const username = getUsername();
-    if (!username) return;
-    state.username = username;
-    const low = username.toLowerCase();
-    const raw =
-      localStorage.getItem('soniexchange_bal_' + low) ??
-      localStorage.getItem('balance') ??
-      localStorage.getItem('points');
+  function syncActiveUserAndCache() {
+    const nextUser = getUsername();
+    if (!nextUser) return;
+
+    if (state.username && state.username.toLowerCase() !== nextUser.toLowerCase()) {
+      state.openStake = 0;
+      state.pendingSettle = false;
+    }
+    state.username = nextUser;
+
+    const low = nextUser.toLowerCase();
+    const raw = localStorage.getItem('soniexchange_bal_' + low);
     const cached = Number(raw);
     if (raw !== null && Number.isFinite(cached) && cached >= 0) {
       renderBalance(cached, state.exposure);
@@ -148,10 +180,11 @@
 
   async function onBetPlaced(stakeAmount, gameName) {
     const stake = Number(stakeAmount);
-    const username = getUsername();
+    const username = getUsername() || state.username;
     const game = gameName || detectGameName();
     if (!username || !Number.isFinite(stake) || stake <= 0) return;
 
+    state.username = username;
     state.openStake += stake;
     state.pendingSettle = true;
 
@@ -168,20 +201,19 @@
       if (data && data.success && data.wallet) {
         const srvBal = Math.max(0, Number(data.wallet.balance ?? afterMinus));
         const srvExp = Math.max(0, Number(data.wallet.exposure ?? state.exposure));
-        state.lastKnownServerBalance = srvBal;
-        const finalBal = Math.min(afterMinus, srvBal);
-        renderBalance(finalBal, srvExp);
+        renderBalance(Math.min(afterMinus, srvBal), srvExp);
       }
     } catch (_) {}
   }
 
   async function onRoundSettle(stakeAmount, payoutAmount = 0, gameName) {
-    const username = getUsername();
+    const username = getUsername() || state.username;
     const stake = Number(stakeAmount) || state.openStake || 0;
     const payout = Math.max(0, Number(payoutAmount) || 0);
     const game = gameName || detectGameName();
     if (!username || stake <= 0) return;
 
+    state.username = username;
     const currentShown = state.displayBalance;
     const targetBal = payout > 0 ? currentShown + payout : currentShown;
 
@@ -207,7 +239,6 @@
         if (payout === 0 && srvBal > targetBal) {
           renderBalance(targetBal, 0);
         } else {
-          state.lastKnownServerBalance = srvBal;
           renderBalance(srvBal, Math.max(0, Number(data.wallet.exposure ?? 0)));
         }
       }
@@ -215,9 +246,9 @@
   }
 
   async function refreshWallet() {
-    const username = getUsername();
+    syncActiveUserAndCache();
+    const username = state.username;
     if (!username) return null;
-    state.username = username;
 
     if (state.openStake > 0 || state.pendingSettle) {
       return null;
@@ -236,7 +267,6 @@
         if (data && data.success && data.wallet) {
           const srvBal = Math.max(0, Number(data.wallet.balance ?? 0));
           const srvExp = Math.max(0, Number(data.wallet.exposure ?? 0));
-          state.lastKnownServerBalance = srvBal;
           renderBalance(srvBal, srvExp);
           return data.wallet;
         }
@@ -279,6 +309,29 @@
     }
   };
 
+  window.addEventListener('message', (event) => {
+    const d = event && event.data;
+    if (!d || typeof d !== 'object') return;
+    if (d.type === 'SONI_WALLET_SYNC') return;
+
+    const msgUser = cleanUser(d.user || d.username || d.id);
+    if (msgUser && msgUser !== state.username) {
+      state.username = msgUser;
+      rawSetItem('username', msgUser);
+      rawSetItem('userName', msgUser);
+      rawSetItem('soni_active_user', msgUser);
+      refreshWallet();
+    }
+
+    if (d.type === 'SONI_BET' && Number(d.amount) > 0) {
+      onBetPlaced(Number(d.amount), d.game || detectGameName());
+    } else if (d.type === 'SONI_LOSS' && Number(d.amount) > 0) {
+      onRoundSettle(Number(d.amount), 0, d.game || detectGameName());
+    } else if (d.type === 'SONI_WIN' && Number(d.payout) > 0) {
+      onRoundSettle(Number(d.stake || d.amount || d.payout), Number(d.payout), d.game || detectGameName());
+    }
+  });
+
   function watchLoss() {
     const obs = new MutationObserver(() => {
       if (state.openStake <= 0) return;
@@ -304,7 +357,7 @@
   }
 
   window.addEventListener('beforeunload', () => {
-    const username = getUsername();
+    const username = getUsername() || state.username;
     if (!username || state.openStake <= 0) return;
     try {
       fetch(`${API_BASE}/api/wallet/settle`, {
@@ -334,12 +387,12 @@
     loss: (stake, game) => onRoundSettle(stake, 0, game)
   };
 
-  paintCachedFirst();
+  syncActiveUserAndCache();
   refreshWallet();
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
-      paintCachedFirst();
+      syncActiveUserAndCache();
       refreshWallet();
       watchLoss();
     });
@@ -348,7 +401,7 @@
   }
 
   window.addEventListener('pageshow', () => {
-    paintCachedFirst();
+    syncActiveUserAndCache();
     refreshWallet();
   });
   window.addEventListener('focus', refreshWallet);
