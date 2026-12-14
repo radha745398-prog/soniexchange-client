@@ -9,7 +9,6 @@
     exposure: 0,
     openStake: 0,
     isSyncingFromServer: false,
-    pendingSettle: false,
     inFlight: null,
     settleTimer: null
   };
@@ -76,6 +75,28 @@
     return Number.isInteger(n)
       ? n.toLocaleString('en-US')
       : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function lockKey(u) {
+    return 'soni_locked_bal_' + String(u || '').toLowerCase();
+  }
+
+  function getLockedBalance(u) {
+    if (!u) return null;
+    const raw = localStorage.getItem(lockKey(u));
+    if (raw === null || raw === '') return null;
+    const num = Number(raw);
+    return Number.isFinite(num) && num >= 0 ? num : null;
+  }
+
+  function setLockedBalance(u, bal) {
+    if (!u) return;
+    rawSetItem(lockKey(u), String(Math.max(0, Number(bal) || 0)));
+  }
+
+  function clearLockedBalance(u) {
+    if (!u) return;
+    localStorage.removeItem(lockKey(u));
   }
 
   function writeStorage(username, bal, exp) {
@@ -160,97 +181,93 @@
     }
   }
 
-  function syncActiveUserAndCache() {
-    const nextUser = getUsername();
-    if (!nextUser) return;
-
-    if (state.username && state.username.toLowerCase() !== nextUser.toLowerCase()) {
+  function paintInitialBalance() {
+    const u = getUsername();
+    if (!u) return;
+    if (state.username && state.username.toLowerCase() !== u.toLowerCase()) {
       state.openStake = 0;
-      state.pendingSettle = false;
     }
-    state.username = nextUser;
+    state.username = u;
 
-    const low = nextUser.toLowerCase();
+    const locked = getLockedBalance(u);
+    if (locked !== null) {
+      renderBalance(locked, 0);
+      return;
+    }
+
+    const low = u.toLowerCase();
     const raw = localStorage.getItem('soniexchange_bal_' + low);
     const cached = Number(raw);
     if (raw !== null && Number.isFinite(cached) && cached >= 0) {
-      renderBalance(cached, state.exposure);
+      renderBalance(cached, 0);
     }
   }
 
   async function onBetPlaced(stakeAmount, gameName) {
     const stake = Number(stakeAmount);
-    const username = getUsername() || state.username;
+    const u = getUsername() || state.username;
     const game = gameName || detectGameName();
-    if (!username || !Number.isFinite(stake) || stake <= 0) return;
+    if (!u || !Number.isFinite(stake) || stake <= 0) return;
 
-    state.username = username;
+    state.username = u;
     state.openStake += stake;
-    state.pendingSettle = true;
 
-    const afterMinus = Math.max(0, state.displayBalance - stake);
-    renderBalance(afterMinus, state.exposure + stake);
+    const nextBal = Math.max(0, state.displayBalance - stake);
+    setLockedBalance(u, nextBal);
+    renderBalance(nextBal, state.exposure + stake);
 
     try {
-      const res = await fetch(`${API_BASE}/api/wallet/bet`, {
+      await fetch(`${API_BASE}/api/wallet/bet`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, amount: stake, game })
+        body: JSON.stringify({ username: u, amount: stake, game })
       });
-      const data = await res.json().catch(() => null);
-      if (data && data.success && data.wallet) {
-        const srvBal = Math.max(0, Number(data.wallet.balance ?? afterMinus));
-        const srvExp = Math.max(0, Number(data.wallet.exposure ?? state.exposure));
-        renderBalance(Math.min(afterMinus, srvBal), srvExp);
-      }
     } catch (_) {}
   }
 
   async function onRoundSettle(stakeAmount, payoutAmount = 0, gameName) {
-    const username = getUsername() || state.username;
+    const u = getUsername() || state.username;
     const stake = Number(stakeAmount) || state.openStake || 0;
     const payout = Math.max(0, Number(payoutAmount) || 0);
     const game = gameName || detectGameName();
-    if (!username || stake <= 0) return;
+    if (!u || stake <= 0) return;
 
-    state.username = username;
-    const currentShown = state.displayBalance;
-    const targetBal = payout > 0 ? currentShown + payout : currentShown;
-
+    state.username = u;
     state.openStake = 0;
-    state.pendingSettle = false;
-    renderBalance(targetBal, 0);
+
+    const currentBal = state.displayBalance;
+    const finalBal = payout > 0 ? currentBal + payout : currentBal;
+
+    setLockedBalance(u, finalBal);
+    renderBalance(finalBal, 0);
 
     try {
-      const res = await fetch(`${API_BASE}/api/wallet/settle`, {
+      await fetch(`${API_BASE}/api/wallet/settle`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         keepalive: true,
         body: JSON.stringify({
-          username,
+          username: u,
           stakeAmount: stake,
           payoutAmount: payout,
           game
         })
       });
-      const data = await res.json().catch(() => null);
-      if (data && data.success && data.wallet && typeof data.wallet.balance === 'number') {
-        const srvBal = Math.max(0, Number(data.wallet.balance));
-        if (payout === 0 && srvBal > targetBal) {
-          renderBalance(targetBal, 0);
-        } else {
-          renderBalance(srvBal, Math.max(0, Number(data.wallet.exposure ?? 0)));
-        }
-      }
     } catch (_) {}
   }
 
   async function refreshWallet() {
-    syncActiveUserAndCache();
-    const username = state.username;
-    if (!username) return null;
+    const u = getUsername();
+    if (!u) return null;
+    if (state.username && state.username.toLowerCase() !== u.toLowerCase()) {
+      clearLockedBalance(state.username);
+      state.openStake = 0;
+    }
+    state.username = u;
 
-    if (state.openStake > 0 || state.pendingSettle) {
+    if (state.openStake > 0) {
+      const locked = getLockedBalance(u);
+      if (locked !== null) renderBalance(locked, state.exposure);
       return null;
     }
 
@@ -259,7 +276,7 @@
     state.inFlight = (async () => {
       try {
         const res = await fetch(
-          `${API_BASE}/api/wallet/${encodeURIComponent(username)}?_t=${Date.now()}`,
+          `${API_BASE}/api/wallet/${encodeURIComponent(u)}?_t=${Date.now()}`,
           { cache: 'no-store' }
         );
         if (!res.ok) return null;
@@ -267,7 +284,20 @@
         if (data && data.success && data.wallet) {
           const srvBal = Math.max(0, Number(data.wallet.balance ?? 0));
           const srvExp = Math.max(0, Number(data.wallet.exposure ?? 0));
-          renderBalance(srvBal, srvExp);
+          const locked = getLockedBalance(u);
+
+          if (locked !== null) {
+            // If server balance is lower than locked (e.g. admin deducted or win synced), update lock
+            if (srvBal < locked) {
+              setLockedBalance(u, srvBal);
+              renderBalance(srvBal, srvExp);
+            } else {
+              // Keep the deducted/settled balance so loss never reverts back to 10,000
+              renderBalance(locked, 0);
+            }
+          } else {
+            renderBalance(srvBal, srvExp);
+          }
           return data.wallet;
         }
       } catch (_) {}
@@ -357,15 +387,17 @@
   }
 
   window.addEventListener('beforeunload', () => {
-    const username = getUsername() || state.username;
-    if (!username || state.openStake <= 0) return;
+    const u = getUsername() || state.username;
+    if (!u) return;
+    setLockedBalance(u, state.displayBalance);
+    if (state.openStake <= 0) return;
     try {
       fetch(`${API_BASE}/api/wallet/settle`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         keepalive: true,
         body: JSON.stringify({
-          username,
+          username: u,
           stakeAmount: state.openStake,
           payoutAmount: 0,
           game: detectGameName()
@@ -387,12 +419,12 @@
     loss: (stake, game) => onRoundSettle(stake, 0, game)
   };
 
-  syncActiveUserAndCache();
+  paintInitialBalance();
   refreshWallet();
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
-      syncActiveUserAndCache();
+      paintInitialBalance();
       refreshWallet();
       watchLoss();
     });
@@ -401,7 +433,7 @@
   }
 
   window.addEventListener('pageshow', () => {
-    syncActiveUserAndCache();
+    paintInitialBalance();
     refreshWallet();
   });
   window.addEventListener('focus', refreshWallet);
