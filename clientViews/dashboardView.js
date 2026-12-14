@@ -554,17 +554,17 @@ function renderDashboardPage(user = {}, liveMatches = [], upcomingMatches = []) 
 
         <script>
         (function () {
-            const WALLET_API_BASE = 'https://soniexchange-1.onrender.com';
-            const currentUser = ${JSON.stringify(username)};
-            const defaultServerBal = ${JSON.stringify(initialBalance)};
-            const defaultServerExp = ${JSON.stringify(initialExposure)};
-            const balKey = 'soniexchange_bal_' + String(currentUser).toLowerCase();
-            const expKey = 'soniexchange_exp_' + String(currentUser).toLowerCase();
+            const WALLET_API_BASE = (window.location.origin && window.location.origin.startsWith('http'))
+                ? window.location.origin
+                : 'https://soniexchange-1.onrender.com';
 
             const urlParams = new URLSearchParams(window.location.search);
-            const rawParamBal = urlParams.has('balance') ? urlParams.get('balance') : urlParams.get('points');
-            const hasUrlBal = rawParamBal !== null && rawParamBal !== '';
-            const urlBalVal = hasUrlBal ? Number(rawParamBal) : NaN;
+            const activeUser = String(urlParams.get('user') || ${JSON.stringify(username)} || 'Client').trim() || 'Client';
+            const defaultServerBal = ${JSON.stringify(initialBalance)};
+            const defaultServerExp = ${JSON.stringify(initialExposure)};
+            const userKeyLow = activeUser.toLowerCase();
+            const balKey = 'soniexchange_bal_' + userKeyLow;
+            const expKey = 'soniexchange_exp_' + userKeyLow;
 
             function formatNum(val) {
                 const safe = Number.isFinite(val) && val >= 0 ? Number(val.toFixed(2)) : 0;
@@ -578,8 +578,16 @@ function renderDashboardPage(user = {}, liveMatches = [], upcomingMatches = []) 
                 const safeBal = Number.isFinite(bal) && bal >= 0 ? Number(bal.toFixed(2)) : 0;
                 const safeExp = Number.isFinite(exp) && exp >= 0 ? Number(exp.toFixed(2)) : 0;
 
-                localStorage.setItem(balKey, String(safeBal));
-                localStorage.setItem(expKey, String(safeExp));
+                try {
+                    localStorage.setItem('soni_active_user', activeUser);
+                    localStorage.setItem(balKey, String(safeBal));
+                    localStorage.setItem(expKey, String(safeExp));
+                    localStorage.setItem('userPoints', String(safeBal));
+                    localStorage.setItem('points', String(safeBal));
+                } catch (_) {}
+
+                const userEl = document.getElementById('dash-username-val');
+                if (userEl) userEl.textContent = activeUser;
 
                 const balEl = document.getElementById('dash-balance-val');
                 if (balEl) balEl.textContent = formatNum(safeBal);
@@ -590,21 +598,31 @@ function renderDashboardPage(user = {}, liveMatches = [], upcomingMatches = []) 
                 const querySuffix = '&balance=' + encodeURIComponent(safeBal) + '&points=' + encodeURIComponent(safeBal) + '&exposure=' + encodeURIComponent(safeExp);
 
                 const dxBtn = document.getElementById('diamondx-play-btn');
-                if (dxBtn) dxBtn.href = '/diamondx.html?user=' + encodeURIComponent(currentUser) + querySuffix;
+                if (dxBtn) dxBtn.href = '/diamondx.html?user=' + encodeURIComponent(activeUser) + querySuffix;
 
                 const avBtn = document.getElementById('aviator-play-btn');
-                if (avBtn) avBtn.href = '/aviator.html?user=' + encodeURIComponent(currentUser) + querySuffix;
+                if (avBtn) avBtn.href = '/aviator.html?user=' + encodeURIComponent(activeUser) + querySuffix;
 
                 const brBtn = document.getElementById('beach-roulette-play-btn');
-                if (brBtn) brBtn.href = '/beach-roulette.html?user=' + encodeURIComponent(currentUser) + querySuffix;
+                if (brBtn) brBtn.href = '/beach-roulette.html?user=' + encodeURIComponent(activeUser) + querySuffix;
 
                 const noticeAvLink = document.getElementById('crash-notice-aviator-link');
-                if (noticeAvLink) noticeAvLink.href = '/aviator.html?user=' + encodeURIComponent(currentUser) + querySuffix;
+                if (noticeAvLink) noticeAvLink.href = '/aviator.html?user=' + encodeURIComponent(activeUser) + querySuffix;
             }
 
             async function syncWalletFromBackend() {
                 try {
-                    const res = await fetch(WALLET_API_BASE + '/api/wallet/' + encodeURIComponent(currentUser), { cache: 'no-store' });
+                    if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === 'function') {
+                        const w = await window.SoniWallet.refreshFromServer(activeUser);
+                        if (w && typeof w.balance === 'number') {
+                            applyWalletToUI(Number(w.balance), Number(w.exposure || 0));
+                            return;
+                        }
+                    }
+
+                    const res = await fetch(WALLET_API_BASE + '/api/wallet/' + encodeURIComponent(activeUser) + '?t=' + Date.now(), {
+                        cache: 'no-store'
+                    });
                     if (res.ok) {
                         const data = await res.json();
                         if (data && data.success && data.wallet) {
@@ -612,7 +630,7 @@ function renderDashboardPage(user = {}, liveMatches = [], upcomingMatches = []) 
                             const e = Number(data.wallet.exposure || 0);
                             applyWalletToUI(b, e);
                             if (window.SoniWallet && typeof window.SoniWallet.setUserAndBalance === 'function') {
-                                window.SoniWallet.setUserAndBalance(currentUser, b, e);
+                                await window.SoniWallet.setUserAndBalance(activeUser, b, e, { syncServer: false });
                             }
                             return;
                         }
@@ -621,33 +639,34 @@ function renderDashboardPage(user = {}, liveMatches = [], upcomingMatches = []) 
 
                 const savedBal = Number(localStorage.getItem(balKey));
                 const savedExp = Number(localStorage.getItem(expKey));
-                const startBal = Number.isFinite(urlBalVal) && urlBalVal >= 0
-                    ? urlBalVal
-                    : (Number.isFinite(savedBal) && savedBal >= 0 ? savedBal : defaultServerBal);
+                const startBal = Number.isFinite(savedBal) && savedBal >= 0 ? savedBal : defaultServerBal;
                 const startExp = Number.isFinite(savedExp) && savedExp >= 0 ? savedExp : defaultServerExp;
                 applyWalletToUI(startBal, startExp);
                 if (window.SoniWallet && typeof window.SoniWallet.setUserAndBalance === 'function') {
-                    window.SoniWallet.setUserAndBalance(currentUser, startBal, startExp);
+                    await window.SoniWallet.setUserAndBalance(activeUser, startBal, startExp, { syncServer: false });
                 }
             }
 
-            if (window.SoniWallet) {
-                if (typeof window.SoniWallet.setUserAndBalance === 'function') {
-                    window.SoniWallet.setUserAndBalance(currentUser, defaultServerBal, defaultServerExp);
-                }
-                if (typeof window.SoniWallet.subscribe === 'function') {
-                    window.SoniWallet.subscribe((st) => {
-                        if (!st) return;
-                        applyWalletToUI(Number(st.balance || 0), Number(st.exposure || 0));
-                    });
-                }
+            if (window.SoniWallet && typeof window.SoniWallet.subscribe === 'function') {
+                window.SoniWallet.subscribe((st) => {
+                    if (!st) return;
+                    if (st.username && String(st.username).toLowerCase() !== userKeyLow) return;
+                    applyWalletToUI(Number(st.balance || 0), Number(st.exposure || 0));
+                });
             }
 
+            applyWalletToUI(defaultServerBal, defaultServerExp);
             syncWalletFromBackend();
             setInterval(syncWalletFromBackend, 5000);
 
             window.addEventListener('pageshow', () => {
                 syncWalletFromBackend();
+            });
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                    syncWalletFromBackend();
+                }
             });
 
             window.addEventListener('message', (event) => {
