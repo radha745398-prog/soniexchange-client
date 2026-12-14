@@ -30,7 +30,7 @@ app.use('/roulette-clips', express.static(path.join(__dirname, 'roulette-clips')
 app.use('/bottom-clips', express.static(path.join(__dirname, 'bottom-clips')));
 
 // ---------------------------------------------------------------------------
-// FIRESTORE + FILE FALLBACK WALLET STORE
+// FIRESTORE + FILE FALLBACK WALLET STORE (ALL USERS: ID 1 .. 1000+)
 // ---------------------------------------------------------------------------
 const DATA_DIR = path.join(__dirname, 'data');
 const WALLET_FILE_PATH = path.join(DATA_DIR, 'wallets.json');
@@ -177,7 +177,7 @@ app.post('/api/wallet/sync', async (req, res) => {
         let nextBalance = existing.balance;
         if (req.body?.balance !== undefined && req.body?.balance !== null) {
             const incomingBal = roundPts(req.body.balance);
-            if (incomingBal > 0 || force || existing.balance === 0) {
+            if (force || incomingBal > 0 || existing.balance === 0) {
                 nextBalance = incomingBal;
             }
         }
@@ -262,6 +262,52 @@ function sendGameHtmlWithWallet(res, filePath) {
         res.setHeader('Cache-Control', 'no-store');
         return res.send(injected);
     });
+}
+
+function injectDashboardWalletSync(htmlStr, username) {
+    const cleanU = String(username || 'Client').trim() || 'Client';
+    const syncScript = `
+<script src="/soni-wallet-bridge.js"></script>
+<script>
+(function () {
+  var u = ${JSON.stringify(cleanU)};
+  function applyBalanceToDom(val) {
+    var num = Number(val);
+    if (!Number.isFinite(num) || num < 0) return;
+    var formatted = num.toLocaleString('en-IN');
+    var ids = ['balanceVal', 'userBalance', 'walletBalance', 'pointsVal', 'userPointsVal', 'headerBalance'];
+    ids.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = formatted;
+    });
+    document.querySelectorAll('[data-wallet-balance]').forEach(function (el) {
+      el.textContent = formatted;
+    });
+  }
+  if (window.SoniWallet && typeof window.SoniWallet.subscribe === 'function') {
+    window.SoniWallet.subscribe(function (st) {
+      if (st && typeof st.balance === 'number') applyBalanceToDom(st.balance);
+    });
+  }
+  function pullLive() {
+    if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === 'function') {
+      window.SoniWallet.refreshFromServer(u).then(function (w) {
+        if (w && typeof w.balance === 'number') applyBalanceToDom(w.balance);
+      });
+    }
+  }
+  window.addEventListener('pageshow', pullLive);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') pullLive();
+  });
+  pullLive();
+})();
+</script>`;
+    let out = String(htmlStr || '');
+    if (!out.includes('/soni-wallet-bridge.js')) {
+        out = out.includes('</body>') ? out.replace('</body>', `${syncScript}\n</body>`) : `${out}\n${syncScript}`;
+    }
+    return out;
 }
 
 const UPCOMING_24H_MS = 24 * 60 * 60 * 1000;
@@ -1146,10 +1192,16 @@ app.get('/dashboard', async (req, res) => {
 
     const requestedUser = String(req.query.user || 'Client').trim() || 'Client';
     const wallet = await getWalletRecord(requestedUser);
+    const forceQuery = String(req.query.force || '').toLowerCase() === 'true' || String(req.query.force || '') === '1';
     const queryPts = Number(req.query.points);
-    const effectivePoints = (req.query.points !== undefined && req.query.points !== '' && Number.isFinite(queryPts) && queryPts >= 0)
-        ? roundPts(queryPts)
-        : wallet.balance;
+    const hasQueryPts = req.query.points !== undefined && req.query.points !== '' && Number.isFinite(queryPts) && queryPts >= 0;
+
+    let effectivePoints = wallet.balance;
+    if (forceQuery && hasQueryPts) {
+        effectivePoints = roundPts(queryPts);
+    } else if (hasQueryPts && wallet.balance === 0 && wallet.exposure === 0) {
+        effectivePoints = roundPts(queryPts);
+    }
 
     if (effectivePoints !== wallet.balance) {
         await saveWalletRecord({
@@ -1259,7 +1311,8 @@ app.get('/dashboard', async (req, res) => {
         console.error('Dashboard Error:', err.message);
     }
 
-    res.send(renderDashboardPage(user, liveMatches, upcomingItems));
+    const rendered = renderDashboardPage(user, liveMatches, upcomingItems);
+    res.send(injectDashboardWalletSync(rendered, requestedUser));
 });
 
 app.get('/find-match', async (req, res) => {
