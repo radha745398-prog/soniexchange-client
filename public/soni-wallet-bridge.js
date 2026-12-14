@@ -3,14 +3,15 @@
   const API_BASE = 'https://soniexchange-1.onrender.com';
   const POINTS_KEYS = new Set(['userPoints', 'points', 'balance']);
 
-  let state = {
+  const state = {
     username: '',
     displayBalance: 0,
     exposure: 0,
     openStake: 0,
     isSyncingFromServer: false,
     inFlight: null,
-    settleTimer: null
+    settleTimer: null,
+    settledForCurrentBet: false
   };
 
   const rawSetItem = Storage.prototype.setItem.bind(localStorage);
@@ -20,29 +21,33 @@
     if (p.includes('aviator')) return 'aviator';
     if (p.includes('diamondx')) return 'diamondx';
     if (p.includes('beach-roulette') || p.includes('roulette')) return 'beach-roulette';
+    if (p.includes('mines')) return 'mines';
+    if (p.includes('jetx')) return 'jetx';
     return p.replace(/^\/+|\.html$/g, '') || 'game';
   }
 
   function cleanUser(val) {
     const s = String(val || '').trim();
-    if (!s || s.toLowerCase() === 'user' || s.toLowerCase() === 'guest') return '';
+    if (!s || ['user', 'client', 'guest', 'undefined', 'null'].includes(s.toLowerCase())) {
+      return '';
+    }
     return s;
   }
 
   function getUsername() {
     const params = new URLSearchParams(window.location.search);
-    const queryUser =
+    const fromQuery =
       cleanUser(params.get('user')) ||
       cleanUser(params.get('username')) ||
       cleanUser(params.get('id')) ||
       cleanUser(params.get('name')) ||
       cleanUser(params.get('client'));
 
-    if (queryUser) {
-      rawSetItem('username', queryUser);
-      rawSetItem('userName', queryUser);
-      rawSetItem('soni_active_user', queryUser);
-      return queryUser;
+    if (fromQuery) {
+      rawSetItem('username', fromQuery);
+      rawSetItem('userName', fromQuery);
+      rawSetItem('soni_active_user', fromQuery);
+      return fromQuery;
     }
 
     try {
@@ -92,11 +97,6 @@
   function setLockedBalance(u, bal) {
     if (!u) return;
     rawSetItem(lockKey(u), String(Math.max(0, Number(bal) || 0)));
-  }
-
-  function clearLockedBalance(u) {
-    if (!u) return;
-    localStorage.removeItem(lockKey(u));
   }
 
   function writeStorage(username, bal, exp) {
@@ -159,7 +159,12 @@
 
     window.dispatchEvent(
       new CustomEvent('soni:wallet-updated', {
-        detail: { username: state.username, balance: cleanBal, exposure: cleanExp }
+        detail: {
+          username: state.username,
+          balance: cleanBal,
+          exposure: cleanExp,
+          openStake: state.openStake
+        }
       })
     );
 
@@ -186,6 +191,7 @@
     if (!u) return;
     if (state.username && state.username.toLowerCase() !== u.toLowerCase()) {
       state.openStake = 0;
+      state.settledForCurrentBet = false;
     }
     state.username = u;
 
@@ -211,17 +217,25 @@
 
     state.username = u;
     state.openStake += stake;
+    state.settledForCurrentBet = false;
 
-    const nextBal = Math.max(0, state.displayBalance - stake);
-    setLockedBalance(u, nextBal);
-    renderBalance(nextBal, state.exposure + stake);
+    const afterBetBal = Math.max(0, state.displayBalance - stake);
+    setLockedBalance(u, afterBetBal);
+    renderBalance(afterBetBal, state.exposure + stake);
 
     try {
-      await fetch(`${API_BASE}/api/wallet/bet`, {
+      const res = await fetch(`${API_BASE}/api/wallet/bet`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: u, amount: stake, game })
       });
+      const data = await res.json().catch(() => null);
+      if (data && data.success && data.wallet && typeof data.wallet.balance === 'number') {
+        const srvBal = Math.max(0, Number(data.wallet.balance));
+        const finalBal = Math.min(afterBetBal, srvBal);
+        setLockedBalance(u, finalBal);
+        renderBalance(finalBal, Math.max(0, Number(data.wallet.exposure ?? state.exposure)));
+      }
     } catch (_) {}
   }
 
@@ -231,18 +245,20 @@
     const payout = Math.max(0, Number(payoutAmount) || 0);
     const game = gameName || detectGameName();
     if (!u || stake <= 0) return;
+    if (state.settledForCurrentBet && payout === 0) return;
 
     state.username = u;
     state.openStake = 0;
+    state.settledForCurrentBet = true;
 
     const currentBal = state.displayBalance;
-    const finalBal = payout > 0 ? currentBal + payout : currentBal;
+    const targetBal = payout > 0 ? currentBal + payout : currentBal;
 
-    setLockedBalance(u, finalBal);
-    renderBalance(finalBal, 0);
+    setLockedBalance(u, targetBal);
+    renderBalance(targetBal, 0);
 
     try {
-      await fetch(`${API_BASE}/api/wallet/settle`, {
+      const res = await fetch(`${API_BASE}/api/wallet/settle`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         keepalive: true,
@@ -253,6 +269,17 @@
           game
         })
       });
+      const data = await res.json().catch(() => null);
+      if (data && data.success && data.wallet && typeof data.wallet.balance === 'number') {
+        const srvBal = Math.max(0, Number(data.wallet.balance));
+        if (payout === 0 && srvBal > targetBal) {
+          setLockedBalance(u, targetBal);
+          renderBalance(targetBal, 0);
+        } else {
+          setLockedBalance(u, srvBal);
+          renderBalance(srvBal, Math.max(0, Number(data.wallet.exposure ?? 0)));
+        }
+      }
     } catch (_) {}
   }
 
@@ -260,8 +287,9 @@
     const u = getUsername();
     if (!u) return null;
     if (state.username && state.username.toLowerCase() !== u.toLowerCase()) {
-      clearLockedBalance(state.username);
+      localStorage.removeItem(lockKey(state.username));
       state.openStake = 0;
+      state.settledForCurrentBet = false;
     }
     state.username = u;
 
@@ -287,12 +315,10 @@
           const locked = getLockedBalance(u);
 
           if (locked !== null) {
-            // If server balance is lower than locked (e.g. admin deducted or win synced), update lock
             if (srvBal < locked) {
               setLockedBalance(u, srvBal);
               renderBalance(srvBal, srvExp);
             } else {
-              // Keep the deducted/settled balance so loss never reverts back to 10,000
               renderBalance(locked, 0);
             }
           } else {
@@ -358,18 +384,22 @@
     } else if (d.type === 'SONI_LOSS' && Number(d.amount) > 0) {
       onRoundSettle(Number(d.amount), 0, d.game || detectGameName());
     } else if (d.type === 'SONI_WIN' && Number(d.payout) > 0) {
-      onRoundSettle(Number(d.stake || d.amount || d.payout), Number(d.payout), d.game || detectGameName());
+      onRoundSettle(
+        Number(d.stake || d.amount || d.payout),
+        Number(d.payout),
+        d.game || detectGameName()
+      );
     }
   });
 
   function watchLoss() {
     const obs = new MutationObserver(() => {
-      if (state.openStake <= 0) return;
+      if (state.openStake <= 0 || state.settledForCurrentBet) return;
       const txt = (document.body && document.body.innerText) || '';
-      if (/FLEW AWAY|CRASHED|YOU LOST|BET LOST/i.test(txt)) {
+      if (/FLEW AWAY|CRASHED|YOU LOST|BET LOST|LOST ROUND/i.test(txt)) {
         clearTimeout(state.settleTimer);
         state.settleTimer = setTimeout(() => {
-          if (state.openStake > 0) {
+          if (state.openStake > 0 && !state.settledForCurrentBet) {
             const lostStake = state.openStake;
             onRoundSettle(lostStake, 0, detectGameName());
           }
@@ -390,7 +420,7 @@
     const u = getUsername() || state.username;
     if (!u) return;
     setLockedBalance(u, state.displayBalance);
-    if (state.openStake <= 0) return;
+    if (state.openStake <= 0 || state.settledForCurrentBet) return;
     try {
       fetch(`${API_BASE}/api/wallet/settle`, {
         method: 'POST',
