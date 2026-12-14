@@ -1,4 +1,4 @@
-// server.js - SportBex Live Matches, Upcoming Series, Ball-by-Ball Commentary & Markets
+// server.js - SportBex Live Matches, Upcoming Series, Ball-by-Ball Commentary, Markets & Wallet Sync
 
 const express = require('express');
 const fs = require('fs');
@@ -29,6 +29,210 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use('/roulette-clips', express.static(path.join(__dirname, 'roulette-clips')));
 app.use('/bottom-clips', express.static(path.join(__dirname, 'bottom-clips')));
 
+// ---------------------------------------------------------------------------
+// FIRESTORE + FILE FALLBACK WALLET STORE
+// ---------------------------------------------------------------------------
+const DATA_DIR = path.join(__dirname, 'data');
+const WALLET_FILE_PATH = path.join(DATA_DIR, 'wallets.json');
+
+let firestoreDb = null;
+let firestoreFieldValue = null;
+
+(function initFirebaseAdminIfAvailable() {
+    try {
+        const admin = require('firebase-admin');
+        if (admin.apps.length === 0) {
+            const keyPath = path.join(__dirname, 'serviceAccountKey.json');
+            if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+                const parsed = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+                admin.initializeApp({
+                    credential: admin.credential.cert(parsed),
+                    projectId: parsed.project_id || 'soniexchange-eedf6'
+                });
+            } else if (fs.existsSync(keyPath)) {
+                const serviceAccount = require(keyPath);
+                admin.initializeApp({
+                    credential: admin.credential.cert(serviceAccount),
+                    projectId: serviceAccount.project_id || 'soniexchange-eedf6'
+                });
+            }
+        }
+        if (admin.apps.length > 0) {
+            firestoreDb = admin.firestore();
+            firestoreFieldValue = admin.firestore.FieldValue;
+            console.log('[WALLET] Firebase Admin Firestore connected.');
+        } else {
+            console.log('[WALLET] Running with local JSON wallet store (add serviceAccountKey.json for server Firestore writes).');
+        }
+    } catch (err) {
+        console.log('[WALLET] Firebase Admin fallback active:', err.message);
+    }
+})();
+
+function loadLocalWallets() {
+    try {
+        if (!fs.existsSync(WALLET_FILE_PATH)) return {};
+        return JSON.parse(fs.readFileSync(WALLET_FILE_PATH, 'utf8') || '{}');
+    } catch (_) {
+        return {};
+    }
+}
+
+function saveLocalWallets(store) {
+    try {
+        if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+        fs.writeFileSync(WALLET_FILE_PATH, JSON.stringify(store, null, 2), 'utf8');
+    } catch (_) {}
+}
+
+function roundPts(val) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return 0;
+    return Number(Math.max(0, num).toFixed(2));
+}
+
+async function getWalletRecord(username) {
+    const cleanUser = String(username || 'Client').trim() || 'Client';
+    const keyLow = cleanUser.toLowerCase();
+    const store = loadLocalWallets();
+    let record = store[keyLow] || {
+        username: cleanUser,
+        balance: 0,
+        exposure: 0,
+        updatedAt: Date.now()
+    };
+
+    if (firestoreDb) {
+        try {
+            const snap = await firestoreDb.collection('users').doc(cleanUser).get();
+            if (snap.exists) {
+                const d = snap.data() || {};
+                const fsBal = d.balance ?? d.points ?? d.userPoints ?? record.balance;
+                const fsExp = d.exposure ?? record.exposure;
+                record = {
+                    username: cleanUser,
+                    balance: roundPts(fsBal),
+                    exposure: roundPts(fsExp),
+                    updatedAt: Date.now()
+                };
+                store[keyLow] = record;
+                saveLocalWallets(store);
+            }
+        } catch (err) {
+            console.error('[WALLET FIRESTORE READ ERR]', err.message);
+        }
+    }
+
+    return record;
+}
+
+async function saveWalletRecord(record) {
+    const cleanUser = String(record.username || 'Client').trim() || 'Client';
+    const keyLow = cleanUser.toLowerCase();
+    const normalized = {
+        username: cleanUser,
+        balance: roundPts(record.balance),
+        exposure: roundPts(record.exposure),
+        updatedAt: Date.now()
+    };
+
+    const store = loadLocalWallets();
+    store[keyLow] = normalized;
+    saveLocalWallets(store);
+
+    if (firestoreDb) {
+        try {
+            const payload = {
+                balance: normalized.balance,
+                points: normalized.balance,
+                userPoints: normalized.balance,
+                exposure: normalized.exposure,
+                updatedAt: firestoreFieldValue ? firestoreFieldValue.serverTimestamp() : Date.now()
+            };
+            await firestoreDb.collection('users').doc(cleanUser).set(payload, { merge: true });
+        } catch (err) {
+            console.error('[WALLET FIRESTORE WRITE ERR]', err.message);
+        }
+    }
+
+    return normalized;
+}
+
+app.get('/api/wallet/:username', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+        const wallet = await getWalletRecord(req.params.username);
+        return res.json({ success: true, wallet });
+    } catch (err) {
+        return res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+app.post('/api/wallet/sync', async (req, res) => {
+    try {
+        const username = String(req.body?.username || 'Client').trim() || 'Client';
+        const existing = await getWalletRecord(username);
+        const nextBalance = req.body?.balance !== undefined ? roundPts(req.body.balance) : existing.balance;
+        const nextExposure = req.body?.exposure !== undefined ? roundPts(req.body.exposure) : existing.exposure;
+        const wallet = await saveWalletRecord({
+            username,
+            balance: nextBalance,
+            exposure: nextExposure
+        });
+        return res.json({ success: true, wallet });
+    } catch (err) {
+        return res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+app.post('/api/wallet/bet', async (req, res) => {
+    try {
+        const username = String(req.body?.username || 'Client').trim() || 'Client';
+        const amount = roundPts(req.body?.amount);
+        if (amount <= 0) {
+            return res.status(400).json({ success: false, message: 'Invalid bet amount' });
+        }
+        const current = await getWalletRecord(username);
+        if (current.balance < amount) {
+            return res.status(400).json({ success: false, message: 'Insufficient balance', wallet: current });
+        }
+        const wallet = await saveWalletRecord({
+            username,
+            balance: current.balance - amount,
+            exposure: current.exposure + amount
+        });
+        return res.json({ success: true, wallet });
+    } catch (err) {
+        return res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+app.post('/api/wallet/settle', async (req, res) => {
+    try {
+        const username = String(req.body?.username || 'Client').trim() || 'Client';
+        const payout = roundPts(req.body?.payout || 0);
+        const stakeReleased = roundPts(req.body?.stakeReleased || 0);
+        const current = await getWalletRecord(username);
+
+        const nextBalance = current.balance + payout;
+        const nextExposure = stakeReleased > 0
+            ? Math.max(0, current.exposure - stakeReleased)
+            : 0;
+
+        const wallet = await saveWalletRecord({
+            username,
+            balance: nextBalance,
+            exposure: nextExposure
+        });
+        return res.json({ success: true, wallet });
+    } catch (err) {
+        return res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+// ---------------------------------------------------------------------------
+// EXISTING SPORTBEX & GAME ROUTES
+// ---------------------------------------------------------------------------
 function sendGameHtmlWithWallet(res, filePath) {
     fs.readFile(filePath, 'utf8', (err, html) => {
         if (err) return res.status(404).send('Game not found');
@@ -471,55 +675,22 @@ async function fetchMatchMarketsRaw(eventId, matchId, teamA = '', teamB = '') {
                         hasData,
                         allOddsLen: list ? list.length : 0,
                         bookmakerLen: bookmakerArr ? bookmakerArr.length : 0,
-                        fancyLen: fancyArr ? fancyArr.length : 0,
-                        payloadKeys: payload && typeof payload === 'object' ? Object.keys(payload).slice(0, 12) : []
+                        fancyLen: fancyArr ? fancyArr.length : 0
                     });
 
                     if (hasData) {
                         marketNotFoundCache.delete(cacheKey);
-                        const resultBundle = {
+                        return {
                             allOdds: list || [],
                             oddsData: payload,
                             bookmaker: bookmakerArr || [],
                             fancy: fancyArr || []
                         };
-
-                        const sig = JSON.stringify({
-                            cacheKey,
-                            matchedPath: reqPath,
-                            resolvedEvId,
-                            allOddsLen: resultBundle.allOdds.length,
-                            bookmakerLen: resultBundle.bookmaker.length,
-                            fancyLen: resultBundle.fancy.length
-                        });
-                        if (lastLoggedMarketsByMatch.get(cacheKey) !== sig) {
-                            lastLoggedMarketsByMatch.set(cacheKey, sig);
-                            console.log('[SB MARKETS DEBUG]', JSON.stringify({
-                                matchId: cleanMatchId,
-                                resolvedEventId: resolvedEvId,
-                                eventResolution,
-                                matchedPath: reqPath,
-                                allOddsCount: resultBundle.allOdds.length,
-                                bookmakerCount: resultBundle.bookmaker.length,
-                                fancyCount: resultBundle.fancy.length,
-                                oddsDataPreview: JSON.stringify(resultBundle.oddsData).slice(0, 800),
-                                attempts: endpointAttempts
-                            }));
-                        }
-
-                        return resultBundle;
                     }
                 } catch (err) {
                     endpointAttempts.push({ path: reqPath, status: 'exception', error: err.message });
                 }
             }
-        } else {
-            endpointAttempts.push({
-                path: '/api/betfair/fancy-bookmaker-odds/{eventId}',
-                status: 'missing_event_id',
-                error: 'Event ID required for Bookmaker/Fancy odds',
-                eventResolution
-            });
         }
 
         const targetIds = Array.from(new Set(
@@ -538,109 +709,31 @@ async function fetchMatchMarketsRaw(eventId, matchId, teamA = '', teamB = '') {
             for (const reqPath of candidatePaths) {
                 try {
                     const res = await sbGet(reqPath, CACHE_TTL.LIVE_MS);
-                    if (!res) {
-                        endpointAttempts.push({ path: reqPath, status: 'null_response' });
+                    if (!res || res.error || res.status === 404) {
+                        if (res?.status === 404) hit404 = true;
                         continue;
                     }
-                    if (res.status === 404 || res.error === 'Not Found') {
-                        hit404 = true;
-                        endpointAttempts.push({ path: reqPath, status: 404, error: res.error || 'Not Found' });
-                        continue;
-                    }
-                    if (res.error) {
-                        endpointAttempts.push({ path: reqPath, status: res.status || 'error', error: res.error });
-                        continue;
-                    }
-
                     const payload = res?.data && typeof res.data === 'object' ? res.data : res;
-                    const list = Array.isArray(payload)
-                        ? payload
-                        : Array.isArray(payload?.data)
-                            ? payload.data
-                            : null;
+                    const list = Array.isArray(payload) ? payload : Array.isArray(payload?.data) ? payload.data : null;
                     const fancyArr = Array.isArray(payload?.fancy) ? payload.fancy : null;
                     const bookmakerArr = Array.isArray(payload?.bookmaker) ? payload.bookmaker : null;
 
-                    const hasData = Boolean(
-                        (list && list.length > 0) ||
-                        (fancyArr && fancyArr.length > 0) ||
-                        (bookmakerArr && bookmakerArr.length > 0) ||
-                        (payload && typeof payload === 'object' && Object.keys(payload).length > 0)
-                    );
-
-                    endpointAttempts.push({
-                        path: reqPath,
-                        status: res.status || 200,
-                        hasData,
-                        allOddsLen: list ? list.length : 0,
-                        bookmakerLen: bookmakerArr ? bookmakerArr.length : 0,
-                        fancyLen: fancyArr ? fancyArr.length : 0
-                    });
-
-                    if (hasData) {
+                    if ((list && list.length > 0) || (fancyArr && fancyArr.length > 0) || (bookmakerArr && bookmakerArr.length > 0)) {
                         marketNotFoundCache.delete(cacheKey);
-                        const resultBundle = {
+                        return {
                             allOdds: list || [],
                             oddsData: payload,
                             bookmaker: bookmakerArr || [],
                             fancy: fancyArr || []
                         };
-
-                        const sig = JSON.stringify({
-                            cacheKey,
-                            matchedPath: reqPath,
-                            resolvedEvId,
-                            allOddsLen: resultBundle.allOdds.length,
-                            bookmakerLen: resultBundle.bookmaker.length,
-                            fancyLen: resultBundle.fancy.length
-                        });
-                        if (lastLoggedMarketsByMatch.get(cacheKey) !== sig) {
-                            lastLoggedMarketsByMatch.set(cacheKey, sig);
-                            console.log('[SB MARKETS DEBUG]', JSON.stringify({
-                                matchId: cleanMatchId,
-                                resolvedEventId: resolvedEvId || null,
-                                eventResolution,
-                                matchedPath: reqPath,
-                                allOddsCount: resultBundle.allOdds.length,
-                                bookmakerCount: resultBundle.bookmaker.length,
-                                fancyCount: resultBundle.fancy.length,
-                                oddsDataPreview: JSON.stringify(resultBundle.oddsData).slice(0, 800),
-                                attempts: endpointAttempts
-                            }));
-                        }
-
-                        return resultBundle;
                     }
-                } catch (err) {
-                    endpointAttempts.push({ path: reqPath, status: 'exception', error: err.message });
-                }
+                } catch (_) {}
             }
         }
 
         if (hit404 && cacheKey !== '|') {
             marketNotFoundCache.set(cacheKey, Date.now() + MARKET_404_COOLDOWN_MS);
         }
-    }
-
-    const emptySig = JSON.stringify({
-        cacheKey,
-        empty: true,
-        hit404,
-        isCoolingDown,
-        resolvedEventId: eventResolution?.resolvedEventId || '',
-        attempts: endpointAttempts.map(a => `${a.path || a.reason}:${a.status || ''}:${a.error || ''}`)
-    });
-    if (lastLoggedMarketsByMatch.get(cacheKey) !== emptySig) {
-        lastLoggedMarketsByMatch.set(cacheKey, emptySig);
-        console.log('[SB MARKETS DEBUG]', JSON.stringify({
-            matchId: cleanMatchId,
-            resolvedEventId: eventResolution?.resolvedEventId || null,
-            eventResolution,
-            result: 'EMPTY_MARKETS',
-            hit404,
-            isCoolingDown,
-            attempts: endpointAttempts
-        }));
     }
 
     return {
@@ -759,33 +852,6 @@ function logApiRawSnapshot(matchId, rawLiveMatch, scoreObj, latestComm, scoreA, 
 
     if (lastLoggedSnapshotByMatch.get(matchId) === snapshotSig) return;
     lastLoggedSnapshotByMatch.set(matchId, snapshotSig);
-
-    const ballTs = Number(latestComm.latestBallTimestamp || 0);
-    const apiAgeSec = ballTs > 0
-        ? Math.round(((fetchedAtMs - ballTs) / 1000) * 10) / 10
-        : null;
-
-    console.log('[SB RAW SNAPSHOT]', JSON.stringify({
-        matchId,
-        fetchedAtIST: formatDateTimeIST(fetchedAtMs),
-        eventId: rawLiveMatch?.eventId || null,
-        marketId: rawLiveMatch?.marketId || null,
-        liveStatus: rawLiveMatch?.status || null,
-        sessionStatus: rawLiveMatch?.sessionStatus || null,
-        scoreStatus: scoreObj?.status || null,
-        scoreA,
-        oversA,
-        scoreB,
-        oversB,
-        over: latestComm.latestOver,
-        ballNumber: latestComm.latestBallNumber,
-        rawValue: latestComm.rawBallValue,
-        normalizedBall: latestComm.latestBall,
-        ballTs: ballTs || null,
-        ballTsIST: ballTs > 0 ? formatDateTimeIST(ballTs) : null,
-        apiAgeSec,
-        commentary: String(latestComm.latestCommentary || '').slice(0, 120)
-    }));
 }
 
 async function loadMatchData(matchId) {
@@ -801,16 +867,6 @@ async function loadMatchData(matchId) {
     const rawLiveMatch = liveList.find(
         m => String(m._id || m.id || m.matchId || '').trim() === cleanId
     ) || null;
-
-    console.log('[SB MATCH CONTEXT]', JSON.stringify({
-        matchId: cleanId,
-        foundInLiveList: Boolean(rawLiveMatch),
-        hasCommentary: Boolean(commentary),
-        liveEventId: rawLiveMatch?.eventId || null,
-        liveMarketId: rawLiveMatch?.marketId || null,
-        liveKeys: rawLiveMatch && typeof rawLiveMatch === 'object' ? Object.keys(rawLiveMatch) : [],
-        commentaryKeys: commentary && typeof commentary === 'object' ? Object.keys(commentary) : []
-    }));
 
     if (!rawLiveMatch && !commentary) {
         try {
@@ -1012,7 +1068,6 @@ async function loadMatchData(matchId) {
     };
 }
 
-// SERVER CLOCK SYNC ROUTE
 app.get('/api/time', (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
@@ -1020,12 +1075,10 @@ app.get('/api/time', (req, res) => {
     res.json({ now: Date.now() });
 });
 
-// HOME
 app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-// BEACH ROULETTE ASSETS & PAGE
 app.get('/beach-roulette.jpg', (req, res) => {
     res.sendFile(path.join(__dirname, 'beach-roulette.jpg'));
 });
@@ -1046,17 +1099,14 @@ app.get('/beach-roulette', (req, res) => {
     sendGameHtmlWithWallet(res, path.join(__dirname, 'beach-roulette.html'));
 });
 
-// AVIATOR CRASH GAME PAGE
 app.get('/aviator.html', (req, res) => {
     sendGameHtmlWithWallet(res, path.join(__dirname, 'aviator.html'));
 });
 
-// DIAMONDX CRASH GAME PAGE
 app.get('/diamondx.html', (req, res) => {
     sendGameHtmlWithWallet(res, path.join(__dirname, 'diamondx.html'));
 });
 
-// AUTO-INJECT WALLET BRIDGE INTO ANY FUTURE .HTML GAME
 app.get('/:page.html', (req, res, next) => {
     const safeName = path.basename(req.params.page) + '.html';
     if (safeName === 'index.html') return next();
@@ -1067,25 +1117,39 @@ app.get('/:page.html', (req, res, next) => {
     return next();
 });
 
-// SWITCH TO CLIENT
-app.get('/switch-to-client', (req, res) => {
-    const targetUser = req.query.user || 'Client';
+app.get('/switch-to-client', async (req, res) => {
+    const targetUser = String(req.query.user || 'Client').trim() || 'Client';
     const adminToken = req.query.admin_token || MASTER_ADMIN_KEY;
+    const wallet = await getWalletRecord(targetUser);
     res.redirect(
-        `/dashboard?user=${encodeURIComponent(targetUser)}&admin_token=${encodeURIComponent(adminToken)}`
+        `/dashboard?user=${encodeURIComponent(targetUser)}&points=${encodeURIComponent(wallet.balance.toFixed(2))}&admin_token=${encodeURIComponent(adminToken)}`
     );
 });
 
-// DASHBOARD
 app.get('/dashboard', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
 
+    const requestedUser = String(req.query.user || 'Client').trim() || 'Client';
+    const wallet = await getWalletRecord(requestedUser);
+    const queryPts = Number(req.query.points);
+    const effectivePoints = (req.query.points !== undefined && req.query.points !== '' && Number.isFinite(queryPts) && queryPts >= 0)
+        ? roundPts(queryPts)
+        : wallet.balance;
+
+    if (effectivePoints !== wallet.balance) {
+        await saveWalletRecord({
+            username: requestedUser,
+            balance: effectivePoints,
+            exposure: wallet.exposure
+        });
+    }
+
     const user = {
-        username: esc(req.query.user || 'Client'),
-        points: 0,
-        exposure: 0
+        username: esc(requestedUser),
+        points: effectivePoints,
+        exposure: wallet.exposure
     };
 
     let liveMatches = [];
@@ -1177,16 +1241,7 @@ app.get('/dashboard', async (req, res) => {
                 return tsA - tsB;
             });
 
-        const next24hCount = upcomingWithin30dSorted.filter(m => m.showCountdown).length;
         upcomingItems = upcomingWithin30dSorted;
-
-        console.log('[SB UPCOMING]', JSON.stringify({
-            rawUpcomingCount: Array.isArray(rawUpcomingSeries) ? rawUpcomingSeries.length : 0,
-            rawSeriesCount: Array.isArray(rawSeries) ? rawSeries.length : 0,
-            liveCount: liveMatches.length,
-            next24hCount,
-            upcoming30dCount: upcomingItems.length
-        }));
     } catch (err) {
         console.error('Dashboard Error:', err.message);
     }
@@ -1194,7 +1249,6 @@ app.get('/dashboard', async (req, res) => {
     res.send(renderDashboardPage(user, liveMatches, upcomingItems));
 });
 
-// FIND MATCH DEBUG ROUTE
 app.get('/find-match', async (req, res) => {
     try {
         const q = String(req.query.q || '').trim().toLowerCase();
@@ -1227,7 +1281,6 @@ app.get('/find-match', async (req, res) => {
     }
 });
 
-// LIVE MATCH POLLING API
 app.get('/api/match/:id', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
@@ -1236,7 +1289,6 @@ app.get('/api/match/:id', async (req, res) => {
     try {
         const match = await loadMatchData(req.params.id);
         if (!match) {
-            console.log('[SB API MATCH 404]', JSON.stringify({ matchId: req.params.id }));
             return res.status(404).json({
                 success: false,
                 message: 'Match data not available'
@@ -1261,16 +1313,18 @@ app.get('/api/match/:id', async (req, res) => {
     }
 });
 
-// MATCH DETAIL PAGE
 app.get('/match/:id', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
 
+    const requestedUser = String(req.query.user || 'Client').trim() || 'Client';
+    const wallet = await getWalletRecord(requestedUser);
+
     const user = {
-        username: esc(req.query.user || 'Client'),
-        points: 0,
-        exposure: 0
+        username: esc(requestedUser),
+        points: wallet.balance,
+        exposure: wallet.exposure
     };
 
     const matchId = req.params.id;
