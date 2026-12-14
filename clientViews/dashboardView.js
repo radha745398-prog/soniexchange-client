@@ -13,9 +13,9 @@ function renderDashboardPage(user = {}, liveMatches = [], upcomingMatches = []) 
     const balanceText = initialBalance.toLocaleString();
     const exposureText = initialExposure.toLocaleString();
 
-    const aviatorHref = `/aviator.html?user=${encodeURIComponent(username)}&balance=${encodeURIComponent(initialBalance)}&points=${encodeURIComponent(initialBalance)}`;
-    const diamondxHref = `/diamondx.html?user=${encodeURIComponent(username)}&balance=${encodeURIComponent(initialBalance)}&points=${encodeURIComponent(initialBalance)}`;
-    const beachRouletteHref = `/beach-roulette.html?user=${encodeURIComponent(username)}&balance=${encodeURIComponent(initialBalance)}&points=${encodeURIComponent(initialBalance)}`;
+    const aviatorHref = `/aviator.html?user=${encodeURIComponent(username)}&balance=${encodeURIComponent(initialBalance)}&points=${encodeURIComponent(initialBalance)}&exposure=${encodeURIComponent(initialExposure)}`;
+    const diamondxHref = `/diamondx.html?user=${encodeURIComponent(username)}&balance=${encodeURIComponent(initialBalance)}&points=${encodeURIComponent(initialBalance)}&exposure=${encodeURIComponent(initialExposure)}`;
+    const beachRouletteHref = `/beach-roulette.html?user=${encodeURIComponent(username)}&balance=${encodeURIComponent(initialBalance)}&points=${encodeURIComponent(initialBalance)}&exposure=${encodeURIComponent(initialExposure)}`;
 
     let tickerHTML = '';
     let liveMatchesHTML = '';
@@ -111,6 +111,7 @@ function renderDashboardPage(user = {}, liveMatches = [], upcomingMatches = []) 
         <title>SONIEXCHANGE - Sports Exchange</title>
         <script src="https://cdn.tailwindcss.com"></script>
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+        <script src="/soni-wallet-bridge.js"></script>
         <style>
             body { background-color: #121e2b; color: #f8fafc; font-family: sans-serif; }
             .bg-custom-navy { background-color: #16202c; }
@@ -230,7 +231,7 @@ function renderDashboardPage(user = {}, liveMatches = [], upcomingMatches = []) 
                 </div>
                 <div class="bg-[#1f2937] px-2.5 py-1 rounded border border-gray-700 font-bold text-white flex items-center space-x-1">
                     <i class="fa-solid fa-user text-[#00c0FF]"></i>
-                    <span>${username}</span>
+                    <span id="dash-username-val">${username}</span>
                 </div>
             </div>
         </header>
@@ -607,7 +608,12 @@ function renderDashboardPage(user = {}, liveMatches = [], upcomingMatches = []) 
                     if (res.ok) {
                         const data = await res.json();
                         if (data && data.success && data.wallet) {
-                            applyWalletToUI(Number(data.wallet.balance || 0), Number(data.wallet.exposure || 0));
+                            const b = Number(data.wallet.balance || 0);
+                            const e = Number(data.wallet.exposure || 0);
+                            applyWalletToUI(b, e);
+                            if (window.SoniWallet && typeof window.SoniWallet.setUserAndBalance === 'function') {
+                                window.SoniWallet.setUserAndBalance(currentUser, b, e);
+                            }
                             return;
                         }
                     }
@@ -620,6 +626,21 @@ function renderDashboardPage(user = {}, liveMatches = [], upcomingMatches = []) 
                     : (Number.isFinite(savedBal) && savedBal >= 0 ? savedBal : defaultServerBal);
                 const startExp = Number.isFinite(savedExp) && savedExp >= 0 ? savedExp : defaultServerExp;
                 applyWalletToUI(startBal, startExp);
+                if (window.SoniWallet && typeof window.SoniWallet.setUserAndBalance === 'function') {
+                    window.SoniWallet.setUserAndBalance(currentUser, startBal, startExp);
+                }
+            }
+
+            if (window.SoniWallet) {
+                if (typeof window.SoniWallet.setUserAndBalance === 'function') {
+                    window.SoniWallet.setUserAndBalance(currentUser, defaultServerBal, defaultServerExp);
+                }
+                if (typeof window.SoniWallet.subscribe === 'function') {
+                    window.SoniWallet.subscribe((st) => {
+                        if (!st) return;
+                        applyWalletToUI(Number(st.balance || 0), Number(st.exposure || 0));
+                    });
+                }
             }
 
             syncWalletFromBackend();
@@ -627,6 +648,15 @@ function renderDashboardPage(user = {}, liveMatches = [], upcomingMatches = []) 
 
             window.addEventListener('pageshow', () => {
                 syncWalletFromBackend();
+            });
+
+            window.addEventListener('message', (event) => {
+                const d = event.data;
+                if (d && typeof d === 'object' && (d.type === 'EXCHANGE_USER' || 'balance' in d || 'exposure' in d)) {
+                    const b = typeof d.balance === 'number' ? d.balance : Number(localStorage.getItem(balKey) || defaultServerBal);
+                    const e = typeof d.exposure === 'number' ? d.exposure : Number(localStorage.getItem(expKey) || defaultServerExp);
+                    applyWalletToUI(b, e);
+                }
             });
 
             window.addEventListener('storage', (ev) => {
