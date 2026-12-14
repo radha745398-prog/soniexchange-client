@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>DiamondX - Crash Game</title>
+    <script src="/soni-wallet-bridge.js"></script>
     <style>
         * {
             box-sizing: border-box;
@@ -22,7 +23,6 @@
             overflow-x: hidden;
         }
 
-        /* Top Frame Strip */
         .top-frame-bar {
             background: #07131a;
             border-bottom: 1px solid #163240;
@@ -82,7 +82,6 @@
             color: #ffffff;
         }
 
-        /* Connecting Splash Screen */
         #connecting-screen {
             position: fixed;
             inset: 31px 0 0 0;
@@ -136,7 +135,6 @@
             to { transform: rotate(360deg); }
         }
 
-        /* Game Header & History Strip */
         .dx-header {
             background: #0b0f21;
             border-bottom: 1px solid #1e274a;
@@ -217,7 +215,6 @@
         .hist-mid { background: #2e1065; color: #d8b4fe; border-color: #7e22ce; }
         .hist-high { background: #083344; color: #67e8f9; border-color: #0891b2; }
 
-        /* Large Stage Canvas */
         .dx-stage-wrap {
             position: relative;
             width: 100%;
@@ -272,7 +269,6 @@
             gap: 11px;
         }
 
-        /* Faceted Blue Shard Diamond matching 1000018207_2.png */
         .dx-wait-diamond-svg {
             width: 96px;
             height: 82px;
@@ -320,7 +316,6 @@
             text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
         }
 
-        /* Dual Bet Controls */
         .dx-bets-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -449,7 +444,6 @@
             background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
         }
 
-        /* Live Bets Table */
         .dx-tabs {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
@@ -535,7 +529,6 @@
             flex-shrink: 0;
         }
 
-        /* Cashback Popup Modal */
         #cashback-modal {
             position: fixed;
             inset: 0;
@@ -666,7 +659,6 @@
 </head>
 <body>
 
-    <!-- Top Strip -->
     <div class="top-frame-bar">
         <span class="top-frame-title">💎 DiamondX</span>
         <div class="top-right-actions">
@@ -675,7 +667,6 @@
         </div>
     </div>
 
-    <!-- Step 1: Connecting Screen -->
     <div id="connecting-screen">
         <svg class="dx-splash-gem" viewBox="0 0 96 82">
             <defs>
@@ -695,7 +686,6 @@
         <div class="dx-connect-text">Connecting to game..</div>
     </div>
 
-    <!-- Step 2: Cashback Popup Modal Before Lobby -->
     <div id="cashback-modal">
         <div class="cb-card">
             <div class="cb-badge-icon">💎</div>
@@ -719,7 +709,6 @@
         </div>
     </div>
 
-    <!-- Main Game UI -->
     <header class="dx-header">
         <div class="dx-brand">
             <span>💎 DIAMONDX</span>
@@ -727,7 +716,7 @@
         <div class="dx-right-hud">
             <button type="button" id="open-cb-pill" class="dx-cashback-pill">CASHBACK Up to 5%</button>
             <div class="dx-balance-box">
-                <span id="dx-player-id">Client</span>: <span id="dx-balance-text" class="dx-balance-val">50,000.00</span>
+                <span id="dx-player-id">Client</span>: <span id="dx-balance-text" class="dx-balance-val">0.00</span>
             </div>
         </div>
     </header>
@@ -738,7 +727,6 @@
         <canvas id="dx-canvas"></canvas>
         <div class="dx-center-overlay">
             <div id="dx-wait-box" class="dx-wait-box">
-                <!-- Faceted Blue Shard Diamond matching 1000018207_2.png -->
                 <svg class="dx-wait-diamond-svg" viewBox="0 0 100 84">
                     <defs>
                         <linearGradient id="shardTopBright" x1="0" y1="0" x2="1" y2="1">
@@ -757,23 +745,19 @@
                         </linearGradient>
                     </defs>
 
-                    <!-- Crown facets -->
                     <polygon points="23,9 77,9 92,28 50,28" fill="url(#shardMidBlue)" stroke="#bfdbfe" stroke-width="1.3"/>
                     <polygon points="8,28 23,9 50,28" fill="url(#shardTopBright)" stroke="#e0f2fe" stroke-width="1.2"/>
                     <polygon points="25,11 46,11 40,26 20,26" fill="#7dd3fc" opacity="0.68"/>
                     <polygon points="52,11 74,11 80,26 57,26" fill="#38bdf8" opacity="0.52"/>
 
-                    <!-- Interlocking faceted shards inside lower gem -->
                     <polygon points="8,28 50,28 50,76" fill="url(#shardDeepIndigo)" stroke="#93c5fd" stroke-width="1.3"/>
                     <polygon points="50,28 92,28 50,76" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.3"/>
 
-                    <!-- Angled shard planes -->
                     <polygon points="12,30 33,30 47,54 27,50" fill="#60a5fa" opacity="0.82"/>
                     <polygon points="35,30 50,30 50,72 31,52" fill="#2563eb" opacity="0.88"/>
                     <polygon points="52,30 74,30 61,52 52,38" fill="#38bdf8" opacity="0.72"/>
                     <polygon points="75,30 88,30 53,71 63,50" fill="#1d4ed8" opacity="0.85"/>
 
-                    <!-- Crisp bright facet edges & highlights -->
                     <line x1="8" y1="28" x2="92" y2="28" stroke="#e0f2fe" stroke-width="1.6"/>
                     <line x1="23" y1="9" x2="34" y2="28" stroke="#f0f9ff" stroke-width="1.1" opacity="0.8"/>
                     <line x1="77" y1="9" x2="66" y2="28" stroke="#bae6fd" stroke-width="1.1" opacity="0.75"/>
@@ -791,9 +775,7 @@
         </div>
     </div>
 
-    <!-- Dual Bet Controls -->
     <div class="dx-bets-grid">
-        <!-- Panel 1 -->
         <div class="bet-panel" data-panel="1">
             <div class="bet-mode-row">
                 <button type="button" class="mode-btn active" data-mode="BET">Bet</button>
@@ -817,7 +799,6 @@
             </button>
         </div>
 
-        <!-- Panel 2 -->
         <div class="bet-panel" data-panel="2">
             <div class="bet-mode-row">
                 <button type="button" class="mode-btn active" data-mode="BET">Bet</button>
@@ -842,7 +823,6 @@
         </div>
     </div>
 
-    <!-- Bets Feed -->
     <div class="dx-tabs">
         <div class="dx-tab active" data-tab="all">All Bets</div>
         <div class="dx-tab" data-tab="my">My Bets</div>
@@ -866,7 +846,6 @@
 
     <script>
         (function () {
-            // Web Audio Sound Engine: Continuous Helicopter Flight + "Sooooo... Tun" Crash
             let soundEnabled = true;
             let audioCtx = null;
             let heliLoop = null;
@@ -886,7 +865,6 @@
                 return audioCtx;
             }
 
-            // Unlock audio on first tap anywhere on screen
             document.addEventListener('pointerdown', () => {
                 if (soundEnabled) {
                     ensureAudio();
@@ -929,7 +907,6 @@
                 });
             }
 
-            // Continuous helicopter rotor thump + turbine whirr while flying
             function startHelicopterSound() {
                 stopHelicopterSound();
                 if (!soundEnabled) return;
@@ -937,7 +914,6 @@
                 if (!ctx) return;
 
                 const now = ctx.currentTime;
-
                 const rotorOsc = ctx.createOscillator();
                 const rotorFilter = ctx.createBiquadFilter();
                 const rotorGain = ctx.createGain();
@@ -1001,7 +977,6 @@
                 heliLoop = null;
             }
 
-            // Crash sound: "sooooo..." drop/glide followed by crisp "tun"
             function playCrashSound() {
                 stopHelicopterSound();
                 const ctx = ensureAudio();
@@ -1079,64 +1054,42 @@
                 }
             });
 
-            // Persistent Virtual Points Sync (localStorage + Admin/URL points + 0 balance support)
-            const params = new URLSearchParams(window.location.search);
-            const clientUser = (params.get('user') || 'Client').trim() || 'Client';
-            const storageKey = 'soniexchange_pts_' + clientUser.toLowerCase();
+            const clientUser = window.SoniWallet
+                ? window.SoniWallet.getUser()
+                : ((new URLSearchParams(window.location.search).get('user') || 'Client').trim() || 'Client');
 
-            const hasUrlPoints = params.has('points') && params.get('points') !== '';
-            const urlPoints = hasUrlPoints ? Number(params.get('points')) : NaN;
-            const savedRaw = localStorage.getItem(storageKey);
-            const savedPoints = savedRaw !== null ? Number(savedRaw) : NaN;
-
-            let balance;
-            if (Number.isFinite(urlPoints) && urlPoints >= 0) {
-                balance = Number(urlPoints.toFixed(2));
-                localStorage.setItem(storageKey, String(balance));
-            } else if (Number.isFinite(savedPoints) && savedPoints >= 0) {
-                balance = Number(savedPoints.toFixed(2));
-            } else {
-                balance = 50000;
-                localStorage.setItem(storageKey, String(balance));
-            }
+            let balance = window.SoniWallet ? Number(window.SoniWallet.getBalance()) || 0 : 0;
+            let exposure = window.SoniWallet ? Number(window.SoniWallet.getExposure()) || 0 : 0;
 
             const exitLinkEl = document.getElementById('dx-exit-link');
             const balanceEl = document.getElementById('dx-balance-text');
             document.getElementById('dx-player-id').textContent = clientUser;
 
-            function syncExitUrl() {
-                exitLinkEl.href =
-                    '/dashboard?user=' +
-                    encodeURIComponent(clientUser) +
-                    '&points=' +
-                    encodeURIComponent(balance.toFixed(2));
-            }
-
             function renderBalance() {
-                if (!Number.isFinite(balance) || balance < 0) balance = 0;
-                balance = Number(balance.toFixed(2));
-                localStorage.setItem(storageKey, String(balance));
-                syncExitUrl();
-                balanceEl.textContent = balance.toLocaleString(undefined, {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                });
+                balance = Math.max(0, Number(balance) || 0);
+                exposure = Math.max(0, Number(exposure) || 0);
+                if (exitLinkEl) {
+                    exitLinkEl.href = '/dashboard?user=' + encodeURIComponent(clientUser) + '&points=' + encodeURIComponent(balance.toFixed(2));
+                }
+                if (balanceEl) {
+                    balanceEl.textContent = balance.toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    });
+                }
             }
             renderBalance();
 
-            // Listen for updates from Super Admin panel or another tab
-            window.addEventListener('storage', (ev) => {
-                if (ev.key === storageKey && ev.newValue !== null) {
-                    const nextPts = Number(ev.newValue);
-                    if (Number.isFinite(nextPts) && nextPts >= 0) {
-                        balance = Number(nextPts.toFixed(2));
-                        renderBalance();
-                        syncSlotButtons(currentMult);
-                    }
-                }
-            });
+            if (window.SoniWallet) {
+                window.SoniWallet.subscribe((st) => {
+                    if (!st) return;
+                    balance = Number(st.balance) || 0;
+                    exposure = Number(st.exposure) || 0;
+                    renderBalance();
+                    syncSlotButtons(currentMult);
+                });
+            }
 
-            // Connecting screen -> Cashback popup before game lobby
             const connectingEl = document.getElementById('connecting-screen');
             const cashbackModal = document.getElementById('cashback-modal');
             const gotItBtn = document.getElementById('cb-gotit-btn');
@@ -1165,7 +1118,6 @@
                 cashbackModal.classList.add('show');
             });
 
-            // History multipliers
             const historyStrip = document.getElementById('dx-history-strip');
             let historyList = [3.62, 2.04, 1.18, 1.71, 1.27, 1.45, 1.01, 19.14, 2.11, 1.17, 1.21, 2.03, 1.44, 7.45, 22.87, 1.07];
 
@@ -1178,7 +1130,6 @@
             }
             renderHistory();
 
-            // 160 fresh random players every round; client ID always stays constant
             const nameChars = 'abcdefghijklmnopqrstuvwxyz0123456789';
             const avatarColors = ['#e11d48', '#2563eb', '#9333ea', '#0891b2', '#d97706', '#16a34a', '#db2777'];
 
@@ -1209,7 +1160,6 @@
                 return list;
             }
 
-            // Bet slots state
             const slots = {
                 1: { amount: 25, state: 'IDLE', activeStake: 0, winAmount: 0, cashMult: 0 },
                 2: { amount: 25, state: 'IDLE', activeStake: 0, winAmount: 0, cashMult: 0 }
@@ -1277,16 +1227,22 @@
 
                 input.addEventListener('input', () => syncSlotButtons(currentMult));
 
-                btn.addEventListener('click', () => {
+                btn.addEventListener('click', async () => {
                     const s = slots[p];
                     const stake = Math.max(1, Number(input.value) || 25);
 
                     if (phase === 'RUNNING' && s.state === 'ACTIVE') {
                         const payout = Number((s.activeStake * currentMult).toFixed(2));
-                        balance += payout;
                         s.state = 'CASHED';
                         s.winAmount = payout;
                         s.cashMult = currentMult;
+                        if (window.SoniWallet) {
+                            const wRes = await window.SoniWallet.win(payout, s.activeStake, { game: 'DIAMONDX' });
+                            balance = wRes.balance;
+                            exposure = wRes.exposure;
+                        } else {
+                            balance += payout;
+                        }
                         playCashOutSound();
                         renderBalance();
                         syncSlotButtons(currentMult);
@@ -1299,7 +1255,17 @@
                             alert('Insufficient virtual points balance. Ask Super Admin to add points.');
                             return;
                         }
-                        balance -= stake;
+                        if (window.SoniWallet) {
+                            const bRes = await window.SoniWallet.bet(stake, { game: 'DIAMONDX' });
+                            if (!bRes.ok) {
+                                alert('Insufficient virtual points balance. Ask Super Admin to add points.');
+                                return;
+                            }
+                            balance = bRes.balance;
+                            exposure = bRes.exposure;
+                        } else {
+                            balance -= stake;
+                        }
                         s.activeStake = stake;
                         s.winAmount = 0;
                         s.cashMult = 0;
@@ -1312,7 +1278,6 @@
                 });
             });
 
-            // Tabs & Bets Feed
             let activeTab = 'all';
             let myHistoryRows = [];
             let prevRoundRows = [];
@@ -1398,7 +1363,6 @@
                 }).join('');
             }
 
-            // Canvas Flight & Blue Biplane (matching 1000018206_2.png)
             const canvas = document.getElementById('dx-canvas');
             const ctx = canvas.getContext('2d');
             const waitBox = document.getElementById('dx-wait-box');
@@ -1427,7 +1391,6 @@
                 ctx.rotate(angleRad);
                 ctx.scale(1.88, 1.88);
 
-                // Soft glowing blue halo behind plane
                 const aura = ctx.createRadialGradient(2, 0, 3, 2, 0, 34);
                 aura.addColorStop(0, 'rgba(56, 189, 248, 0.34)');
                 aura.addColorStop(1, 'rgba(37, 99, 235, 0)');
@@ -1436,7 +1399,6 @@
                 ctx.arc(2, 0, 34, 0, Math.PI * 2);
                 ctx.fill();
 
-                // Rear tail fin
                 ctx.fillStyle = '#2563eb';
                 ctx.strokeStyle = '#bae6fd';
                 ctx.lineWidth = 1.3;
@@ -1449,7 +1411,6 @@
                 ctx.fill();
                 ctx.stroke();
 
-                // Lower wing + strut + landing wheel
                 ctx.fillStyle = '#1d4ed8';
                 ctx.strokeStyle = '#bfdbfe';
                 ctx.lineWidth = 1.25;
@@ -1477,7 +1438,6 @@
                 ctx.fill();
                 ctx.stroke();
 
-                // Rounded blue biplane fuselage
                 const bodyGrad = ctx.createLinearGradient(-25, -9, 22, 9);
                 bodyGrad.addColorStop(0, '#2563eb');
                 bodyGrad.addColorStop(0.55, '#3b82f6');
@@ -1496,7 +1456,6 @@
                 ctx.fill();
                 ctx.stroke();
 
-                // White diamond badge on fuselage side (matching 1000018206_2.png)
                 ctx.save();
                 ctx.translate(-9, 1.5);
                 ctx.fillStyle = '#e0f2fe';
@@ -1513,7 +1472,6 @@
                 ctx.stroke();
                 ctx.restore();
 
-                // Cockpit + pilot
                 ctx.fillStyle = '#0f172a';
                 ctx.beginPath();
                 ctx.ellipse(2, -5.5, 5.2, 2.5, -0.08, 0, Math.PI * 2);
@@ -1524,7 +1482,6 @@
                 ctx.arc(1.5, -7.2, 3, 0, Math.PI * 2);
                 ctx.fill();
 
-                // Biplane struts
                 ctx.strokeStyle = '#bfdbfe';
                 ctx.lineWidth = 1.25;
                 ctx.beginPath();
@@ -1534,7 +1491,6 @@
                 ctx.lineTo(7, -14.5);
                 ctx.stroke();
 
-                // Top biplane wing
                 const topWingGrad = ctx.createLinearGradient(-14, -17.5, 14, -13.5);
                 topWingGrad.addColorStop(0, '#3b82f6');
                 topWingGrad.addColorStop(0.5, '#60a5fa');
@@ -1548,7 +1504,6 @@
                 ctx.fill();
                 ctx.stroke();
 
-                // Nose spinner & spinning propeller disc
                 ctx.fillStyle = '#38bdf8';
                 ctx.strokeStyle = '#f0f9ff';
                 ctx.lineWidth = 1.3;
@@ -1574,7 +1529,6 @@
                 const h = canvas.clientHeight;
                 ctx.clearRect(0, 0, w, h);
 
-                // Radial starburst backdrop
                 const cx = w * 0.5;
                 const cy = h * 0.44;
                 const rays = 18;
@@ -1603,7 +1557,6 @@
                 const ctrlX = startX + (endX - startX) * 0.58;
                 const ctrlY = startY;
 
-                // Full blue area trail down to bottom edge (matching 1000018206_2.png)
                 const grad = ctx.createLinearGradient(0, endY, 0, h);
                 grad.addColorStop(0, 'rgba(37, 99, 235, 0.82)');
                 grad.addColorStop(0.55, 'rgba(29, 78, 216, 0.54)');
@@ -1618,7 +1571,6 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // Bright cyan-blue curve line
                 ctx.strokeStyle = isCrashed ? '#f87171' : '#38bdf8';
                 ctx.lineWidth = 3.5;
                 ctx.beginPath();
@@ -1685,6 +1637,13 @@
                 [1, 2].forEach(p => {
                     const s = slots[p];
                     if (s.activeStake > 0) {
+                        if (s.state === 'ACTIVE' && window.SoniWallet) {
+                            window.SoniWallet.loss(s.activeStake, { game: 'DIAMONDX' }).then((res) => {
+                                balance = res.balance;
+                                exposure = res.exposure;
+                                renderBalance();
+                            });
+                        }
                         const row = {
                             isMe: true,
                             name: clientUser,
