@@ -932,7 +932,6 @@
       const OPEN_BET_SECONDS = 19;
       const SPIN_SECONDS = 20;
       const OPEN_BET_MS = OPEN_BET_SECONDS * 1000;
-      const SPIN_MS = SPIN_SECONDS * 1000;
       const CYCLE_SECONDS = OPEN_BET_SECONDS + SPIN_SECONDS;
       const CYCLE_MS = CYCLE_SECONDS * 1000;
       const GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
@@ -1015,12 +1014,10 @@
 
       const urlParams = new URLSearchParams(window.location.search);
       const initialParamUser = (urlParams.get("user") || urlParams.get("username") || "").trim();
-      const rawParamBal = urlParams.has("balance") ? urlParams.get("balance") : urlParams.get("points");
-      const rawParamExp = urlParams.get("exposure");
 
-      let username = initialParamUser || "user";
-      let balance = (rawParamBal !== null && rawParamBal !== "" && Number.isFinite(Number(rawParamBal))) ? Number(rawParamBal) : 0;
-      let exposure = (rawParamExp !== null && rawParamExp !== "" && Number.isFinite(Number(rawParamExp))) ? Number(rawParamExp) : 0;
+      let username = (window.SoniWallet && window.SoniWallet.getUser()) || initialParamUser || "Client";
+      let balance = (window.SoniWallet && Number.isFinite(window.SoniWallet.getBalance())) ? window.SoniWallet.getBalance() : 0;
+      let exposure = (window.SoniWallet && Number.isFinite(window.SoniWallet.getExposure())) ? window.SoniWallet.getExposure() : 0;
 
       let selectedChip = 25;
       let betSide = "BACK";
@@ -1055,78 +1052,6 @@
 
       let serverTimeOffsetMs = 0;
       let hasServerTimeSample = false;
-
-      function getWalletStorageKeys(u = username) {
-        const clean = String(u || "user").toLowerCase();
-        return {
-          balKey: `soniexchange_bal_${clean}`,
-          expKey: `soniexchange_exp_${clean}`
-        };
-      }
-
-      function persistWalletLocal() {
-        const { balKey, expKey } = getWalletStorageKeys(username);
-        try {
-          localStorage.setItem(balKey, String(Math.max(0, Number(balance) || 0)));
-          localStorage.setItem(expKey, String(Math.max(0, Number(exposure) || 0)));
-        } catch (_) {}
-
-        if (window.SoniWallet && typeof window.SoniWallet.setUserAndBalance === "function") {
-          try {
-            window.SoniWallet.setUserAndBalance(username, Number(balance) || 0, Number(exposure) || 0);
-          } catch (_) {}
-        }
-
-        if (window.parent && window.parent !== window) {
-          try {
-            window.parent.postMessage({
-              type: "EXCHANGE_USER",
-              username,
-              balance: Number(balance) || 0,
-              exposure: Number(exposure) || 0
-            }, "*");
-          } catch (_) {}
-        }
-      }
-
-      async function pushWalletToBackend(reason = "update", deltaBalance = 0) {
-        if (!username || username.toLowerCase() === "user") return;
-        try {
-          await fetch(`${WALLET_API_BASE}/api/wallet/sync`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              username,
-              balance: Number(balance) || 0,
-              exposure: Number(exposure) || 0,
-              deltaBalance: Number(deltaBalance) || 0,
-              game: "beach-roulette",
-              reason
-            })
-          });
-        } catch (_) {}
-      }
-
-      async function pullWalletFromBackend() {
-        if (!username || username.toLowerCase() === "user") return;
-        try {
-          const res = await fetch(`${WALLET_API_BASE}/api/wallet/${encodeURIComponent(username)}`, { cache: "no-store" });
-          if (!res.ok) return;
-          const data = await res.json();
-          if (data && data.success && data.wallet) {
-            const backendBal = Number(data.wallet.balance);
-            const backendExp = Number(data.wallet.exposure);
-            if (Number.isFinite(backendBal) && backendBal >= 0 && Object.keys(activeBets).length === 0) {
-              balance = backendBal;
-            }
-            if (Number.isFinite(backendExp) && backendExp >= 0 && Object.keys(activeBets).length === 0) {
-              exposure = backendExp;
-            }
-            persistWalletLocal();
-            updateUI(currentCycleIndex);
-          }
-        } catch (_) {}
-      }
 
       function getSyncedNowMs() {
         return Date.now() + serverTimeOffsetMs;
@@ -1437,7 +1362,7 @@
       function updateUI(cycleIdx) {
         const stake = totalStake();
         if (balanceVal) balanceVal.textContent = String(balance);
-        if (expVal) expVal.textContent = String(exposure || stake);
+        if (expVal) expVal.textContent = String(exposure);
         if (userIdText) userIdText.textContent = username;
         if (placedBetVal) placedBetVal.textContent = String(stake);
         if (roundIdText) roundIdText.textContent = `Round ID: ${1001 + Math.max(0, cycleIdx)}`;
@@ -1455,7 +1380,7 @@
         });
       }
 
-      function settleCycleResult(cycleIdx) {
+      async function settleCycleResult(cycleIdx) {
         if (settledCycleForIndex === cycleIdx) return;
         settledCycleForIndex = cycleIdx;
 
@@ -1465,16 +1390,38 @@
         const colorCode = getColor(winNum);
         const colorLabel = colorCode === "r" ? "Red" : colorCode === "g" ? "Green" : "Black";
 
+        const roundEntries = Object.entries(lockedRoundBets);
+        const totalLockedStake = roundEntries.reduce((sum, [, amt]) => sum + amt, 0);
         let ret = 0;
-        for (const [k, amt] of Object.entries(lockedRoundBets)) {
+        for (const [k, amt] of roundEntries) {
           if (betCoversNumber(k, winNum)) ret += amt * getBetMultiplier(k);
         }
-        if (ret > 0) {
-          balance += ret;
-          persistWalletLocal();
-          pushWalletToBackend("roulette-win", ret);
-        }
+
         lockedRoundBets = {};
+
+        if (totalLockedStake > 0 && window.SoniWallet) {
+          if (ret > 0 && typeof window.SoniWallet.win === "function") {
+            const res = await window.SoniWallet.win(ret, totalLockedStake, {
+              game: "beach-roulette",
+              roundId: String(1001 + Math.max(0, cycleIdx))
+            });
+            if (res) {
+              balance = res.balance;
+              exposure = res.exposure;
+            }
+          } else if (typeof window.SoniWallet.loss === "function") {
+            const res = await window.SoniWallet.loss(totalLockedStake, {
+              game: "beach-roulette",
+              roundId: String(1001 + Math.max(0, cycleIdx))
+            });
+            if (res) {
+              balance = res.balance;
+              exposure = res.exposure;
+            }
+          }
+        }
+
+        updateUI(cycleIdx);
 
         historyList.unshift(winNum);
         if (historyList.length > 14) historyList.pop();
@@ -1563,9 +1510,6 @@
           }
           activeBets = {};
           betStack = [];
-          exposure = 0;
-          persistWalletLocal();
-          pushWalletToBackend("roulette-lock", 0);
 
           if (rouletteLiveVideo && !rouletteLiveVideo.paused) rouletteLiveVideo.pause();
           if (belowBoardVideoRow) belowBoardVideoRow.classList.add("hidden-by-center");
@@ -1702,49 +1646,80 @@
         });
       }
 
-      function placeBet(key) {
+      async function placeBet(key) {
         if (currentPhase !== "OPEN") return;
-        if (balance <= 0 || balance < selectedChip) {
+        if (!window.SoniWallet || typeof window.SoniWallet.bet !== "function") {
           showToast();
           return;
         }
-        balance -= selectedChip;
-        exposure += selectedChip;
+        const res = await window.SoniWallet.bet(selectedChip, {
+          game: "beach-roulette",
+          roundId: String(1001 + Math.max(0, currentCycleIndex)),
+          betKey: key
+        });
+        if (!res || !res.ok) {
+          showToast();
+          return;
+        }
+        balance = res.balance;
+        exposure = res.exposure;
         activeBets[key] = (activeBets[key] || 0) + selectedChip;
         betStack.push({ key, amt: selectedChip });
-        persistWalletLocal();
-        pushWalletToBackend("roulette-bet", -selectedChip);
         updateUI(currentCycleIndex);
       }
 
-      function undoBet() {
+      async function undoBet() {
         if (currentPhase !== "OPEN") return;
         const last = betStack.pop();
         if (!last) return;
         const cur = activeBets[last.key] || 0;
         const take = Math.min(cur, last.amt);
+        if (take <= 0) return;
+
         if (cur - take <= 0) delete activeBets[last.key];
         else activeBets[last.key] = cur - take;
-        balance += take;
-        exposure = Math.max(0, exposure - take);
-        persistWalletLocal();
-        pushWalletToBackend("roulette-undo", take);
+
+        if (window.SoniWallet && typeof window.SoniWallet.win === "function") {
+          const res = await window.SoniWallet.win(take, take, {
+            game: "beach-roulette",
+            roundId: String(1001 + Math.max(0, currentCycleIndex))
+          });
+          if (res) {
+            balance = res.balance;
+            exposure = res.exposure;
+          }
+        } else {
+          balance += take;
+          exposure = Math.max(0, exposure - take);
+        }
         updateUI(currentCycleIndex);
       }
 
-      function clearBets() {
+      async function clearBets() {
         if (currentPhase !== "OPEN") return;
         const stake = totalStake();
-        balance += stake;
-        exposure = Math.max(0, exposure - stake);
+        if (stake <= 0) return;
+
         activeBets = {};
         betStack = [];
-        persistWalletLocal();
-        pushWalletToBackend("roulette-clear", stake);
+
+        if (window.SoniWallet && typeof window.SoniWallet.win === "function") {
+          const res = await window.SoniWallet.win(stake, stake, {
+            game: "beach-roulette",
+            roundId: String(1001 + Math.max(0, currentCycleIndex))
+          });
+          if (res) {
+            balance = res.balance;
+            exposure = res.exposure;
+          }
+        } else {
+          balance += stake;
+          exposure = Math.max(0, exposure - stake);
+        }
         updateUI(currentCycleIndex);
       }
 
-      function rebet() {
+      async function rebet() {
         if (currentPhase !== "OPEN") return;
         const keys = Object.keys(lastBets);
         if (!keys.length) return;
@@ -1753,17 +1728,36 @@
           showToast();
           return;
         }
-        clearBets();
+        await clearBets();
         for (const k of keys) {
           const amt = lastBets[k];
-          balance -= amt;
-          exposure += amt;
+          if (window.SoniWallet && typeof window.SoniWallet.bet === "function") {
+            const res = await window.SoniWallet.bet(amt, {
+              game: "beach-roulette",
+              roundId: String(1001 + Math.max(0, currentCycleIndex)),
+              betKey: k
+            });
+            if (!res || !res.ok) {
+              showToast();
+              break;
+            }
+            balance = res.balance;
+            exposure = res.exposure;
+          }
           activeBets[k] = amt;
           betStack.push({ key: k, amt });
         }
-        persistWalletLocal();
-        pushWalletToBackend("roulette-rebet", -needed);
         updateUI(currentCycleIndex);
+      }
+
+      if (window.SoniWallet && typeof window.SoniWallet.subscribe === "function") {
+        window.SoniWallet.subscribe((st) => {
+          if (!st) return;
+          if (typeof st.username === "string" && st.username.trim()) username = st.username.trim();
+          if (typeof st.balance === "number" && Number.isFinite(st.balance)) balance = st.balance;
+          if (typeof st.exposure === "number" && Number.isFinite(st.exposure)) exposure = st.exposure;
+          updateUI(currentCycleIndex);
+        });
       }
 
       window.syncRouletteServerTime = function (serverNowMs) {
@@ -1771,13 +1765,20 @@
       };
 
       window.setExchangeUser = function (payload = {}) {
-        if (typeof payload.balance === "number" && Number.isFinite(payload.balance)) balance = payload.balance;
-        if (typeof payload.exposure === "number" && Number.isFinite(payload.exposure)) exposure = payload.exposure;
+        if (window.SoniWallet && typeof window.SoniWallet.setUserAndBalance === "function") {
+          window.SoniWallet.setUserAndBalance(
+            payload.username || username,
+            typeof payload.balance === "number" ? payload.balance : balance,
+            typeof payload.exposure === "number" ? payload.exposure : exposure,
+            { syncServer: false }
+          );
+        }
+        if (typeof payload.balance === "number") balance = payload.balance;
+        if (typeof payload.exposure === "number") exposure = payload.exposure;
         if (typeof payload.username === "string" && payload.username.trim()) username = payload.username.trim();
         if (typeof payload.serverNowMs === "number" && Number.isFinite(payload.serverNowMs)) {
           applyServerClockSample(payload.serverNowMs, 0, { immediate: true });
         }
-        persistWalletLocal();
         updateUI(currentCycleIndex);
       };
 
@@ -1788,23 +1789,8 @@
         }
       });
 
-      if (window.SoniWallet && typeof window.SoniWallet.subscribe === "function") {
-        window.SoniWallet.subscribe((st) => {
-          if (!st) return;
-          if (typeof st.username === "string" && st.username.trim()) username = st.username.trim();
-          if (typeof st.balance === "number" && Number.isFinite(st.balance) && Object.keys(activeBets).length === 0) {
-            balance = st.balance;
-          }
-          if (typeof st.exposure === "number" && Number.isFinite(st.exposure) && Object.keys(activeBets).length === 0) {
-            exposure = st.exposure;
-          }
-          updateUI(currentCycleIndex);
-        });
-      }
-
       if (homeBtn) {
         homeBtn.addEventListener("click", () => {
-          persistWalletLocal();
           if (typeof window.onNavigateDashboard === "function") {
             window.onNavigateDashboard();
             return;
@@ -1895,7 +1881,9 @@
           lastDisplayedCount = -1;
           lastOutcomeRevealState = null;
           fetchServerClock(true);
-          pullWalletFromBackend();
+          if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === "function") {
+            window.SoniWallet.refreshFromServer(username);
+          }
           syncToGlobalClock();
         }
       });
@@ -1906,7 +1894,9 @@
         lastDisplayedCount = -1;
         lastOutcomeRevealState = null;
         fetchServerClock(true);
-        pullWalletFromBackend();
+        if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === "function") {
+          window.SoniWallet.refreshFromServer(username);
+        }
         syncToGlobalClock();
       });
 
@@ -1916,20 +1906,12 @@
       }, { once: true, passive: true });
 
       buildGrid();
-      const { balKey, expKey } = getWalletStorageKeys(username);
-      if (rawParamBal === null || rawParamBal === "") {
-        const savedBal = Number(localStorage.getItem(balKey));
-        if (Number.isFinite(savedBal) && savedBal >= 0) balance = savedBal;
-      }
-      if (rawParamExp === null || rawParamExp === "") {
-        const savedExp = Number(localStorage.getItem(expKey));
-        if (Number.isFinite(savedExp) && savedExp >= 0) exposure = savedExp;
-      }
-      persistWalletLocal();
       updateUI(currentCycleIndex);
       syncToGlobalClock();
       fetchServerClock(true);
-      pullWalletFromBackend();
+      if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === "function") {
+        window.SoniWallet.refreshFromServer(username);
+      }
       setInterval(() => fetchServerClock(false), SERVER_SYNC_INTERVAL_MS);
       requestAnimationFrame(rafClockLoop);
     })();
