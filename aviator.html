@@ -6,6 +6,7 @@
   <title>AVIATOR — Virtual Points Crash Game</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="/soni-wallet-bridge.js"></script>
   <style>
     * {
       box-sizing: border-box;
@@ -299,8 +300,7 @@
   <script>
     /**
      * AVIATOR VIRTUAL POINTS CRASH GAME
-     * Purely virtual points (PTS) entertainment simulation.
-     * No real money or real-money transactions.
+     * Synced with SoniWallet bridge for unified balance & exposure.
      */
 
     function getRealPlayerName() {
@@ -310,6 +310,8 @@
         params.get('username') ||
         params.get('id') ||
         params.get('name') ||
+        (window.SoniWallet && typeof window.SoniWallet.getUser === 'function' ? window.SoniWallet.getUser() : '') ||
+        localStorage.getItem('soni_active_user') ||
         localStorage.getItem('userName') ||
         localStorage.getItem('username') ||
         localStorage.getItem('userId') ||
@@ -319,8 +321,13 @@
     }
 
     function getInitialPoints() {
+      if (window.SoniWallet && typeof window.SoniWallet.getBalance === 'function') {
+        const b = Number(window.SoniWallet.getBalance());
+        if (Number.isFinite(b) && b >= 0) return Math.floor(b);
+      }
       const params = new URLSearchParams(window.location.search);
       const raw =
+        params.get('balance') ??
         params.get('points') ??
         localStorage.getItem('userPoints') ??
         localStorage.getItem('points') ??
@@ -336,7 +343,7 @@
       localStorage.setItem('points', String(clean));
       if (window.parent && window.parent !== window) {
         try {
-          window.parent.postMessage({ type: 'AVIATOR_POINTS_UPDATE', points: clean }, '*');
+          window.parent.postMessage({ type: 'AVIATOR_POINTS_UPDATE', points: clean, balance: clean }, '*');
         } catch (e) {}
       }
       return clean;
@@ -643,7 +650,10 @@
       return +Math.min(100.00, Math.max(1.05, raw)).toFixed(2);
     }
 
-    function updateBalanceUI() {
+    function updateBalanceUI(newBal) {
+      if (typeof newBal === 'number' && Number.isFinite(newBal) && newBal >= 0) {
+        STATE.balance = Math.floor(newBal);
+      }
       STATE.balance = persistPoints(STATE.balance);
       balanceDisplay.textContent = formatPTS(STATE.balance);
     }
@@ -668,7 +678,6 @@
     // 5. ROUND PLAYERS (700-850) & SIDEBAR FEED
     // ==========================================
     function generateRoundPlayers() {
-      // Har round mein ~700 se 850 players ke beech random count
       const totalCount = 700 + Math.floor(Math.random() * 151);
       const dynamicNames = generateDynamicPlayerNames(totalCount);
       const betPresets = [50, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000];
@@ -716,14 +725,12 @@
         const totalPool = allEntries.reduce((sum, item) => sum + item.bet, 0);
         totalPoolText.textContent = `${formatPTS(totalPool)} PTS`;
 
-        // Real player entries ko sabse upar rakho taaki apna naam aasani se dikhe, phir cashed out, phir bet size
         allEntries.sort((a, b) => {
           if (a.isRealPlayer !== b.isRealPlayer) return a.isRealPlayer ? -1 : 1;
           if (a.cashedOut !== b.cashedOut) return a.cashedOut ? -1 : 1;
           return b.bet - a.bet;
         });
 
-        // Smooth UI rendering ke liye top 120 rows render karein (total count 700-850 hi rahega)
         const visibleRows = allEntries.slice(0, 120);
 
         sidebarFeed.innerHTML = visibleRows.map((item) => {
@@ -851,7 +858,7 @@
       });
     }
 
-    function handlePanelAction(panelIndex) {
+    async function handlePanelAction(panelIndex) {
       sound.init();
       const p = STATE.panels[panelIndex];
 
@@ -861,8 +868,20 @@
           showToast('Insufficient virtual PTS balance!', 'error');
           return;
         }
-        STATE.balance -= p.amount;
-        updateBalanceUI();
+
+        if (window.SoniWallet && typeof window.SoniWallet.bet === 'function') {
+          const res = await window.SoniWallet.bet(p.amount, { game: 'AVIATOR', panel: panelIndex + 1 });
+          if (res && typeof res.balance === 'number') {
+            updateBalanceUI(res.balance);
+          } else {
+            STATE.balance -= p.amount;
+            updateBalanceUI();
+          }
+        } else {
+          STATE.balance -= p.amount;
+          updateBalanceUI();
+        }
+
         p.status = 'QUEUED';
         p.cashedOutAt = null;
         p.winAmount = 0;
@@ -871,8 +890,19 @@
         updatePanelButtonsUI();
         renderSidebar();
       } else if (p.status === 'QUEUED') {
-        STATE.balance += p.amount;
-        updateBalanceUI();
+        if (window.SoniWallet && typeof window.SoniWallet.win === 'function') {
+          const res = await window.SoniWallet.win(p.amount, p.amount, { game: 'AVIATOR_CANCEL', panel: panelIndex + 1 });
+          if (res && typeof res.balance === 'number') {
+            updateBalanceUI(res.balance);
+          } else {
+            STATE.balance += p.amount;
+            updateBalanceUI();
+          }
+        } else {
+          STATE.balance += p.amount;
+          updateBalanceUI();
+        }
+
         p.status = 'IDLE';
         sound.playBetClick();
         showToast(`Bet cancelled (+${formatPTS(p.amount)} PTS refunded)`, 'info');
@@ -883,26 +913,42 @@
       }
     }
 
-    function executeCashout(panelIndex) {
+    async function executeCashout(panelIndex) {
       const p = STATE.panels[panelIndex];
       if (p.status !== 'ACTIVE' || STATE.phase !== 'FLYING') return;
 
       const mult = STATE.multiplier;
       const winPts = Math.floor(p.amount * mult);
+      const stake = p.amount;
 
       p.status = 'CASHED_OUT';
       p.cashedOutAt = mult;
       p.winAmount = winPts;
 
-      STATE.balance += winPts;
-      updateBalanceUI();
+      if (window.SoniWallet && typeof window.SoniWallet.win === 'function') {
+        const res = await window.SoniWallet.win(winPts, stake, {
+          game: 'AVIATOR',
+          panel: panelIndex + 1,
+          multiplier: mult
+        });
+        if (res && typeof res.balance === 'number') {
+          updateBalanceUI(res.balance);
+        } else {
+          STATE.balance += winPts;
+          updateBalanceUI();
+        }
+      } else {
+        STATE.balance += winPts;
+        updateBalanceUI();
+      }
+
       sound.playCashout();
 
       const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       STATE.myBets.unshift({
         time: nowStr,
         panel: panelIndex + 1,
-        bet: p.amount,
+        bet: stake,
         cashoutAt: mult,
         crashAt: STATE.crashPoint,
         win: winPts
@@ -952,7 +998,7 @@
       renderSidebar();
     }
 
-    function triggerCrash() {
+    async function triggerCrash() {
       STATE.phase = 'CRASHED';
       STATE.multiplier = STATE.crashPoint;
       STATE.crashTime = performance.now();
@@ -964,21 +1010,33 @@
       renderHistoryBar();
 
       const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      STATE.panels.forEach((p) => {
+      for (const p of STATE.panels) {
         if (p.status === 'ACTIVE') {
+          const lostStake = p.amount;
           STATE.myBets.unshift({
             time: nowStr,
             panel: p.id + 1,
-            bet: p.amount,
+            bet: lostStake,
             cashoutAt: null,
             crashAt: STATE.crashPoint,
             win: 0
           });
           p.status = 'IDLE';
+
+          if (window.SoniWallet && typeof window.SoniWallet.loss === 'function') {
+            const res = await window.SoniWallet.loss(lostStake, {
+              game: 'AVIATOR',
+              panel: p.id + 1,
+              crashAt: STATE.crashPoint
+            });
+            if (res && typeof res.balance === 'number') {
+              updateBalanceUI(res.balance);
+            }
+          }
         } else if (p.status === 'CASHED_OUT') {
           p.status = 'IDLE';
         }
-      });
+      }
 
       overlayWaiting.classList.add('hidden');
       overlayFlying.classList.add('hidden');
@@ -1263,15 +1321,27 @@
     window.addEventListener('resize', resizeCanvas);
 
     window.addEventListener('message', (event) => {
-      if (event.data && typeof event.data.points === 'number') {
-        STATE.balance = persistPoints(event.data.points);
-        updateBalanceUI();
+      const pts = event.data?.balance ?? event.data?.points;
+      if (event.data && typeof pts === 'number') {
+        updateBalanceUI(pts);
       }
       if (event.data && typeof event.data.user === 'string' && event.data.user.trim()) {
         STATE.playerName = event.data.user.trim().slice(0, 22);
         renderSidebar();
       }
     });
+
+    if (window.SoniWallet && typeof window.SoniWallet.subscribe === 'function') {
+      window.SoniWallet.subscribe((snap) => {
+        if (!snap) return;
+        if (snap.username && snap.username.trim()) {
+          STATE.playerName = snap.username.trim().slice(0, 22);
+        }
+        if (typeof snap.balance === 'number' && Number.isFinite(snap.balance)) {
+          updateBalanceUI(snap.balance);
+        }
+      });
+    }
 
     document.getElementById('sound-toggle').addEventListener('click', () => {
       const isOn = sound.toggle();
@@ -1339,8 +1409,14 @@
       });
     });
 
-    window.onload = function () {
+    window.onload = async function () {
       resizeCanvas();
+      if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === 'function') {
+        const w = await window.SoniWallet.refreshFromServer(STATE.playerName);
+        if (w && typeof w.balance === 'number') {
+          STATE.balance = Math.floor(w.balance);
+        }
+      }
       updateBalanceUI();
       renderHistoryBar();
       startWaitingPhase();
