@@ -11,7 +11,8 @@
     isSyncingFromServer: false,
     inFlight: null,
     settleTimer: null,
-    settledForCurrentBet: false
+    settledForCurrentBet: false,
+    lastBetAt: 0
   };
 
   const rawSetItem = Storage.prototype.setItem.bind(localStorage);
@@ -19,8 +20,9 @@
   function detectGameName() {
     const p = (window.location.pathname || '').toLowerCase();
     if (p.includes('aviator')) return 'aviator';
-    if (p.includes('diamondx')) return 'diamondx';
+    if (p.includes('diamondx') || p.includes('diamond-x') || p.includes('diamond')) return 'diamondx';
     if (p.includes('beach-roulette') || p.includes('roulette')) return 'beach-roulette';
+    if (p.includes('casino') || p.includes('live-casino')) return 'live-casino';
     if (p.includes('mines')) return 'mines';
     if (p.includes('jetx')) return 'jetx';
     return p.replace(/^\/+|\.html$/g, '') || 'game';
@@ -119,6 +121,38 @@
     }
   }
 
+  function broadcastEverywhere(bal, exp) {
+    const payload = {
+      type: 'SONI_WALLET_SYNC',
+      user: state.username,
+      username: state.username,
+      points: bal,
+      balance: bal,
+      exposure: exp,
+      openStake: state.openStake
+    };
+
+    window.dispatchEvent(new CustomEvent('soni:wallet-updated', { detail: payload }));
+
+    try {
+      window.dispatchEvent(new MessageEvent('message', { data: payload }));
+    } catch (_) {}
+
+    if (window.parent && window.parent !== window) {
+      try {
+        window.parent.postMessage(payload, '*');
+      } catch (_) {}
+    }
+
+    document.querySelectorAll('iframe').forEach((frame) => {
+      try {
+        if (frame.contentWindow) {
+          frame.contentWindow.postMessage(payload, '*');
+        }
+      } catch (_) {}
+    });
+  }
+
   function renderBalance(bal, exp) {
     const cleanBal = Math.max(0, Number(bal) || 0);
     const cleanExp = Math.max(0, Number(exp) || 0);
@@ -127,6 +161,7 @@
 
     if (state.username) {
       writeStorage(state.username, cleanBal, cleanExp);
+      setLockedBalance(state.username, cleanBal);
     }
 
     const bText = fmt(cleanBal);
@@ -157,33 +192,7 @@
       });
     });
 
-    window.dispatchEvent(
-      new CustomEvent('soni:wallet-updated', {
-        detail: {
-          username: state.username,
-          balance: cleanBal,
-          exposure: cleanExp,
-          openStake: state.openStake
-        }
-      })
-    );
-
-    if (window.parent === window) {
-      try {
-        window.dispatchEvent(
-          new MessageEvent('message', {
-            data: {
-              type: 'SONI_WALLET_SYNC',
-              user: state.username,
-              username: state.username,
-              points: cleanBal,
-              balance: cleanBal,
-              exposure: cleanExp
-            }
-          })
-        );
-      } catch (_) {}
-    }
+    broadcastEverywhere(cleanBal, cleanExp);
   }
 
   function paintInitialBalance() {
@@ -218,9 +227,9 @@
     state.username = u;
     state.openStake += stake;
     state.settledForCurrentBet = false;
+    state.lastBetAt = Date.now();
 
     const afterBetBal = Math.max(0, state.displayBalance - stake);
-    setLockedBalance(u, afterBetBal);
     renderBalance(afterBetBal, state.exposure + stake);
 
     try {
@@ -233,7 +242,6 @@
       if (data && data.success && data.wallet && typeof data.wallet.balance === 'number') {
         const srvBal = Math.max(0, Number(data.wallet.balance));
         const finalBal = Math.min(afterBetBal, srvBal);
-        setLockedBalance(u, finalBal);
         renderBalance(finalBal, Math.max(0, Number(data.wallet.exposure ?? state.exposure)));
       }
     } catch (_) {}
@@ -254,7 +262,6 @@
     const currentBal = state.displayBalance;
     const targetBal = payout > 0 ? currentBal + payout : currentBal;
 
-    setLockedBalance(u, targetBal);
     renderBalance(targetBal, 0);
 
     try {
@@ -273,10 +280,8 @@
       if (data && data.success && data.wallet && typeof data.wallet.balance === 'number') {
         const srvBal = Math.max(0, Number(data.wallet.balance));
         if (payout === 0 && srvBal > targetBal) {
-          setLockedBalance(u, targetBal);
           renderBalance(targetBal, 0);
         } else {
-          setLockedBalance(u, srvBal);
           renderBalance(srvBal, Math.max(0, Number(data.wallet.exposure ?? 0)));
         }
       }
@@ -316,7 +321,6 @@
 
           if (locked !== null) {
             if (srvBal < locked) {
-              setLockedBalance(u, srvBal);
               renderBalance(srvBal, srvExp);
             } else {
               renderBalance(locked, 0);
@@ -360,6 +364,11 @@
     if (diff < 0) {
       onBetPlaced(Math.abs(diff), detectGameName());
     } else if (diff > 0) {
+      // Prevent false win triggers when a game jumps upward right after placing a bet
+      if (state.openStake > 0 && now - state.lastBetAt < 1500) {
+        renderBalance(prevNum, state.exposure);
+        return;
+      }
       const stakeUsed = state.openStake > 0 ? Math.min(state.openStake, diff) : diff;
       onRoundSettle(stakeUsed, diff, detectGameName());
     }
