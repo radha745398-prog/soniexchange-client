@@ -3,9 +3,7 @@
     const EXP_PREFIX = 'soniexchange_exp_';
     const WALLET_CACHE_PREFIX = 'soni_wallet_state_';
     const ACTIVE_USER_KEY = 'soni_active_user';
-    const DEFAULT_API_BASE = (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin.startsWith('http'))
-        ? window.location.origin
-        : 'https://soniexchange-1.onrender.com';
+    const MAIN_WALLET_API_BASE = 'https://soniexchange-1.onrender.com';
 
     function getApiBase() {
         const custom = (typeof window !== 'undefined')
@@ -14,7 +12,7 @@
         if (typeof custom === 'string' && custom.trim()) {
             return custom.trim().replace(/\/+$/, '');
         }
-        return DEFAULT_API_BASE;
+        return MAIN_WALLET_API_BASE;
     }
 
     function cleanUsername(u) {
@@ -54,16 +52,6 @@
 
     function readStoredBalance(user) {
         const u = cleanUsername(user).toLowerCase();
-        const qPts = getQueryParam('points');
-        const qBal = getQueryParam('balance');
-        const rawParam = qPts !== null && qPts !== '' ? qPts : qBal;
-
-        if (rawParam !== null && rawParam !== '' && Number.isFinite(Number(rawParam)) && Number(rawParam) >= 0) {
-            const val = round2(rawParam);
-            try { localStorage.setItem(STORAGE_PREFIX + u, val.toFixed(2)); } catch (_) {}
-            return val;
-        }
-
         try {
             const localVal = Number(localStorage.getItem(STORAGE_PREFIX + u));
             if (Number.isFinite(localVal) && localVal >= 0) return round2(localVal);
@@ -75,19 +63,26 @@
             if (Number.isFinite(globalPts) && globalPts >= 0) return round2(globalPts);
         } catch (_) {}
 
+        const qPts = getQueryParam('points');
+        const qBal = getQueryParam('balance');
+        const rawParam = qPts !== null && qPts !== '' ? qPts : qBal;
+        if (rawParam !== null && rawParam !== '' && Number.isFinite(Number(rawParam)) && Number(rawParam) >= 0) {
+            return round2(rawParam);
+        }
+
         return 0;
     }
 
     function readStoredExposure(user) {
         const u = cleanUsername(user).toLowerCase();
-        const qExp = getQueryParam('exposure');
-        if (qExp !== null && qExp !== '' && Number.isFinite(Number(qExp)) && Number(qExp) >= 0) {
-            return round2(qExp);
-        }
         try {
             const expVal = Number(localStorage.getItem(EXP_PREFIX + u));
             if (Number.isFinite(expVal) && expVal >= 0) return round2(expVal);
         } catch (_) {}
+        const qExp = getQueryParam('exposure');
+        if (qExp !== null && qExp !== '' && Number.isFinite(Number(qExp)) && Number(qExp) >= 0) {
+            return round2(qExp);
+        }
         return 0;
     }
 
