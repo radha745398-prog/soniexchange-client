@@ -675,6 +675,11 @@
     .hist-ball.r { background: var(--red); }
     .hist-ball.b { background: var(--black); }
     .hist-ball.g { background: var(--green); }
+    .hist-ball.more-btn {
+      cursor: pointer;
+      border-color: var(--gold);
+      box-shadow: 0 0 0 1px rgba(245, 196, 81, 0.45);
+    }
 
     .bottom-spacer { flex: 1; min-height: 220px; background: var(--bg-shell); }
 
@@ -1028,6 +1033,7 @@
       let betStack = [];
       let lastBets = {};
       let historyList = [];
+      let recordedRoundIds = new Set();
 
       let currentCycleIndex = -1;
       let currentPhase = "";
@@ -1077,12 +1083,147 @@
         return `${yyyy}-${mm}-${dd}`;
       }
 
+      function getLocalHistoryStorageKey(dateStr = getLocalDateIsoStr()) {
+        return `soni_br_history_${dateStr}`;
+      }
+
+      function saveHistoryToLocalCache(nums, dateStr = getLocalDateIsoStr()) {
+        try {
+          const clean = (Array.isArray(nums) ? nums : [])
+            .map((n) => Number(n))
+            .filter((n) => Number.isInteger(n) && n >= 0 && n <= 36)
+            .slice(0, 14);
+          localStorage.setItem(getLocalHistoryStorageKey(dateStr), JSON.stringify(clean));
+        } catch (_) {}
+      }
+
+      function loadHistoryFromLocalCache(dateStr = getLocalDateIsoStr()) {
+        try {
+          const raw = localStorage.getItem(getLocalHistoryStorageKey(dateStr));
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) return [];
+          return parsed
+            .map((n) => Number(n))
+            .filter((n) => Number.isInteger(n) && n >= 0 && n <= 36)
+            .slice(0, 14);
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function renderHistoryUi() {
+        const winNum = historyList[0];
+        if (winNum !== undefined) {
+          const colorCode = getColor(winNum);
+          const colorLabel = colorCode === "r" ? "Red" : colorCode === "g" ? "Green" : "Black";
+          if (lastResultText) {
+            lastResultText.textContent = `Last Result: ${winNum} (${colorLabel})`;
+          }
+          if (stat2) {
+            stat2.textContent = String(winNum);
+            stat2.className = `stat-num ${colorCode}`;
+          }
+        } else {
+          if (lastResultText) lastResultText.textContent = "Last Result: --";
+          if (stat2) {
+            stat2.textContent = "--";
+            stat2.className = "stat-num g";
+          }
+        }
+
+        const prev = historyList[1];
+        if (stat1) {
+          stat1.textContent = prev !== undefined ? String(prev) : "--";
+          stat1.className = `stat-num ${prev !== undefined ? getColor(prev) : "b"}`;
+        }
+
+        if (sideHistory) {
+          sideHistory.innerHTML = "";
+          historyList.slice(0, 9).forEach((num) => {
+            const ball = document.createElement("span");
+            ball.className = `hist-ball ${getColor(num)}`;
+            ball.textContent = String(num).padStart(2, "0");
+            sideHistory.appendChild(ball);
+          });
+          const moreBall = document.createElement("button");
+          moreBall.type = "button";
+          moreBall.className = "hist-ball g more-btn";
+          moreBall.title = "View Full Roulette Results";
+          moreBall.textContent = "...";
+          moreBall.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            const d = getLocalDateIsoStr();
+            window.location.href = `/casino-results/roulette11?game=${encodeURIComponent("Beach Roulette")}&date=${encodeURIComponent(d)}`;
+          });
+          sideHistory.appendChild(moreBall);
+        }
+      }
+
+      async function hydrateHistoryFromBackend() {
+        const today = getLocalDateIsoStr();
+        const cached = loadHistoryFromLocalCache(today);
+        if (cached.length > 0 && historyList.length === 0) {
+          historyList = cached.slice(0, 14);
+          renderHistoryUi();
+        }
+
+        const endpoints = [
+          `${WALLET_API_BASE}/api/results?game=${encodeURIComponent("Beach Roulette")}&date=${encodeURIComponent(today)}`,
+          `${WALLET_API_BASE}/api/round-results?game=${encodeURIComponent("Beach Roulette")}&date=${encodeURIComponent(today)}`
+        ];
+
+        for (const url of endpoints) {
+          try {
+            const res = await fetch(url, { cache: "no-store" });
+            if (!res.ok) continue;
+            const data = await res.json();
+            const rows = Array.isArray(data?.results)
+              ? data.results
+              : Array.isArray(data?.data)
+                ? data.data
+                : [];
+            if (rows.length > 0) {
+              const parsedNums = rows
+                .map((r) => {
+                  const rid = String(r.roundId || r.round_id || "").trim();
+                  if (rid) recordedRoundIds.add(rid);
+                  const val = r.winnerNumber !== undefined ? Number(r.winnerNumber) : Number(r.winner);
+                  return Number.isFinite(val) ? Math.trunc(val) : NaN;
+                })
+                .filter((n) => Number.isInteger(n) && n >= 0 && n <= 36)
+                .slice(0, 14);
+
+              if (parsedNums.length > 0) {
+                historyList = parsedNums;
+                saveHistoryToLocalCache(historyList, today);
+                renderHistoryUi();
+                return;
+              }
+            }
+          } catch (_) {}
+        }
+      }
+
       function saveRoundResultToHistory(roundId, winnerNum, gameName = "Beach Roulette") {
+        const rid = String(roundId || "").trim();
+        const winInt = Math.trunc(Number(winnerNum));
+        if (!rid || !Number.isFinite(winInt)) return;
+        if (recordedRoundIds.has(rid)) return;
+        recordedRoundIds.add(rid);
+
+        const today = getLocalDateIsoStr();
+        historyList.unshift(winInt);
+        if (historyList.length > 14) historyList.pop();
+        saveHistoryToLocalCache(historyList, today);
+        renderHistoryUi();
+
         const payload = {
-          roundId: String(roundId),
-          winner: Number(winnerNum),
+          roundId: rid,
+          winner: winInt,
+          winnerNumber: winInt,
           game: gameName,
-          date: getLocalDateIsoStr()
+          date: today
         };
 
         fetch(`${WALLET_API_BASE}/api/results/record`, {
@@ -1432,12 +1573,7 @@
         const winNum = activeSpinWinningByCycle[cycleIdx] !== undefined
           ? activeSpinWinningByCycle[cycleIdx]
           : getWinningNumberForCycle(cycleIdx);
-        const colorCode = getColor(winNum);
-        const colorLabel = colorCode === "r" ? "Red" : colorCode === "g" ? "Green" : "Black";
         const roundIdValue = String(1001 + Math.max(0, cycleIdx));
-
-        // 24/7 persistent history logging to Firestore via backend route
-        saveRoundResultToHistory(roundIdValue, winNum, "Beach Roulette");
 
         const roundEntries = Object.entries(lockedRoundBets);
         const totalLockedStake = roundEntries.reduce((sum, [, amt]) => sum + amt, 0);
@@ -1463,35 +1599,7 @@
         }
 
         updateUI(cycleIdx);
-
-        historyList.unshift(winNum);
-        if (historyList.length > 14) historyList.pop();
-
-        if (lastResultText) {
-          lastResultText.textContent = `Last Result: ${winNum} (${colorLabel})`;
-        }
-        if (stat1) {
-          const prev = historyList[1];
-          stat1.textContent = prev !== undefined ? String(prev) : "--";
-          stat1.className = `stat-num ${prev !== undefined ? getColor(prev) : "b"}`;
-        }
-        if (stat2) {
-          stat2.textContent = String(winNum);
-          stat2.className = `stat-num ${colorCode}`;
-        }
-        if (sideHistory) {
-          sideHistory.innerHTML = "";
-          historyList.slice(0, 9).forEach((num) => {
-            const ball = document.createElement("span");
-            ball.className = `hist-ball ${getColor(num)}`;
-            ball.textContent = String(num).padStart(2, "0");
-            sideHistory.appendChild(ball);
-          });
-          const moreBall = document.createElement("span");
-          moreBall.className = "hist-ball g";
-          moreBall.textContent = "...";
-          sideHistory.appendChild(moreBall);
-        }
+        saveRoundResultToHistory(roundIdValue, winNum, "Beach Roulette");
       }
 
       function enterOpenState(cycleIdx, cycleElapsedMs, wholeSecInCycle) {
@@ -1902,6 +2010,7 @@
           lastWholeSecond = -1;
           lastDisplayedCount = -1;
           lastOutcomeRevealState = null;
+          hydrateHistoryFromBackend();
           fetchServerClock(true);
           if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === "function") {
             window.SoniWallet.refreshFromServer(username).then(() => updateUI(currentCycleIndex));
@@ -1915,6 +2024,7 @@
         lastWholeSecond = -1;
         lastDisplayedCount = -1;
         lastOutcomeRevealState = null;
+        hydrateHistoryFromBackend();
         fetchServerClock(true);
         if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === "function") {
           window.SoniWallet.refreshFromServer(username).then(() => updateUI(currentCycleIndex));
@@ -1928,6 +2038,8 @@
       }, { once: true, passive: true });
 
       buildGrid();
+      renderHistoryUi();
+      hydrateHistoryFromBackend();
       updateUI(currentCycleIndex);
       syncToGlobalClock();
       fetchServerClock(true);
