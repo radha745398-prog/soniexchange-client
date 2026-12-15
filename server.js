@@ -1443,7 +1443,160 @@ app.get('/match/:id', async (req, res) => {
     res.send(renderMatchDetailPage(user, matchData));
 });
 
+// ---------------------------------------------------------------------------
+// 24/7 BACKGROUND ROULETTE AUTO-SETTLER (ALL CYCLES / ALL DAYS)
+// ---------------------------------------------------------------------------
+const ROULETTE_OPEN_BET_MS = 19 * 1000;
+const ROULETTE_SPIN_MS = 20 * 1000;
+const ROULETTE_CYCLE_MS = ROULETTE_OPEN_BET_MS + ROULETTE_SPIN_MS;
+const ROULETTE_GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
+
+const ROULETTE_SERVER_CLIP_WINNERS = [
+    16, 3, 31, 17, 2, 27, 20, 31, 28, 17, 3, 0,
+    18, 25, 13, 10, 17, 2, 12, 15, 1, 23, 25
+];
+
+const ROUND_RESULTS_BACKUP_FILE = path.join(DATA_DIR, 'roundResults.json');
+const autoSettledCycleIds = new Set();
+let lastObservedRouletteCycle = null;
+let seededExistingRoundIds = false;
+
+function getServerDateStr(ms = Date.now()) {
+    const d = new Date(ms);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+}
+
+function getServerRouletteWinner(cycleIdx) {
+    const idx = Math.abs(Number(cycleIdx) || 0) % ROULETTE_SERVER_CLIP_WINNERS.length;
+    return ROULETTE_SERVER_CLIP_WINNERS[idx];
+}
+
+function appendLocalRoundResult(record) {
+    try {
+        if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+        let list = [];
+        if (fs.existsSync(ROUND_RESULTS_BACKUP_FILE)) {
+            const parsed = JSON.parse(fs.readFileSync(ROUND_RESULTS_BACKUP_FILE, 'utf8') || '[]');
+            if (Array.isArray(parsed)) list = parsed;
+        }
+        const filtered = list.filter((item) => item && item.id !== record.id);
+        filtered.unshift(record);
+        fs.writeFileSync(ROUND_RESULTS_BACKUP_FILE, JSON.stringify(filtered.slice(0, 5000), null, 2), 'utf8');
+    } catch (err) {
+        console.error('[ROULETTE_24X7] Local backup write error:', err.message);
+    }
+}
+
+async function seedAlreadyRecordedCycles() {
+    if (seededExistingRoundIds) return;
+    seededExistingRoundIds = true;
+
+    try {
+        if (fs.existsSync(ROUND_RESULTS_BACKUP_FILE)) {
+            const parsed = JSON.parse(fs.readFileSync(ROUND_RESULTS_BACKUP_FILE, 'utf8') || '[]');
+            if (Array.isArray(parsed)) {
+                parsed.forEach((item) => {
+                    if (item && item.roundId !== undefined && item.roundId !== null) {
+                        autoSettledCycleIds.add(String(item.roundId).trim());
+                    }
+                });
+            }
+        }
+    } catch (_) {}
+
+    if (firestoreDb && typeof firestoreDb.collection === 'function') {
+        try {
+            const today = getServerDateStr(Date.now());
+            const snap = await firestoreDb
+                .collection('roundResults')
+                .where('date', '==', today)
+                .get();
+            snap.forEach((doc) => {
+                const d = doc.data() || {};
+                if (d.roundId !== undefined && d.roundId !== null) {
+                    autoSettledCycleIds.add(String(d.roundId).trim());
+                }
+            });
+        } catch (_) {}
+    }
+}
+
+async function persistServerRouletteCycle(cycleIdx) {
+    const cleanCycle = Math.max(0, Math.trunc(Number(cycleIdx) || 0));
+    const roundId = String(cleanCycle);
+    if (autoSettledCycleIds.has(roundId)) return;
+    autoSettledCycleIds.add(roundId);
+
+    const winnerNum = getServerRouletteWinner(cleanCycle);
+    const formattedWinner = String(winnerNum).padStart(2, '0');
+    const resultDate = getServerDateStr(Date.now());
+    const docId = `${resultDate}_${roundId}`;
+    const timestamp = Date.now();
+
+    const record = {
+        id: docId,
+        roundId,
+        winner: formattedWinner,
+        winnerNumber: winnerNum,
+        game: 'Beach Roulette',
+        date: resultDate,
+        source: 'server-24x7-worker',
+        createdAt: new Date(timestamp).toISOString(),
+        timestamp
+    };
+
+    appendLocalRoundResult(record);
+
+    if (firestoreDb && typeof firestoreDb.collection === 'function') {
+        try {
+            const snap = await firestoreDb.collection('roundResults').doc(docId).get();
+            if (!snap.exists) {
+                await firestoreDb.collection('roundResults').doc(docId).set(record, { merge: true });
+            }
+        } catch (err) {
+            console.error('[ROULETTE_24X7] Firestore write error:', err.message);
+        }
+    }
+}
+
+function startBackgroundRouletteSettler() {
+    const tick = async () => {
+        try {
+            await seedAlreadyRecordedCycles();
+
+            const now = Date.now();
+            const sinceEpoch = Math.max(0, now - ROULETTE_GLOBAL_EPOCH_MS);
+            const activeCycle = Math.floor(sinceEpoch / ROULETTE_CYCLE_MS);
+
+            if (lastObservedRouletteCycle === null) {
+                lastObservedRouletteCycle = activeCycle;
+                if (activeCycle > 0) {
+                    await persistServerRouletteCycle(activeCycle - 1);
+                }
+                return;
+            }
+
+            if (activeCycle > lastObservedRouletteCycle) {
+                const startFrom = Math.max(0, lastObservedRouletteCycle);
+                for (let c = startFrom; c < activeCycle; c++) {
+                    await persistServerRouletteCycle(c);
+                }
+                lastObservedRouletteCycle = activeCycle;
+            }
+        } catch (err) {
+            console.error('[ROULETTE_24X7] Loop error:', err.message);
+        }
+    };
+
+    tick();
+    setInterval(tick, 2500);
+}
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, '0.0.0.0', () => {
     console.log(`SportBex server running on port ${PORT}`);
+    startBackgroundRouletteSettler();
 });
