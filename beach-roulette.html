@@ -1069,6 +1069,38 @@
         return Date.now() + serverTimeOffsetMs;
       }
 
+      function getLocalDateIsoStr(ms = getSyncedNowMs()) {
+        const d = new Date(ms);
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        const dd = String(d.getDate()).padStart(2, "0");
+        return `${yyyy}-${mm}-${dd}`;
+      }
+
+      function saveRoundResultToHistory(roundId, winnerNum, gameName = "Beach Roulette") {
+        const payload = {
+          roundId: String(roundId),
+          winner: Number(winnerNum),
+          game: gameName,
+          date: getLocalDateIsoStr()
+        };
+
+        fetch(`${WALLET_API_BASE}/api/results/record`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        })
+          .then((res) => res.json())
+          .then((data) => {
+            if (!data || !data.success) {
+              console.warn("[RESULT_HISTORY] Record response not ok:", data);
+            }
+          })
+          .catch((err) => {
+            console.error("[RESULT_HISTORY] Failed to save round result:", err);
+          });
+      }
+
       function applyServerClockSample(serverNowMs, rttMs = 0, options = {}) {
         if (typeof serverNowMs !== "number" || !Number.isFinite(serverNowMs)) return;
         const forceImmediate = Boolean(options && options.immediate);
@@ -1402,6 +1434,10 @@
           : getWinningNumberForCycle(cycleIdx);
         const colorCode = getColor(winNum);
         const colorLabel = colorCode === "r" ? "Red" : colorCode === "g" ? "Green" : "Black";
+        const roundIdValue = String(1001 + Math.max(0, cycleIdx));
+
+        // 24/7 persistent history logging to Firestore via backend route
+        saveRoundResultToHistory(roundIdValue, winNum, "Beach Roulette");
 
         const roundEntries = Object.entries(lockedRoundBets);
         const totalLockedStake = roundEntries.reduce((sum, [, amt]) => sum + amt, 0);
@@ -1416,12 +1452,12 @@
           if (ret > 0 && typeof window.SoniWallet.win === "function") {
             await window.SoniWallet.win(ret, totalLockedStake, {
               game: "beach-roulette",
-              roundId: String(1001 + Math.max(0, cycleIdx))
+              roundId: roundIdValue
             });
           } else if (typeof window.SoniWallet.loss === "function") {
             await window.SoniWallet.loss(totalLockedStake, {
               game: "beach-roulette",
-              roundId: String(1001 + Math.max(0, cycleIdx))
+              roundId: roundIdValue
             });
           }
         }
@@ -1445,12 +1481,16 @@
         }
         if (sideHistory) {
           sideHistory.innerHTML = "";
-          historyList.slice(0, 8).forEach((num) => {
+          historyList.slice(0, 9).forEach((num) => {
             const ball = document.createElement("span");
             ball.className = `hist-ball ${getColor(num)}`;
-            ball.textContent = String(num);
+            ball.textContent = String(num).padStart(2, "0");
             sideHistory.appendChild(ball);
           });
+          const moreBall = document.createElement("span");
+          moreBall.className = "hist-ball g";
+          moreBall.textContent = "...";
+          sideHistory.appendChild(moreBall);
         }
       }
 
