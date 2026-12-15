@@ -808,7 +808,7 @@
         <span class="game-tag">GAME</span>
         <span>PLACED BET (<span id="placedBetVal">0</span>)</span>
       </div>
-      <div class="round-id" id="roundIdText">Round ID: 1001</div>
+      <div class="round-id" id="roundIdText">Round ID: 0</div>
     </div>
 
     <div class="mode-stats-row">
@@ -1060,6 +1060,10 @@
 
       let serverTimeOffsetMs = 0;
       let hasServerTimeSample = false;
+
+      function getRoundIdForCycle(cycleIdx) {
+        return String(Math.max(0, Number(cycleIdx) || 0));
+      }
 
       function pullWalletSnapshot() {
         if (!window.SoniWallet) return;
@@ -1551,7 +1555,7 @@
         if (expVal) expVal.textContent = String(exposure);
         if (userIdText) userIdText.textContent = username;
         if (placedBetVal) placedBetVal.textContent = String(stake);
-        if (roundIdText) roundIdText.textContent = `Round ID: ${1001 + Math.max(0, cycleIdx)}`;
+        if (roundIdText) roundIdText.textContent = `Round ID: ${getRoundIdForCycle(cycleIdx)}`;
 
         document.querySelectorAll("[data-bet]").forEach((node) => {
           const old = node.querySelector(".bet-chip-badge");
@@ -1573,7 +1577,7 @@
         const winNum = activeSpinWinningByCycle[cycleIdx] !== undefined
           ? activeSpinWinningByCycle[cycleIdx]
           : getWinningNumberForCycle(cycleIdx);
-        const roundIdValue = String(1001 + Math.max(0, cycleIdx));
+        const roundIdValue = getRoundIdForCycle(cycleIdx);
 
         const roundEntries = Object.entries(lockedRoundBets);
         const totalLockedStake = roundEntries.reduce((sum, [, amt]) => sum + amt, 0);
@@ -1807,7 +1811,7 @@
         }
         const res = await window.SoniWallet.bet(selectedChip, {
           game: "beach-roulette",
-          roundId: String(1001 + Math.max(0, currentCycleIndex)),
+          roundId: getRoundIdForCycle(currentCycleIndex),
           betKey: key
         });
         if (!res || !res.ok) {
@@ -1833,7 +1837,7 @@
         if (window.SoniWallet && typeof window.SoniWallet.win === "function") {
           await window.SoniWallet.win(take, take, {
             game: "beach-roulette",
-            roundId: String(1001 + Math.max(0, currentCycleIndex))
+            roundId: getRoundIdForCycle(currentCycleIndex)
           });
         }
         updateUI(currentCycleIndex);
@@ -1850,7 +1854,7 @@
         if (window.SoniWallet && typeof window.SoniWallet.win === "function") {
           await window.SoniWallet.win(stake, stake, {
             game: "beach-roulette",
-            roundId: String(1001 + Math.max(0, currentCycleIndex))
+            roundId: getRoundIdForCycle(currentCycleIndex)
           });
         }
         updateUI(currentCycleIndex);
@@ -1872,7 +1876,7 @@
           if (window.SoniWallet && typeof window.SoniWallet.bet === "function") {
             const res = await window.SoniWallet.bet(amt, {
               game: "beach-roulette",
-              roundId: String(1001 + Math.max(0, currentCycleIndex)),
+              roundId: getRoundIdForCycle(currentCycleIndex),
               betKey: k
             });
             if (!res || !res.ok) {
