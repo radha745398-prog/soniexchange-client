@@ -22,6 +22,7 @@ const { fetchSeriesMatchesRaw, normalizeUpcomingMatchCard } = require('./service
 
 const { renderDashboardPage } = require('./clientViews/dashboardView');
 const { renderMatchDetailPage } = require('./clientViews/matchDetailView');
+const setupHistoryRoutes = require('./resultHistory/historyRoutes');
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
@@ -68,6 +69,58 @@ let firestoreFieldValue = null;
         console.log('[WALLET] Firebase Admin fallback active:', err.message);
     }
 })();
+
+// Modular Firestore instance for resultHistory module
+let historyModularDb = null;
+(function initHistoryModularFirestore() {
+    try {
+        const { initializeApp, getApps } = require('firebase/app');
+        const { getFirestore } = require('firebase/firestore');
+
+        let firebaseConfig = null;
+        if (process.env.FIREBASE_WEB_CONFIG) {
+            firebaseConfig = JSON.parse(process.env.FIREBASE_WEB_CONFIG);
+        } else if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+            const parsed = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+            if (parsed.project_id) {
+                firebaseConfig = {
+                    apiKey: process.env.FIREBASE_API_KEY || 'AIzaSyDummyKeyForServerHistory',
+                    projectId: parsed.project_id
+                };
+            }
+        } else {
+            const keyPath = path.join(__dirname, 'serviceAccountKey.json');
+            if (fs.existsSync(keyPath)) {
+                const parsed = require(keyPath);
+                if (parsed.project_id) {
+                    firebaseConfig = {
+                        apiKey: process.env.FIREBASE_API_KEY || 'AIzaSyDummyKeyForServerHistory',
+                        projectId: parsed.project_id
+                    };
+                }
+            }
+        }
+
+        if (!firebaseConfig && process.env.FIREBASE_PROJECT_ID) {
+            firebaseConfig = {
+                apiKey: process.env.FIREBASE_API_KEY || 'AIzaSyDummyKeyForServerHistory',
+                projectId: process.env.FIREBASE_PROJECT_ID
+            };
+        }
+
+        if (firebaseConfig && firebaseConfig.projectId) {
+            const modApp = getApps().length > 0
+                ? getApps()[0]
+                : initializeApp(firebaseConfig, 'historyModuleApp');
+            historyModularDb = getFirestore(modApp);
+            console.log('[RESULT_HISTORY] Modular Firestore initialized for project:', firebaseConfig.projectId);
+        }
+    } catch (err) {
+        console.log('[RESULT_HISTORY] Modular Firestore init note:', err.message);
+    }
+})();
+
+app.use('/', setupHistoryRoutes(historyModularDb));
 
 function loadLocalWallets() {
     try {
@@ -342,7 +395,7 @@ function detectMatchFormat(source) {
     if (
         /\bODI\b/.test(text) ||
         /\bONE\s*DAY\b/.test(text) ||
-        /\b50\s*OVER\b/.test(text) ||
+        /\b50\s*OVER/.test(text) ||
         /\bLIST\s*A\b/.test(text)
     ) {
         return 'ODI';
