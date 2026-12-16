@@ -35,6 +35,7 @@ app.use('/bottom-clips', express.static(path.join(__dirname, 'bottom-clips')));
 // ---------------------------------------------------------------------------
 const DATA_DIR = path.join(__dirname, 'data');
 const WALLET_FILE_PATH = path.join(DATA_DIR, 'wallets.json');
+const EXP_BLOCK_MSG = 'Aapke Exp laga hua hai, jab tak settle na ho jaaye tab tak nayi bet nahi lag sakti.';
 
 let firestoreDb = null;
 let firestoreFieldValue = null;
@@ -165,7 +166,11 @@ app.get('/api/wallet/:username', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     try {
         const wallet = await getWalletRecord(req.params.username);
-        return res.json({ success: true, wallet });
+        return res.json({
+            success: true,
+            availableMargin: roundPts(wallet.balance - wallet.exposure),
+            wallet
+        });
     } catch (err) {
         return res.status(500).json({ success: false, message: err.message });
     }
@@ -194,14 +199,16 @@ app.post('/api/wallet/sync', async (req, res) => {
             balance: nextBalance,
             exposure: nextExposure
         });
-        return res.json({ success: true, wallet });
+        return res.json({
+            success: true,
+            availableMargin: roundPts(wallet.balance - wallet.exposure),
+            wallet
+        });
     } catch (err) {
         return res.status(500).json({ success: false, message: err.message });
     }
 });
 
-// Exchange style: Bet adds to exposure while keeping total balance until settlement,
-// blocking new bets when available margin (balance - exposure) is insufficient.
 app.post('/api/wallet/bet', async (req, res) => {
     try {
         const username = String(req.body?.username || 'Client').trim() || 'Client';
@@ -215,7 +222,7 @@ app.post('/api/wallet/bet', async (req, res) => {
             return res.status(400).json({
                 success: false,
                 code: 'EXPOSURE_LIMIT_REACHED',
-                message: 'Aapke Exp laga hua hai, jab tak settle na ho jaaye tab tak nayi bet nahi lag sakti.',
+                message: EXP_BLOCK_MSG,
                 availableMargin,
                 wallet: current
             });
@@ -225,23 +232,29 @@ app.post('/api/wallet/bet', async (req, res) => {
             balance: current.balance,
             exposure: roundPts(current.exposure + amount)
         });
-        return res.json({ success: true, availableMargin: roundPts(wallet.balance - wallet.exposure), wallet });
+        return res.json({
+            success: true,
+            availableMargin: roundPts(wallet.balance - wallet.exposure),
+            wallet
+        });
     } catch (err) {
         return res.status(500).json({ success: false, message: err.message });
     }
 });
 
-// Settlement: Releases exposure and applies loss deduction or win payout to balance.
 app.post('/api/wallet/settle', async (req, res) => {
     try {
         const username = String(req.body?.username || 'Client').trim() || 'Client';
         const payout = roundPts(req.body?.payout || 0);
         const lossAmount = roundPts(req.body?.lossAmount || 0);
         const stakeReleased = roundPts(req.body?.stakeReleased || 0);
-        const releaseAll = Boolean(req.body?.releaseAll);
+        const releaseAll = Boolean(req.body?.releaseAll || req.body?.clearExposure);
         const current = await getWalletRecord(username);
 
-        const effectiveRelease = releaseAll ? current.exposure : Math.min(current.exposure, stakeReleased);
+        const effectiveRelease = releaseAll
+            ? current.exposure
+            : (stakeReleased > 0 ? Math.min(current.exposure, stakeReleased) : Math.min(current.exposure, lossAmount || payout));
+
         const nextExposure = roundPts(current.exposure - effectiveRelease);
 
         let nextBalance = current.balance;
@@ -256,30 +269,71 @@ app.post('/api/wallet/settle', async (req, res) => {
             balance: nextBalance,
             exposure: nextExposure
         });
-        return res.json({ success: true, availableMargin: roundPts(wallet.balance - wallet.exposure), wallet });
+        return res.json({
+            success: true,
+            availableMargin: roundPts(wallet.balance - wallet.exposure),
+            wallet
+        });
     } catch (err) {
         return res.status(500).json({ success: false, message: err.message });
     }
 });
 
 // ---------------------------------------------------------------------------
-// EXISTING SPORTBEX & GAME ROUTES
+// UNIVERSAL GAME & DASHBOARD WALLET INJECTION (WORKS FOR ALL GAMES)
 // ---------------------------------------------------------------------------
 function sendGameHtmlWithWallet(res, filePath) {
     fs.readFile(filePath, 'utf8', (err, html) => {
         if (err) return res.status(404).send('Game not found');
         const bridgeTag = '<script src="/soni-wallet-bridge.js"></script>';
-        if (html.includes('/soni-wallet-bridge.js')) {
-            res.setHeader('Content-Type', 'text/html; charset=utf-8');
-            res.setHeader('Cache-Control', 'no-store');
-            return res.send(html);
+        const universalGuardScript = `
+<script>
+(function () {
+  if (window.__soniUniversalWalletGuardAttached) return;
+  window.__soniUniversalWalletGuardAttached = true;
+
+  function showUniversalNotice(msg) {
+    var text = msg || (window.SoniWallet && window.SoniWallet.EXP_BLOCK_MSG) || ${JSON.stringify(EXP_BLOCK_MSG)};
+    var existing = document.getElementById('soniUniversalWalletToast');
+    if (!existing) {
+      existing = document.createElement('div');
+      existing.id = 'soniUniversalWalletToast';
+      existing.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(92%,440px);background:#fff;color:#111827;border-left:5px solid #dc2626;border-radius:6px;padding:10px 14px;box-shadow:0 12px 28px rgba(0,0,0,0.75);font-size:12px;font-weight:800;z-index:9999;display:none;align-items:center;gap:8px;font-family:system-ui,sans-serif;';
+      document.body.appendChild(existing);
+    }
+    existing.textContent = text;
+    existing.style.display = 'flex';
+    clearTimeout(existing._t);
+    existing._t = setTimeout(function () {
+      existing.style.display = 'none';
+    }, 2800);
+  }
+
+  window.addEventListener('soniwallet:change', function (ev) {
+    var d = ev && ev.detail;
+    if (!d) return;
+    if (typeof window.setExchangeUser === 'function') {
+      try {
+        window.setExchangeUser({ username: d.username, balance: d.balance, exposure: d.exposure });
+      } catch (_) {}
+    }
+  });
+
+  window.soniShowWalletNotice = showUniversalNotice;
+})();
+</script>`;
+
+        let out = String(html || '');
+        if (!out.includes('/soni-wallet-bridge.js')) {
+            out = out.includes('</head>') ? out.replace('</head>', `${bridgeTag}\n</head>`) : `${bridgeTag}\n${out}`;
         }
-        const injected = html.includes('</head>')
-            ? html.replace('</head>', `${bridgeTag}\n</head>`)
-            : `${bridgeTag}\n${html}`;
+        if (!out.includes('__soniUniversalWalletGuardAttached')) {
+            out = out.includes('</body>') ? out.replace('</body>', `${universalGuardScript}\n</body>`) : `${out}\n${universalGuardScript}`;
+        }
+
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
-        return res.send(injected);
+        return res.send(out);
     });
 }
 
@@ -1212,7 +1266,7 @@ app.get('/switch-to-client', async (req, res) => {
     const adminToken = req.query.admin_token || MASTER_ADMIN_KEY;
     const wallet = await getWalletRecord(targetUser);
     res.redirect(
-        `/dashboard?user=${encodeURIComponent(targetUser)}&points=${encodeURIComponent(wallet.balance.toFixed(2))}&admin_token=${encodeURIComponent(adminToken)}`
+        `/dashboard?user=${encodeURIComponent(targetUser)}&points=${encodeURIComponent(wallet.balance.toFixed(2))}&exposure=${encodeURIComponent(wallet.exposure.toFixed(2))}&admin_token=${encodeURIComponent(adminToken)}`
     );
 });
 
