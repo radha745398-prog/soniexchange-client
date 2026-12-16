@@ -835,7 +835,7 @@
 <body>
   <div class="top-toast" id="topToast" role="alert">
     <span class="top-toast-badge">!</span>
-    <span id="topToastText">Bet Not Confirm Check Exposure Limit And Balance.</span>
+    <span id="topToastText">Aapke Exp laga hua hai, jab tak settle na ho jaaye tab tak nayi bet nahi lag sakti.</span>
   </div>
 
   <div class="rules-modal-backdrop" id="rulesModal" role="dialog" aria-modal="true" aria-labelledby="rulesModalTitle">
@@ -1060,6 +1060,7 @@
 
       const MIN_BET_LIMIT = 25;
       const MAX_BET_LIMIT = 100000;
+      const EXP_BLOCK_MSG = "Aapke Exp laga hua hai, jab tak settle na ho jaaye tab tak nayi bet nahi lag sakti.";
 
       const OPEN_BET_SECONDS = 19;
       const SPIN_SECONDS = 20;
@@ -1209,11 +1210,17 @@
       }
 
       function getLocalDateIsoStr(ms = getSyncedNowMs()) {
-        const d = new Date(ms);
-        const yyyy = d.getFullYear();
-        const mm = String(d.getMonth() + 1).padStart(2, "0");
-        const dd = String(d.getDate()).padStart(2, "0");
-        return `${yyyy}-${mm}-${dd}`;
+        const parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Kolkata",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit"
+        }).formatToParts(new Date(ms));
+        const map = {};
+        for (const p of parts) {
+          if (p.type !== "literal") map[p.type] = p.value;
+        }
+        return `${map.year}-${map.month}-${map.day}`;
       }
 
       function getLocalHistoryStorageKey(dateStr = getLocalDateIsoStr()) {
@@ -1342,21 +1349,23 @@
         const rid = String(roundId || "").trim();
         const winInt = Math.trunc(Number(winnerNum));
         if (!rid || !Number.isFinite(winInt)) return;
-        if (recordedRoundIds.has(rid)) return;
-        recordedRoundIds.add(rid);
 
         const today = getLocalDateIsoStr();
-        historyList.unshift(winInt);
-        if (historyList.length > 14) historyList.pop();
-        saveHistoryToLocalCache(historyList, today);
-        renderHistoryUi();
+        if (!recordedRoundIds.has(rid)) {
+          recordedRoundIds.add(rid);
+          historyList.unshift(winInt);
+          if (historyList.length > 14) historyList.pop();
+          saveHistoryToLocalCache(historyList, today);
+          renderHistoryUi();
+        }
 
         const payload = {
           roundId: rid,
-          winner: winInt,
+          winner: String(winInt).padStart(2, "0"),
           winnerNumber: winInt,
           game: gameName,
-          date: today
+          date: today,
+          timestamp: Date.now()
         };
 
         fetch(`${WALLET_API_BASE}/api/results/record`, {
@@ -1604,14 +1613,14 @@
         return 0;
       }
 
-      function showToast(msg = "Bet Not Confirm Check Exposure Limit And Balance.") {
+      function showToast(msg = EXP_BLOCK_MSG) {
         if (!topToast || !topToastText) return;
         topToastText.textContent = msg;
         topToast.classList.add("show");
         if (toastTimerId) clearTimeout(toastTimerId);
         toastTimerId = setTimeout(() => {
           topToast.classList.remove("show");
-        }, 2500);
+        }, 2800);
       }
 
       function openRulesModal() {
@@ -1747,16 +1756,20 @@
 
         lockedRoundBets = {};
 
-        if (totalLockedStake > 0 && window.SoniWallet) {
-          if (ret > 0 && typeof window.SoniWallet.win === "function") {
-            await window.SoniWallet.win(ret, totalLockedStake, {
-              game: "beach-roulette",
-              roundId: roundIdValue
+        if (totalLockedStake > 0 && window.SoniWallet && typeof window.SoniWallet.settle === "function") {
+          if (ret > 0) {
+            await window.SoniWallet.settle({
+              payout: ret,
+              lossAmount: 0,
+              stakeReleased: totalLockedStake,
+              meta: { game: "beach-roulette", roundId: roundIdValue, winNum }
             });
-          } else if (typeof window.SoniWallet.loss === "function") {
-            await window.SoniWallet.loss(totalLockedStake, {
-              game: "beach-roulette",
-              roundId: roundIdValue
+          } else {
+            await window.SoniWallet.settle({
+              payout: 0,
+              lossAmount: totalLockedStake,
+              stakeReleased: totalLockedStake,
+              meta: { game: "beach-roulette", roundId: roundIdValue, winNum }
             });
           }
         }
@@ -1977,7 +1990,7 @@
         }
 
         if (!window.SoniWallet || typeof window.SoniWallet.bet !== "function") {
-          showToast();
+          showToast(EXP_BLOCK_MSG);
           return;
         }
         const res = await window.SoniWallet.bet(selectedChip, {
@@ -1987,7 +2000,7 @@
           side: betSide
         });
         if (!res || !res.ok) {
-          showToast();
+          showToast(res?.message || EXP_BLOCK_MSG);
           return;
         }
         activeBets[key] = { amount: nextAmt, side: betSide };
@@ -2008,10 +2021,12 @@
         if (cur - take <= 0) delete activeBets[last.key];
         else activeBets[last.key] = { amount: cur - take, side };
 
-        if (window.SoniWallet && typeof window.SoniWallet.win === "function") {
-          await window.SoniWallet.win(take, take, {
-            game: "beach-roulette",
-            roundId: getRoundIdForCycle(currentCycleIndex)
+        if (window.SoniWallet && typeof window.SoniWallet.settle === "function") {
+          await window.SoniWallet.settle({
+            payout: 0,
+            lossAmount: 0,
+            stakeReleased: take,
+            meta: { game: "beach-roulette", roundId: getRoundIdForCycle(currentCycleIndex), action: "undo" }
           });
         }
         updateUI(currentCycleIndex);
@@ -2025,10 +2040,12 @@
         activeBets = {};
         betStack = [];
 
-        if (window.SoniWallet && typeof window.SoniWallet.win === "function") {
-          await window.SoniWallet.win(stake, stake, {
-            game: "beach-roulette",
-            roundId: getRoundIdForCycle(currentCycleIndex)
+        if (window.SoniWallet && typeof window.SoniWallet.settle === "function") {
+          await window.SoniWallet.settle({
+            payout: 0,
+            lossAmount: 0,
+            stakeReleased: stake,
+            meta: { game: "beach-roulette", roundId: getRoundIdForCycle(currentCycleIndex), action: "clear" }
           });
         }
         updateUI(currentCycleIndex);
@@ -2045,8 +2062,9 @@
           return;
         }
         pullWalletSnapshot();
-        if (balance < needed) {
-          showToast();
+        const availableMargin = balance - exposure;
+        if (availableMargin < needed) {
+          showToast(EXP_BLOCK_MSG);
           return;
         }
         for (const k of keys) {
@@ -2062,7 +2080,7 @@
               side
             });
             if (!res || !res.ok) {
-              showToast();
+              showToast(res?.message || EXP_BLOCK_MSG);
               break;
             }
           }
