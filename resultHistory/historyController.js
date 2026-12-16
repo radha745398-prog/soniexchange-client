@@ -3,13 +3,54 @@ const path = require('path');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const RESULTS_BACKUP_FILE = path.join(DATA_DIR, 'roundResults.json');
+const IST_TIMEZONE = 'Asia/Kolkata';
 
-function getTodayDateStr() {
-    const now = new Date();
-    const yyyy = now.getFullYear();
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const dd = String(now.getDate()).padStart(2, '0');
-    return `${yyyy}-${mm}-${dd}`;
+function formatDateInTimeZone(dateObj, timeZone = IST_TIMEZONE) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+    }).formatToParts(dateObj);
+
+    const map = {};
+    for (const p of parts) {
+        if (p.type !== 'literal') map[p.type] = p.value;
+    }
+    return `${map.year}-${map.month}-${map.day}`;
+}
+
+function getTodayDateStr(dateObj = new Date()) {
+    try {
+        const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
+        if (!Number.isFinite(d.getTime())) return formatDateInTimeZone(new Date());
+        return formatDateInTimeZone(d);
+    } catch (_) {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+    }
+}
+
+function normalizeQueryDate(rawDate) {
+    const s = String(rawDate || '').trim();
+    if (!s) return getTodayDateStr();
+
+    // YYYY-MM-DD
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+
+    // DD/MM/YYYY or DD-MM-YYYY
+    const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+    if (dmy) {
+        const dd = String(dmy[1]).padStart(2, '0');
+        const mm = String(dmy[2]).padStart(2, '0');
+        const yyyy = dmy[3];
+        return `${yyyy}-${mm}-${dd}`;
+    }
+
+    return s;
 }
 
 function loadLocalResults() {
@@ -26,10 +67,38 @@ function saveLocalResult(record) {
     try {
         if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
         const existing = loadLocalResults();
-        const filtered = existing.filter((item) => item.id !== record.id);
+        const filtered = existing.filter((item) => item && item.id !== record.id);
         filtered.unshift(record);
-        fs.writeFileSync(RESULTS_BACKUP_FILE, JSON.stringify(filtered.slice(0, 5000), null, 2), 'utf8');
+        fs.writeFileSync(RESULTS_BACKUP_FILE, JSON.stringify(filtered.slice(0, 10000), null, 2), 'utf8');
     } catch (_) {}
+}
+
+function normalizeResultItem(raw, fallbackId = '') {
+    if (!raw || typeof raw !== 'object') return null;
+    const roundId = String(raw.roundId ?? raw.round_id ?? '').trim();
+    const rawWinNum = raw.winnerNumber !== undefined && raw.winnerNumber !== null
+        ? Number(raw.winnerNumber)
+        : Number(raw.winner);
+    const cleanWinnerNum = Number.isFinite(rawWinNum) ? Math.trunc(rawWinNum) : NaN;
+    const winnerStr = raw.winner !== undefined && raw.winner !== null && String(raw.winner).trim() !== ''
+        ? String(raw.winner).trim().padStart(2, '0')
+        : (Number.isFinite(cleanWinnerNum) ? String(cleanWinnerNum).padStart(2, '0') : '');
+    const game = String(raw.game || 'Beach Roulette').trim() || 'Beach Roulette';
+    const date = normalizeQueryDate(raw.date || getTodayDateStr(Number(raw.timestamp) || Date.now()));
+    const id = String(raw.id || fallbackId || `${date}_${roundId}`).trim();
+    const timestamp = Number(raw.timestamp || Date.parse(raw.createdAt || '') || 0);
+
+    if (!roundId && !id) return null;
+
+    return {
+        id,
+        roundId,
+        winner: winnerStr,
+        winnerNumber: Number.isFinite(cleanWinnerNum) ? cleanWinnerNum : winnerStr,
+        game,
+        date,
+        timestamp
+    };
 }
 
 async function recordRoundResult(req, res, db) {
@@ -37,7 +106,7 @@ async function recordRoundResult(req, res, db) {
         const { roundId, winner, game = 'Beach Roulette', date } = req.body || {};
         const cleanRoundId = String(roundId || '').trim();
         const winnerNum = Number(winner);
-        const resultDate = String(date || getTodayDateStr()).trim();
+        const resultDate = normalizeQueryDate(date);
 
         if (!cleanRoundId || !Number.isFinite(winnerNum)) {
             return res.status(400).json({ success: false, error: 'Valid roundId and winner required' });
@@ -45,7 +114,7 @@ async function recordRoundResult(req, res, db) {
 
         const cleanWinnerNum = Math.trunc(winnerNum);
         const formattedWinner = String(cleanWinnerNum).padStart(2, '0');
-        const cleanGame = String(game || 'Beach Roulette').trim();
+        const cleanGame = String(game || 'Beach Roulette').trim() || 'Beach Roulette';
         const docId = `${resultDate}_${cleanRoundId}`;
         const timestamp = Date.now();
 
@@ -79,36 +148,52 @@ async function recordRoundResult(req, res, db) {
 
 async function getRoundResults(req, res, db) {
     try {
-        const selectedDate = String(req.query.date || getTodayDateStr()).trim();
+        const selectedDate = normalizeQueryDate(req.query.date);
         const selectedGame = String(req.query.game || 'ALL').trim();
+        const searchTerm = String(req.query.q || req.query.search || req.query.roundId || '').trim().toLowerCase();
 
-        let list = [];
+        const mergedByKey = new Map();
 
+        // 1. Local results for selected date
+        loadLocalResults().forEach((d) => {
+            const norm = normalizeResultItem(d);
+            if (!norm) return;
+            const dateMatch = norm.date === selectedDate;
+            const gameMatch = selectedGame === 'ALL' || !selectedGame || norm.game === selectedGame;
+            if (dateMatch && gameMatch) {
+                mergedByKey.set(norm.id || `${norm.date}_${norm.roundId}`, norm);
+            }
+        });
+
+        // 2. Firestore results for selected date (authoritative merge)
         if (db && typeof db.collection === 'function') {
             const snap = await db.collection('roundResults').where('date', '==', selectedDate).get();
             snap.forEach((docSnap) => {
-                const d = docSnap.data() || {};
-                if (selectedGame === 'ALL' || !selectedGame || d.game === selectedGame) {
-                    list.push({
-                        id: docSnap.id,
-                        roundId: d.roundId,
-                        winner: d.winner,
-                        winnerNumber: d.winnerNumber,
-                        game: d.game,
-                        date: d.date,
-                        timestamp: Number(d.timestamp || 0)
-                    });
+                const norm = normalizeResultItem(docSnap.data() || {}, docSnap.id);
+                if (!norm) return;
+                const gameMatch = selectedGame === 'ALL' || !selectedGame || norm.game === selectedGame;
+                if (gameMatch) {
+                    mergedByKey.set(norm.id || `${norm.date}_${norm.roundId}`, norm);
                 }
-            });
-        } else {
-            list = loadLocalResults().filter((d) => {
-                const dateMatch = d.date === selectedDate;
-                const gameMatch = selectedGame === 'ALL' || !selectedGame || d.game === selectedGame;
-                return dateMatch && gameMatch;
             });
         }
 
-        list.sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
+        let list = Array.from(mergedByKey.values());
+
+        if (searchTerm) {
+            list = list.filter((item) => {
+                const rid = String(item.roundId || '').toLowerCase();
+                const win = String(item.winner || '').toLowerCase();
+                const winNum = String(item.winnerNumber ?? '').toLowerCase();
+                return rid.includes(searchTerm) || win.includes(searchTerm) || winNum.includes(searchTerm);
+            });
+        }
+
+        list.sort((a, b) => {
+            const tsDiff = Number(b.timestamp || 0) - Number(a.timestamp || 0);
+            if (tsDiff !== 0) return tsDiff;
+            return Number(b.roundId || 0) - Number(a.roundId || 0);
+        });
 
         return res.json({ success: true, date: selectedDate, results: list });
     } catch (err) {
@@ -119,6 +204,7 @@ async function getRoundResults(req, res, db) {
 
 module.exports = {
     getTodayDateStr,
+    normalizeQueryDate,
     recordRoundResult,
     getRoundResults
 };
