@@ -1060,7 +1060,8 @@
 
       const MIN_BET_LIMIT = 25;
       const MAX_BET_LIMIT = 100000;
-      const EXP_BLOCK_MSG = "Aapke Exp laga hua hai, jab tak settle na ho jaaye tab tak nayi bet nahi lag sakti.";
+      const EXP_BLOCK_MSG = (window.SoniWallet && window.SoniWallet.EXP_BLOCK_MSG)
+        || "Aapke Exp laga hua hai, jab tak settle na ho jaaye tab tak nayi bet nahi lag sakti.";
 
       const OPEN_BET_SECONDS = 19;
       const SPIN_SECONDS = 20;
