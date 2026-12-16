@@ -1999,23 +1999,41 @@
           return;
         }
 
-        if (!window.SoniWallet || typeof window.SoniWallet.bet !== "function") {
+        pullWalletSnapshot();
+        const availableMargin = Number(balance || 0) - Number(exposure || 0);
+        if (availableMargin < selectedChip) {
           showToast(EXP_BLOCK_MSG);
           return;
         }
-        const res = await window.SoniWallet.bet(selectedChip, {
+
+        // Click karte hi turant local state aur UI update (0ms delay)
+        activeBets[key] = { amount: nextAmt, side: betSide };
+        betStack.push({ key, amt: selectedChip, side: betSide });
+        exposure = Number((Number(exposure || 0) + selectedChip).toFixed(2));
+        updateUI(currentCycleIndex);
+
+        if (!window.SoniWallet || typeof window.SoniWallet.bet !== "function") {
+          return;
+        }
+
+        window.SoniWallet.bet(selectedChip, {
           game: "beach-roulette",
           roundId: getRoundIdForCycle(currentCycleIndex),
           betKey: key,
           side: betSide
-        });
-        if (!res || !res.ok) {
-          showToast(res?.message || EXP_BLOCK_MSG);
-          return;
-        }
-        activeBets[key] = { amount: nextAmt, side: betSide };
-        betStack.push({ key, amt: selectedChip, side: betSide });
-        updateUI(currentCycleIndex);
+        }).then((res) => {
+          if (!res || !res.ok) {
+            const curAfter = Number(activeBets[key]?.amount ?? 0) || 0;
+            const rolledAmt = Math.max(0, curAfter - selectedChip);
+            if (rolledAmt <= 0) delete activeBets[key];
+            else activeBets[key] = { amount: rolledAmt, side: betSide };
+            exposure = Math.max(0, Number((Number(exposure || 0) - selectedChip).toFixed(2)));
+            updateUI(currentCycleIndex);
+            showToast(res?.message || EXP_BLOCK_MSG);
+          } else {
+            updateUI(currentCycleIndex);
+          }
+        }).catch(() => {});
       }
 
       async function undoBet() {
@@ -2031,16 +2049,18 @@
         if (cur - take <= 0) delete activeBets[last.key];
         else activeBets[last.key] = { amount: cur - take, side };
 
+        exposure = Math.max(0, Number((Number(exposure || 0) - take).toFixed(2)));
+        updateUI(currentCycleIndex);
+
         if (window.SoniWallet && typeof window.SoniWallet.settle === "function") {
-          await window.SoniWallet.settle({
+          window.SoniWallet.settle({
             payout: 0,
             lossAmount: 0,
             stakeReleased: take,
             releaseAll: false,
             meta: { game: "beach-roulette", roundId: getRoundIdForCycle(currentCycleIndex), action: "undo" }
-          });
+          }).then(() => updateUI(currentCycleIndex)).catch(() => {});
         }
-        updateUI(currentCycleIndex);
       }
 
       async function clearBets() {
@@ -2050,17 +2070,18 @@
 
         activeBets = {};
         betStack = [];
+        exposure = Math.max(0, Number((Number(exposure || 0) - stake).toFixed(2)));
+        updateUI(currentCycleIndex);
 
         if (window.SoniWallet && typeof window.SoniWallet.settle === "function") {
-          await window.SoniWallet.settle({
+          window.SoniWallet.settle({
             payout: 0,
             lossAmount: 0,
             stakeReleased: stake,
             releaseAll: true,
             meta: { game: "beach-roulette", roundId: getRoundIdForCycle(currentCycleIndex), action: "clear" }
-          });
+          }).then(() => updateUI(currentCycleIndex)).catch(() => {});
         }
-        updateUI(currentCycleIndex);
       }
 
       async function rebet() {
@@ -2084,22 +2105,26 @@
           const amt = Number(item?.amount ?? item) || 0;
           const side = item?.side || betSide;
           if (amt <= 0) continue;
-          if (window.SoniWallet && typeof window.SoniWallet.bet === "function") {
-            const res = await window.SoniWallet.bet(amt, {
+          activeBets[k] = { amount: amt, side };
+          betStack.push({ key: k, amt, side });
+          exposure = Number((Number(exposure || 0) + amt).toFixed(2));
+        }
+        updateUI(currentCycleIndex);
+
+        if (window.SoniWallet && typeof window.SoniWallet.bet === "function") {
+          for (const k of keys) {
+            const item = lastBets[k];
+            const amt = Number(item?.amount ?? item) || 0;
+            const side = item?.side || betSide;
+            if (amt <= 0) continue;
+            window.SoniWallet.bet(amt, {
               game: "beach-roulette",
               roundId: getRoundIdForCycle(currentCycleIndex),
               betKey: k,
               side
-            });
-            if (!res || !res.ok) {
-              showToast(res?.message || EXP_BLOCK_MSG);
-              break;
-            }
+            }).then(() => updateUI(currentCycleIndex)).catch(() => {});
           }
-          activeBets[k] = { amount: amt, side };
-          betStack.push({ key: k, amt, side });
         }
-        updateUI(currentCycleIndex);
       }
 
       if (window.SoniWallet && typeof window.SoniWallet.subscribe === "function") {
