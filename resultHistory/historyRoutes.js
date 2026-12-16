@@ -26,21 +26,22 @@ function setupHistoryRoutes(db) {
                     <div class="text-[11px]">User: <strong>${loggedInUser}</strong></div>
                 </div>
 
-                <div class="bg-[#2c9d78] text-white px-4 py-2 font-bold text-xs">
-                    Casino Results
+                <div class="bg-[#2c9d78] text-white px-4 py-2 font-bold text-xs flex justify-between items-center">
+                    <span>Casino Results</span>
+                    <span id="liveStatusPill" class="text-[10px] bg-black/25 px-2 py-0.5 rounded">LIVE SYNC: ON</span>
                 </div>
 
                 <main class="max-w-3xl mx-auto p-3 space-y-3">
                     <div class="bg-white p-3 rounded shadow-xs border space-y-2.5">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <input type="date" id="resultDateInput" value="${todayIso}" class="border border-gray-300 rounded p-2 text-xs bg-white text-gray-800">
-                            <select id="resultGameSelect" class="border border-gray-300 rounded p-2 text-xs bg-white text-gray-800">
+                            <input type="date" id="resultDateInput" value="${todayIso}" onchange="loadResults(1, true)" class="border border-gray-300 rounded p-2 text-xs bg-white text-gray-800">
+                            <select id="resultGameSelect" onchange="loadResults(1, true)" class="border border-gray-300 rounded p-2 text-xs bg-white text-gray-800">
                                 <option value="ALL">All Roulette Games</option>
                                 <option value="Beach Roulette" selected>Beach Roulette</option>
                                 <option value="Golden Roulette">Golden Roulette</option>
                             </select>
                         </div>
-                        <button type="button" onclick="loadResults(1)" class="w-full bg-[#36546c] hover:bg-[#273e50] text-white font-bold py-2 rounded text-xs cursor-pointer">
+                        <button type="button" onclick="loadResults(1, true)" class="w-full bg-[#36546c] hover:bg-[#273e50] text-white font-bold py-2 rounded text-xs cursor-pointer">
                             Submit
                         </button>
                     </div>
@@ -97,8 +98,10 @@ function setupHistoryRoutes(db) {
                 <script>
                     const RED_NUMS = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
                     let allResults = [];
+                    let lastSignature = '';
                     let currentPage = 1;
                     let totalPages = 1;
+                    let isFetching = false;
 
                     function getWinnerBadgeHTML(rawWinner) {
                         const num = Number(rawWinner);
@@ -112,19 +115,45 @@ function setupHistoryRoutes(db) {
                         return '<span class="inline-block px-2.5 py-0.5 rounded font-bold text-white bg-gray-900">' + label + '</span>';
                     }
 
-                    async function loadResults(page = 1) {
+                    function computeSignature(rows) {
+                        if (!Array.isArray(rows) || rows.length === 0) return 'empty';
+                        return rows.length + '|' + String(rows[0].roundId || '') + '|' + String(rows[0].winnerNumber ?? rows[0].winner ?? '');
+                    }
+
+                    async function loadResults(page = null, showLoadingRow = false) {
+                        if (isFetching) return;
+                        isFetching = true;
+
                         const dateVal = document.getElementById('resultDateInput').value;
                         const gameVal = document.getElementById('resultGameSelect').value;
                         const tbody = document.getElementById('resultsTableBody');
-                        tbody.innerHTML = '<tr><td colspan="2" class="p-4 text-center text-gray-500">Loading...</td></tr>';
+
+                        if (showLoadingRow || allResults.length === 0) {
+                            tbody.innerHTML = '<tr><td colspan="2" class="p-4 text-center text-gray-500">Loading...</td></tr>';
+                        }
 
                         try {
-                            const res = await fetch('/api/results?date=' + encodeURIComponent(dateVal) + '&game=' + encodeURIComponent(gameVal));
+                            const res = await fetch(
+                                '/api/results?date=' + encodeURIComponent(dateVal) +
+                                '&game=' + encodeURIComponent(gameVal) +
+                                '&_t=' + Date.now(),
+                                { cache: 'no-store' }
+                            );
                             const data = await res.json();
-                            allResults = Array.isArray(data.results) ? data.results : [];
-                            renderTable(page);
+                            const nextRows = Array.isArray(data.results) ? data.results : [];
+                            const nextSig = computeSignature(nextRows);
+
+                            if (nextSig !== lastSignature || showLoadingRow || page !== null) {
+                                lastSignature = nextSig;
+                                allResults = nextRows;
+                                renderTable(page !== null ? page : currentPage);
+                            }
                         } catch (err) {
-                            tbody.innerHTML = '<tr><td colspan="2" class="p-4 text-center text-red-600">Failed to load history</td></tr>';
+                            if (allResults.length === 0) {
+                                tbody.innerHTML = '<tr><td colspan="2" class="p-4 text-center text-red-600">Failed to load history</td></tr>';
+                            }
+                        } finally {
+                            isFetching = false;
                         }
                     }
 
@@ -176,7 +205,56 @@ function setupHistoryRoutes(db) {
                         }
                     }
 
-                    loadResults(1);
+                    function handleLiveBroadcastItem(payload) {
+                        if (!payload) return;
+                        const rid = String(payload.roundId || '').trim();
+                        if (!rid) return;
+                        const exists = allResults.some(r => String(r.roundId) === rid);
+                        if (!exists) {
+                            allResults.unshift({
+                                roundId: rid,
+                                winner: String(payload.winner ?? '').padStart(2, '0'),
+                                winnerNumber: payload.winnerNumber ?? payload.winner,
+                                game: payload.game || 'Beach Roulette',
+                                date: payload.date || '',
+                                timestamp: payload.timestamp || Date.now()
+                            });
+                            lastSignature = computeSignature(allResults);
+                            renderTable(1);
+                        }
+                        loadResults(null, false);
+                    }
+
+                    if (typeof BroadcastChannel !== 'undefined') {
+                        const ch = new BroadcastChannel('soni_br_live_results');
+                        ch.onmessage = (ev) => {
+                            if (ev && ev.data && ev.data.type === 'NEW_WINNER') {
+                                handleLiveBroadcastItem(ev.data.payload);
+                            }
+                        };
+                    }
+
+                    window.addEventListener('storage', (ev) => {
+                        if (ev.key === 'soni_br_live_result_event' && ev.newValue) {
+                            try {
+                                handleLiveBroadcastItem(JSON.parse(ev.newValue));
+                            } catch (_) {}
+                        }
+                    });
+
+                    loadResults(1, true);
+
+                    setInterval(() => {
+                        if (document.visibilityState === 'visible') {
+                            loadResults(null, false);
+                        }
+                    }, 1000);
+
+                    document.addEventListener('visibilitychange', () => {
+                        if (document.visibilityState === 'visible') {
+                            loadResults(null, false);
+                        }
+                    });
                 </script>
             </body>
             </html>
