@@ -247,13 +247,28 @@
       flex-wrap: wrap;
       border-bottom: 1px solid var(--border);
     }
-    .sub-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .sub-left { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
     .game-tag {
       background: var(--panel-dark);
       color: var(--cyan);
       padding: 2px 7px;
       border-radius: 3px;
       border: 1px solid rgba(34, 211, 238, 0.3);
+    }
+    .rules-btn {
+      background: rgba(245, 196, 81, 0.16);
+      color: var(--gold);
+      border: 1px solid rgba(245, 196, 81, 0.55);
+      border-radius: 4px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .range-tag {
+      color: #fde68a;
+      font-size: 11px;
+      font-weight: 800;
     }
     .round-id { color: #e2e8f0; font-size: clamp(10px, 1.3vw, 12px); }
 
@@ -297,11 +312,12 @@
       font-weight: 800;
       cursor: pointer;
       color: #111827;
-      transition: filter 0.15s ease;
+      transition: filter 0.15s ease, transform 0.12s ease;
     }
     .bl-btn.back { background: #72b5e8; }
     .bl-btn.lay { background: #f49ac2; }
-    .bl-btn:not(.active) { filter: brightness(0.86); }
+    .bl-btn:not(.active) { filter: brightness(0.76); }
+    .bl-btn.active { box-shadow: 0 0 0 2px #ffffff; }
 
     .betting-main {
       position: relative;
@@ -594,6 +610,7 @@
     .chip-circle.active { transform: scale(1.08); border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
 
     .side-ctrl-item { display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; margin-top: 2px; }
+    .side-ctrl-item.disabled-ctrl { opacity: 0.38; pointer-events: none; }
     .side-ctrl-circle {
       width: 28px;
       height: 28px;
@@ -741,6 +758,63 @@
     }
     .copy-text { font-size: 11px; color: #94a3b8; }
 
+    .rules-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 8, 15, 0.84);
+      z-index: 1200;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .rules-modal-backdrop.open { display: flex; }
+    .rules-modal-card {
+      width: 100%;
+      max-width: 560px;
+      max-height: 84vh;
+      overflow-y: auto;
+      background: var(--panel-slate);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      border-radius: 10px;
+      padding: 14px 16px;
+      color: var(--text-light);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.85);
+    }
+    .rules-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .rules-modal-title { font-size: 15px; font-weight: 900; color: var(--gold); }
+    .rules-close-btn {
+      background: var(--panel-dark);
+      color: #fff;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .rules-section { margin-bottom: 12px; font-size: 12px; line-height: 1.48; color: #e2e8f0; }
+    .rules-section h4 { color: var(--cyan); font-size: 13px; margin-bottom: 4px; }
+    .payout-mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 6px;
+      font-size: 11px;
+    }
+    .payout-mini-table th, .payout-mini-table td {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 5px 6px;
+      text-align: left;
+    }
+    .payout-mini-table th { background: var(--panel-dark); color: var(--gold); }
+
     @media (min-width: 768px) {
       .betting-main { padding: 8px 14px 8px; gap: 10px; }
       .center-spin-overlay { width: 94%; max-width: 920px; top: 56%; }
@@ -762,6 +836,52 @@
   <div class="top-toast" id="topToast" role="alert">
     <span class="top-toast-badge">!</span>
     <span id="topToastText">Bet Not Confirm Check Exposure Limit And Balance.</span>
+  </div>
+
+  <div class="rules-modal-backdrop" id="rulesModal" role="dialog" aria-modal="true" aria-labelledby="rulesModalTitle">
+    <div class="rules-modal-card">
+      <div class="rules-modal-header">
+        <div class="rules-modal-title" id="rulesModalTitle">Beach Roulette Rules & Payouts</div>
+        <button class="rules-close-btn" id="rulesCloseBtn" type="button">✕ Close</button>
+      </div>
+      <div class="rules-section">
+        <h4>Game & Limits</h4>
+        <p>European Roulette (0–36). Betting range: <strong>25 to 1L (100,000)</strong>. Repeat works before placing the first chip in the round; Clear removes placed bets in the round.</p>
+      </div>
+      <div class="rules-section">
+        <h4>Back vs Lay Total Return Multipliers</h4>
+        <table class="payout-mini-table">
+          <thead>
+            <tr>
+              <th>Bet Type</th>
+              <th>Coverage</th>
+              <th>Back Return</th>
+              <th>Lay Return</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Straight (0–36)</td>
+              <td>1 Number</td>
+              <td><strong>36x</strong> (35:1)</td>
+              <td><strong>40x</strong> (39:1)</td>
+            </tr>
+            <tr>
+              <td>Dozen / Column</td>
+              <td>12 Numbers</td>
+              <td><strong>3x</strong> (2:1)</td>
+              <td><strong>4.25x</strong> (3.25:1)</td>
+            </tr>
+            <tr>
+              <td>Half Board</td>
+              <td>18 Numbers</td>
+              <td><strong>2x</strong> (1:1)</td>
+              <td><strong>3.1x</strong> (2.1:1)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 
   <div class="app-shell">
@@ -793,7 +913,7 @@
         <span class="plus-badge">+</span>
       </button>
       <div class="ticker-bar">
-        <div class="ticker-track">Newly Launched Matka Market In Our Exchange</div>
+        <div class="ticker-track">Newly Launched Matka Market In Our Exchange • Range: 25 to 1L • 1 Nr = 36x Return</div>
       </div>
     </div>
 
@@ -806,6 +926,8 @@
       <div class="sub-left">
         <span>BEACH ROULETTE</span>
         <span class="game-tag">GAME</span>
+        <button class="rules-btn" id="openRulesBtn" type="button">Rules</button>
+        <span class="range-tag">Range: 25 to 1L</span>
         <span>PLACED BET (<span id="placedBetVal">0</span>)</span>
       </div>
       <div class="round-id" id="roundIdText">Round ID: 0</div>
@@ -883,7 +1005,7 @@
           <div class="side-ctrl-label">Repeat</div>
         </div>
 
-        <div class="side-ctrl-item clear" id="clearBtn" role="button" tabindex="0">
+        <div class="side-ctrl-item clear disabled-ctrl" id="clearBtn" role="button" tabindex="0">
           <div class="side-ctrl-circle">🗑</div>
           <div class="side-ctrl-label">Clear</div>
         </div>
@@ -906,7 +1028,7 @@
 
     <footer class="exchange-footer">
       <div class="footer-links-bar">
-        <span>Terms and Conditions</span>
+        <span id="footerRulesLink">Terms & Rules</span>
         <span>Responsible Gaming</span>
       </div>
       <div class="support-banner">24X7 Support</div>
@@ -935,6 +1057,9 @@
         ? window.location.origin
         : "https://soniexchange-1.onrender.com";
       const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+
+      const MIN_BET_LIMIT = 25;
+      const MAX_BET_LIMIT = 100000;
 
       const OPEN_BET_SECONDS = 19;
       const SPIN_SECONDS = 20;
@@ -988,6 +1113,10 @@
 
       const topToast = document.getElementById("topToast");
       const topToastText = document.getElementById("topToastText");
+      const rulesModal = document.getElementById("rulesModal");
+      const openRulesBtn = document.getElementById("openRulesBtn");
+      const rulesCloseBtn = document.getElementById("rulesCloseBtn");
+      const footerRulesLink = document.getElementById("footerRulesLink");
       const grid3col = document.getElementById("grid3col");
       const bettingMain = document.getElementById("bettingMain");
       const centerSpinOverlay = document.getElementById("centerSpinOverlay");
@@ -1466,11 +1595,12 @@
         return false;
       }
 
-      function getBetMultiplier(betKey) {
+      function getBetMultiplier(betKey, side = betSide) {
         const key = String(betKey).toUpperCase();
-        if (/^\d+$/.test(key)) return 36;
-        if (["RED", "BLACK", "EVEN", "ODD", "LOW", "HIGH"].includes(key)) return 2;
-        if (["D1", "D2", "D3", "COL1", "COL2", "COL3"].includes(key)) return 3;
+        const isLay = String(side || "BACK").toUpperCase() === "LAY";
+        if (/^\d+$/.test(key)) return isLay ? 40 : 36;
+        if (["D1", "D2", "D3", "COL1", "COL2", "COL3"].includes(key)) return isLay ? 4.25 : 3;
+        if (["RED", "BLACK", "EVEN", "ODD", "LOW", "HIGH"].includes(key)) return isLay ? 3.1 : 2;
         return 0;
       }
 
@@ -1482,6 +1612,14 @@
         toastTimerId = setTimeout(() => {
           topToast.classList.remove("show");
         }, 2500);
+      }
+
+      function openRulesModal() {
+        if (rulesModal) rulesModal.classList.add("open");
+      }
+
+      function closeRulesModal() {
+        if (rulesModal) rulesModal.classList.remove("open");
       }
 
       function animateTile(tileEl, ch) {
@@ -1545,7 +1683,18 @@
       }
 
       function totalStake() {
-        return Object.values(activeBets).reduce((a, b) => a + b, 0);
+        return Object.values(activeBets).reduce((a, b) => a + (Number(b?.amount ?? b) || 0), 0);
+      }
+
+      function syncControlStates() {
+        const hasCurrentBets = totalStake() > 0;
+        const hasRepeatBets = Object.keys(lastBets).length > 0;
+        if (clearBtn) {
+          clearBtn.classList.toggle("disabled-ctrl", !hasCurrentBets);
+        }
+        if (rebetBtn) {
+          rebetBtn.classList.toggle("disabled-ctrl", hasCurrentBets || !hasRepeatBets);
+        }
       }
 
       function updateUI(cycleIdx) {
@@ -1556,11 +1705,13 @@
         if (userIdText) userIdText.textContent = username;
         if (placedBetVal) placedBetVal.textContent = String(stake);
         if (roundIdText) roundIdText.textContent = `Round ID: ${getRoundIdForCycle(cycleIdx)}`;
+        syncControlStates();
 
         document.querySelectorAll("[data-bet]").forEach((node) => {
           const old = node.querySelector(".bet-chip-badge");
           if (old) old.remove();
-          const amt = activeBets[node.dataset.bet] || 0;
+          const entry = activeBets[node.dataset.bet];
+          const amt = entry ? (Number(entry.amount ?? entry) || 0) : 0;
           if (amt > 0) {
             const b = document.createElement("span");
             b.className = "bet-chip-badge";
@@ -1580,10 +1731,18 @@
         const roundIdValue = getRoundIdForCycle(cycleIdx);
 
         const roundEntries = Object.entries(lockedRoundBets);
-        const totalLockedStake = roundEntries.reduce((sum, [, amt]) => sum + amt, 0);
+        const totalLockedStake = roundEntries.reduce((sum, [, entry]) => sum + (Number(entry?.amount ?? entry) || 0), 0);
         let ret = 0;
-        for (const [k, amt] of roundEntries) {
-          if (betCoversNumber(k, winNum)) ret += amt * getBetMultiplier(k);
+        for (const [k, entry] of roundEntries) {
+          const amt = Number(entry?.amount ?? entry) || 0;
+          const side = String(entry?.side || "BACK").toUpperCase();
+          if (amt <= 0) continue;
+          const covered = betCoversNumber(k, winNum);
+          if (side === "LAY") {
+            if (!covered) ret += amt * getBetMultiplier(k, "LAY");
+          } else if (covered) {
+            ret += amt * getBetMultiplier(k, "BACK");
+          }
         }
 
         lockedRoundBets = {};
@@ -1660,8 +1819,12 @@
           setOutcomeRevealActive(false, activeSpinWinningNumber, true);
 
           if (totalStake() > 0) {
-            lastBets = { ...activeBets };
-            lockedRoundBets = { ...activeBets };
+            lastBets = Object.fromEntries(
+              Object.entries(activeBets).map(([k, v]) => [k, { amount: Number(v?.amount ?? v) || 0, side: v?.side || betSide }])
+            );
+            lockedRoundBets = Object.fromEntries(
+              Object.entries(activeBets).map(([k, v]) => [k, { amount: Number(v?.amount ?? v) || 0, side: v?.side || betSide }])
+            );
           } else {
             lockedRoundBets = {};
           }
@@ -1805,6 +1968,14 @@
 
       async function placeBet(key) {
         if (currentPhase !== "OPEN") return;
+        const currentAmt = Number(activeBets[key]?.amount ?? activeBets[key] ?? 0) || 0;
+        const nextAmt = currentAmt + selectedChip;
+
+        if (selectedChip < MIN_BET_LIMIT || nextAmt > MAX_BET_LIMIT) {
+          showToast(`Bet Limit: Min ${MIN_BET_LIMIT}, Max ${MAX_BET_LIMIT} (1L).`);
+          return;
+        }
+
         if (!window.SoniWallet || typeof window.SoniWallet.bet !== "function") {
           showToast();
           return;
@@ -1812,14 +1983,15 @@
         const res = await window.SoniWallet.bet(selectedChip, {
           game: "beach-roulette",
           roundId: getRoundIdForCycle(currentCycleIndex),
-          betKey: key
+          betKey: key,
+          side: betSide
         });
         if (!res || !res.ok) {
           showToast();
           return;
         }
-        activeBets[key] = (activeBets[key] || 0) + selectedChip;
-        betStack.push({ key, amt: selectedChip });
+        activeBets[key] = { amount: nextAmt, side: betSide };
+        betStack.push({ key, amt: selectedChip, side: betSide });
         updateUI(currentCycleIndex);
       }
 
@@ -1827,12 +1999,14 @@
         if (currentPhase !== "OPEN") return;
         const last = betStack.pop();
         if (!last) return;
-        const cur = activeBets[last.key] || 0;
+        const entry = activeBets[last.key];
+        const cur = entry ? (Number(entry.amount ?? entry) || 0) : 0;
+        const side = entry?.side || last.side || betSide;
         const take = Math.min(cur, last.amt);
         if (take <= 0) return;
 
         if (cur - take <= 0) delete activeBets[last.key];
-        else activeBets[last.key] = cur - take;
+        else activeBets[last.key] = { amount: cur - take, side };
 
         if (window.SoniWallet && typeof window.SoniWallet.win === "function") {
           await window.SoniWallet.win(take, take, {
@@ -1862,30 +2036,38 @@
 
       async function rebet() {
         if (currentPhase !== "OPEN") return;
+        if (totalStake() > 0) return;
         const keys = Object.keys(lastBets);
         if (!keys.length) return;
-        const needed = Object.values(lastBets).reduce((a, b) => a + b, 0);
+        const needed = Object.values(lastBets).reduce((a, b) => a + (Number(b?.amount ?? b) || 0), 0);
+        if (needed < MIN_BET_LIMIT || needed > MAX_BET_LIMIT) {
+          showToast(`Bet Limit: Min ${MIN_BET_LIMIT}, Max ${MAX_BET_LIMIT} (1L).`);
+          return;
+        }
         pullWalletSnapshot();
-        if (balance + totalStake() < needed) {
+        if (balance < needed) {
           showToast();
           return;
         }
-        await clearBets();
         for (const k of keys) {
-          const amt = lastBets[k];
+          const item = lastBets[k];
+          const amt = Number(item?.amount ?? item) || 0;
+          const side = item?.side || betSide;
+          if (amt <= 0) continue;
           if (window.SoniWallet && typeof window.SoniWallet.bet === "function") {
             const res = await window.SoniWallet.bet(amt, {
               game: "beach-roulette",
               roundId: getRoundIdForCycle(currentCycleIndex),
-              betKey: k
+              betKey: k,
+              side
             });
             if (!res || !res.ok) {
               showToast();
               break;
             }
           }
-          activeBets[k] = amt;
-          betStack.push({ key: k, amt });
+          activeBets[k] = { amount: amt, side };
+          betStack.push({ key: k, amt, side });
         }
         updateUI(currentCycleIndex);
       }
@@ -1921,6 +2103,15 @@
           window.setExchangeUser(d);
         }
       });
+
+      if (openRulesBtn) openRulesBtn.addEventListener("click", openRulesModal);
+      if (footerRulesLink) footerRulesLink.addEventListener("click", openRulesModal);
+      if (rulesCloseBtn) rulesCloseBtn.addEventListener("click", closeRulesModal);
+      if (rulesModal) {
+        rulesModal.addEventListener("click", (ev) => {
+          if (ev.target === rulesModal) closeRulesModal();
+        });
+      }
 
       if (homeBtn) {
         homeBtn.addEventListener("click", () => {
