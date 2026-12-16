@@ -1444,12 +1444,13 @@ app.get('/match/:id', async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// 24/7 BACKGROUND ROULETTE AUTO-SETTLER (ALL CYCLES / ALL DAYS)
+// 24/7 BACKGROUND ROULETTE AUTO-SETTLER (ALL CYCLES / ALL DAYS FROM TODAY ONWARD)
 // ---------------------------------------------------------------------------
 const ROULETTE_OPEN_BET_MS = 19 * 1000;
 const ROULETTE_SPIN_MS = 20 * 1000;
 const ROULETTE_CYCLE_MS = ROULETTE_OPEN_BET_MS + ROULETTE_SPIN_MS;
 const ROULETTE_GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
+const MAX_CATCHUP_CYCLES_ON_GAP = 120;
 
 const ROULETTE_SERVER_CLIP_WINNERS = [
     16, 3, 31, 17, 2, 27, 20, 31, 28, 17, 3, 0,
@@ -1469,6 +1470,11 @@ function getServerDateStr(ms = Date.now()) {
     return `${yyyy}-${mm}-${dd}`;
 }
 
+function getCycleEndTimestampMs(cycleIdx) {
+    const cleanCycle = Math.max(0, Math.trunc(Number(cycleIdx) || 0));
+    return ROULETTE_GLOBAL_EPOCH_MS + ((cleanCycle + 1) * ROULETTE_CYCLE_MS);
+}
+
 function getServerRouletteWinner(cycleIdx) {
     const idx = Math.abs(Number(cycleIdx) || 0) % ROULETTE_SERVER_CLIP_WINNERS.length;
     return ROULETTE_SERVER_CLIP_WINNERS[idx];
@@ -1484,7 +1490,7 @@ function appendLocalRoundResult(record) {
         }
         const filtered = list.filter((item) => item && item.id !== record.id);
         filtered.unshift(record);
-        fs.writeFileSync(ROUND_RESULTS_BACKUP_FILE, JSON.stringify(filtered.slice(0, 5000), null, 2), 'utf8');
+        fs.writeFileSync(ROUND_RESULTS_BACKUP_FILE, JSON.stringify(filtered.slice(0, 10000), null, 2), 'utf8');
     } catch (err) {
         console.error('[ROULETTE_24X7] Local backup write error:', err.message);
     }
@@ -1532,9 +1538,9 @@ async function persistServerRouletteCycle(cycleIdx) {
 
     const winnerNum = getServerRouletteWinner(cleanCycle);
     const formattedWinner = String(winnerNum).padStart(2, '0');
-    const resultDate = getServerDateStr(Date.now());
+    const cycleSettledMs = getCycleEndTimestampMs(cleanCycle);
+    const resultDate = getServerDateStr(cycleSettledMs);
     const docId = `${resultDate}_${roundId}`;
-    const timestamp = Date.now();
 
     const record = {
         id: docId,
@@ -1544,8 +1550,8 @@ async function persistServerRouletteCycle(cycleIdx) {
         game: 'Beach Roulette',
         date: resultDate,
         source: 'server-24x7-worker',
-        createdAt: new Date(timestamp).toISOString(),
-        timestamp
+        createdAt: new Date(cycleSettledMs).toISOString(),
+        timestamp: cycleSettledMs
     };
 
     appendLocalRoundResult(record);
@@ -1580,7 +1586,10 @@ function startBackgroundRouletteSettler() {
             }
 
             if (activeCycle > lastObservedRouletteCycle) {
-                const startFrom = Math.max(0, lastObservedRouletteCycle);
+                const startFrom = Math.max(
+                    0,
+                    Math.max(lastObservedRouletteCycle, activeCycle - MAX_CATCHUP_CYCLES_ON_GAP)
+                );
                 for (let c = startFrom; c < activeCycle; c++) {
                     await persistServerRouletteCycle(c);
                 }
