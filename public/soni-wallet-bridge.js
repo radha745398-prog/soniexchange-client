@@ -13,6 +13,9 @@
         if (typeof custom === 'string' && custom.trim()) {
             return custom.trim().replace(/\/+$/, '');
         }
+        if (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin.startsWith('http')) {
+            return window.location.origin.replace(/\/+$/, '');
+        }
         return MAIN_WALLET_API_BASE;
     }
 
@@ -25,6 +28,11 @@
         const num = Number(n);
         if (!Number.isFinite(num)) return 0;
         return Number(Math.max(0, num).toFixed(2));
+    }
+
+    function formatPts(n) {
+        const val = round2(n);
+        return Number.isInteger(val) ? val.toLocaleString('en-IN') : val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
     function getQueryParam(name) {
@@ -108,8 +116,36 @@
         };
     }
 
+    function applyCommonDomElements(snapshot) {
+        if (typeof document === 'undefined') return;
+        const balText = formatPts(snapshot.balance);
+        const expText = formatPts(snapshot.exposure);
+
+        ['balanceVal', 'userBalance', 'walletBalance', 'pointsVal', 'userPointsVal', 'headerBalance'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = balText;
+        });
+        document.querySelectorAll('[data-wallet-balance]').forEach((el) => {
+            el.textContent = balText;
+        });
+
+        ['expVal', 'exposureVal', 'userExposureVal', 'headerExposure'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = expText;
+        });
+        document.querySelectorAll('[data-wallet-exposure]').forEach((el) => {
+            el.textContent = expText;
+        });
+
+        ['userIdText', 'headerUser', 'walletUser'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el && snapshot.username) el.textContent = snapshot.username;
+        });
+    }
+
     function notifyListeners() {
         const snapshot = getSnapshot();
+        applyCommonDomElements(snapshot);
         listeners.forEach((fn) => {
             try { fn(snapshot); } catch (_) {}
         });
@@ -239,8 +275,6 @@
         return getSnapshot();
     }
 
-    // Exchange style: Keep total balance until settlement, add stake to exposure,
-    // and block new bets when available margin (balance - exposure) is insufficient.
     async function bet(amount, meta = {}) {
         const amt = round2(amount);
         if (amt <= 0) {
@@ -273,7 +307,8 @@
             amount: amt,
             game: meta.game || 'GAME',
             roundId: meta.roundId || '',
-            betKey: meta.betKey || ''
+            betKey: meta.betKey || '',
+            side: meta.side || 'BACK'
         }, ts);
 
         if (resp && resp.success === false) {
@@ -304,7 +339,10 @@
         const ts = Date.now();
         lastMutationAt = ts;
 
-        const effectiveRelease = releaseAll ? currentExposure : Math.min(currentExposure, stakeReleased);
+        const effectiveRelease = releaseAll
+            ? currentExposure
+            : (stakeReleased > 0 ? Math.min(currentExposure, stakeReleased) : Math.min(currentExposure, lossAmount || payout));
+
         currentExposure = round2(currentExposure - effectiveRelease);
 
         if (payout > 0) {
@@ -320,7 +358,7 @@
             result: options.result || (payout > 0 ? 'WIN' : (lossAmount > 0 ? 'LOSS' : 'RELEASE')),
             payout,
             lossAmount,
-            stakeReleased,
+            stakeReleased: effectiveRelease,
             releaseAll,
             game: (options.meta && options.meta.game) || options.game || 'GAME',
             roundId: (options.meta && options.meta.roundId) || options.roundId || ''
@@ -341,11 +379,8 @@
     }
 
     async function loss(lossAmt = 0, stakeReleased = 0, meta = {}) {
-        const hasExplicitLoss = typeof lossAmt === 'number' && Number.isFinite(lossAmt) && lossAmt > 0;
-        const resolvedRelease = hasExplicitLoss
-            ? (stakeReleased > 0 ? round2(stakeReleased) : round2(lossAmt))
-            : round2(lossAmt);
-        const resolvedLoss = hasExplicitLoss ? round2(lossAmt) : round2(lossAmt);
+        const resolvedLoss = round2(lossAmt);
+        const resolvedRelease = stakeReleased > 0 ? round2(stakeReleased) : resolvedLoss;
 
         return settle({
             result: 'LOSS',
@@ -353,6 +388,17 @@
             lossAmount: resolvedLoss,
             stakeReleased: resolvedRelease,
             releaseAll: Boolean(meta.releaseAll),
+            meta
+        });
+    }
+
+    async function clearExposure(meta = {}) {
+        return settle({
+            result: 'CLEAR_EXPOSURE',
+            payout: 0,
+            lossAmount: 0,
+            stakeReleased: currentExposure,
+            releaseAll: true,
             meta
         });
     }
@@ -379,10 +425,17 @@
         refreshFromServer(currentUser);
     });
 
+    if (typeof document !== 'undefined') {
+        document.addEventListener('DOMContentLoaded', () => {
+            applyCommonDomElements(getSnapshot());
+        });
+    }
+
     saveLocalState(true);
     refreshFromServer(currentUser);
 
     window.SoniWallet = {
+        EXP_BLOCK_MSG,
         getUser: () => currentUser,
         getBalance: () => currentBalance,
         getExposure: () => currentExposure,
@@ -394,6 +447,7 @@
         settle,
         win,
         loss,
+        clearExposure,
         subscribe: (fn) => {
             listeners.add(fn);
             try {
