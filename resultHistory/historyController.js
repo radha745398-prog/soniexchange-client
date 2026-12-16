@@ -5,6 +5,8 @@ const DATA_DIR = path.join(__dirname, '..', 'data');
 const RESULTS_BACKUP_FILE = path.join(DATA_DIR, 'roundResults.json');
 const IST_TIMEZONE = 'Asia/Kolkata';
 
+let writeQueue = Promise.resolve();
+
 function formatDateInTimeZone(dateObj, timeZone = IST_TIMEZONE) {
     const parts = new Intl.DateTimeFormat('en-CA', {
         timeZone,
@@ -38,10 +40,8 @@ function normalizeQueryDate(rawDate) {
     const s = String(rawDate || '').trim();
     if (!s) return getTodayDateStr();
 
-    // YYYY-MM-DD
     if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
 
-    // DD/MM/YYYY or DD-MM-YYYY
     const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
     if (dmy) {
         const dd = String(dmy[1]).padStart(2, '0');
@@ -64,13 +64,28 @@ function loadLocalResults() {
 }
 
 function saveLocalResult(record) {
-    try {
-        if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-        const existing = loadLocalResults();
-        const filtered = existing.filter((item) => item && item.id !== record.id);
-        filtered.unshift(record);
-        fs.writeFileSync(RESULTS_BACKUP_FILE, JSON.stringify(filtered.slice(0, 10000), null, 2), 'utf8');
-    } catch (_) {}
+    writeQueue = writeQueue
+        .then(() => {
+            if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+            const existing = loadLocalResults();
+            const map = new Map();
+            for (const item of existing) {
+                const norm = normalizeResultItem(item);
+                if (norm) map.set(norm.id || `${norm.date}_${norm.roundId}`, norm);
+            }
+            const incoming = normalizeResultItem(record);
+            if (incoming) {
+                map.set(incoming.id || `${incoming.date}_${incoming.roundId}`, incoming);
+            }
+            const merged = Array.from(map.values()).sort((a, b) => {
+                const tsDiff = Number(b.timestamp || 0) - Number(a.timestamp || 0);
+                if (tsDiff !== 0) return tsDiff;
+                return Number(b.roundId || 0) - Number(a.roundId || 0);
+            });
+            fs.writeFileSync(RESULTS_BACKUP_FILE, JSON.stringify(merged.slice(0, 50000), null, 2), 'utf8');
+        })
+        .catch(() => {});
+    return writeQueue;
 }
 
 function normalizeResultItem(raw, fallbackId = '') {
@@ -84,9 +99,9 @@ function normalizeResultItem(raw, fallbackId = '') {
         ? String(raw.winner).trim().padStart(2, '0')
         : (Number.isFinite(cleanWinnerNum) ? String(cleanWinnerNum).padStart(2, '0') : '');
     const game = String(raw.game || 'Beach Roulette').trim() || 'Beach Roulette';
-    const date = normalizeQueryDate(raw.date || getTodayDateStr(Number(raw.timestamp) || Date.now()));
+    const timestamp = Number(raw.timestamp || Date.parse(raw.createdAt || '') || Date.now());
+    const date = normalizeQueryDate(raw.date || getTodayDateStr(timestamp));
     const id = String(raw.id || fallbackId || `${date}_${roundId}`).trim();
-    const timestamp = Number(raw.timestamp || Date.parse(raw.createdAt || '') || 0);
 
     if (!roundId && !id) return null;
 
@@ -129,7 +144,7 @@ async function recordRoundResult(req, res, db) {
             timestamp
         };
 
-        saveLocalResult(record);
+        await saveLocalResult(record);
 
         if (db && typeof db.collection === 'function') {
             await db.collection('roundResults').doc(docId).set(record, { merge: true });
@@ -154,7 +169,6 @@ async function getRoundResults(req, res, db) {
 
         const mergedByKey = new Map();
 
-        // 1. Local results for selected date
         loadLocalResults().forEach((d) => {
             const norm = normalizeResultItem(d);
             if (!norm) return;
@@ -165,7 +179,6 @@ async function getRoundResults(req, res, db) {
             }
         });
 
-        // 2. Firestore results for selected date (authoritative merge)
         if (db && typeof db.collection === 'function') {
             const snap = await db.collection('roundResults').where('date', '==', selectedDate).get();
             snap.forEach((docSnap) => {
@@ -205,6 +218,8 @@ async function getRoundResults(req, res, db) {
 module.exports = {
     getTodayDateStr,
     normalizeQueryDate,
+    loadLocalResults,
+    saveLocalResult,
     recordRoundResult,
     getRoundResults
 };
