@@ -1053,9 +1053,11 @@
   <script src="./roulette-clips.js"></script>
   <script>
     (function () {
-      const WALLET_API_BASE = window.location.origin && window.location.origin.startsWith("http")
-        ? window.location.origin
-        : "https://soniexchange-1.onrender.com";
+      const WALLET_API_BASE = (typeof window.SONI_WALLET_API_BASE === "string" && window.SONI_WALLET_API_BASE.trim())
+        ? window.SONI_WALLET_API_BASE.trim().replace(/\/+$/, "")
+        : (window.location.origin && window.location.origin.startsWith("http")
+          ? window.location.origin
+          : "https://soniexchange-1.onrender.com");
       const RED_SET = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 
       const MIN_BET_LIMIT = 25;
@@ -1757,21 +1759,24 @@
 
         lockedRoundBets = {};
 
-        if (totalLockedStake > 0 && window.SoniWallet && typeof window.SoniWallet.settle === "function") {
-          if (ret > 0) {
-            await window.SoniWallet.settle({
-              payout: ret,
-              lossAmount: 0,
-              stakeReleased: totalLockedStake,
-              meta: { game: "beach-roulette", roundId: roundIdValue, winNum }
-            });
-          } else {
-            await window.SoniWallet.settle({
-              payout: 0,
-              lossAmount: totalLockedStake,
-              stakeReleased: totalLockedStake,
-              meta: { game: "beach-roulette", roundId: roundIdValue, winNum }
-            });
+        pullWalletSnapshot();
+        const hasAnyExposureOrStake = totalLockedStake > 0 || exposure > 0;
+
+        if (hasAnyExposureOrStake && window.SoniWallet && typeof window.SoniWallet.settle === "function") {
+          const isWin = ret > 0;
+          const lossAmt = (!isWin && totalLockedStake > 0) ? totalLockedStake : 0;
+
+          await window.SoniWallet.settle({
+            result: isWin ? "WIN" : (lossAmt > 0 ? "LOSS" : "CLEAR_EXPOSURE"),
+            payout: isWin ? ret : 0,
+            lossAmount: lossAmt,
+            stakeReleased: totalLockedStake > 0 ? totalLockedStake : exposure,
+            releaseAll: true,
+            meta: { game: "beach-roulette", roundId: roundIdValue, winNum }
+          });
+
+          if (typeof window.SoniWallet.refreshFromServer === "function") {
+            await window.SoniWallet.refreshFromServer(username);
           }
         }
 
@@ -1878,6 +1883,10 @@
         const hideAtMs = activePopupHideAtSec * 1000;
         const showBigResult = spinElapsedMs >= showAtMs && spinElapsedMs <= hideAtMs;
         setOutcomeRevealActive(showBigResult, activeSpinWinningNumber, false);
+
+        if (spinElapsedMs >= hideAtMs && settledCycleForIndex !== cycleIdx) {
+          settleCycleResult(cycleIdx);
+        }
       }
 
       function syncToGlobalClock() {
@@ -2027,6 +2036,7 @@
             payout: 0,
             lossAmount: 0,
             stakeReleased: take,
+            releaseAll: false,
             meta: { game: "beach-roulette", roundId: getRoundIdForCycle(currentCycleIndex), action: "undo" }
           });
         }
@@ -2046,6 +2056,7 @@
             payout: 0,
             lossAmount: 0,
             stakeReleased: stake,
+            releaseAll: true,
             meta: { game: "beach-roulette", roundId: getRoundIdForCycle(currentCycleIndex), action: "clear" }
           });
         }
