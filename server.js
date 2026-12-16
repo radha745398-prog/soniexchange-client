@@ -200,6 +200,8 @@ app.post('/api/wallet/sync', async (req, res) => {
     }
 });
 
+// Exchange style: Bet adds to exposure while keeping total balance until settlement,
+// blocking new bets when available margin (balance - exposure) is insufficient.
 app.post('/api/wallet/bet', async (req, res) => {
     try {
         const username = String(req.body?.username || 'Client').trim() || 'Client';
@@ -208,39 +210,53 @@ app.post('/api/wallet/bet', async (req, res) => {
             return res.status(400).json({ success: false, message: 'Invalid bet amount' });
         }
         const current = await getWalletRecord(username);
-        if (current.balance < amount) {
-            return res.status(400).json({ success: false, message: 'Insufficient balance', wallet: current });
+        const availableMargin = roundPts(current.balance - current.exposure);
+        if (availableMargin < amount) {
+            return res.status(400).json({
+                success: false,
+                code: 'EXPOSURE_LIMIT_REACHED',
+                message: 'Aapke Exp laga hua hai, jab tak settle na ho jaaye tab tak nayi bet nahi lag sakti.',
+                availableMargin,
+                wallet: current
+            });
         }
         const wallet = await saveWalletRecord({
             username,
-            balance: roundPts(current.balance - amount),
+            balance: current.balance,
             exposure: roundPts(current.exposure + amount)
         });
-        return res.json({ success: true, wallet });
+        return res.json({ success: true, availableMargin: roundPts(wallet.balance - wallet.exposure), wallet });
     } catch (err) {
         return res.status(500).json({ success: false, message: err.message });
     }
 });
 
+// Settlement: Releases exposure and applies loss deduction or win payout to balance.
 app.post('/api/wallet/settle', async (req, res) => {
     try {
         const username = String(req.body?.username || 'Client').trim() || 'Client';
         const payout = roundPts(req.body?.payout || 0);
+        const lossAmount = roundPts(req.body?.lossAmount || 0);
         const stakeReleased = roundPts(req.body?.stakeReleased || 0);
         const releaseAll = Boolean(req.body?.releaseAll);
         const current = await getWalletRecord(username);
 
-        const nextBalance = roundPts(current.balance + payout);
-        const nextExposure = releaseAll
-            ? 0
-            : roundPts(current.exposure - stakeReleased);
+        const effectiveRelease = releaseAll ? current.exposure : Math.min(current.exposure, stakeReleased);
+        const nextExposure = roundPts(current.exposure - effectiveRelease);
+
+        let nextBalance = current.balance;
+        if (payout > 0) {
+            nextBalance = roundPts(nextBalance + payout);
+        } else if (lossAmount > 0) {
+            nextBalance = roundPts(nextBalance - lossAmount);
+        }
 
         const wallet = await saveWalletRecord({
             username,
             balance: nextBalance,
             exposure: nextExposure
         });
-        return res.json({ success: true, wallet });
+        return res.json({ success: true, availableMargin: roundPts(wallet.balance - wallet.exposure), wallet });
     } catch (err) {
         return res.status(500).json({ success: false, message: err.message });
     }
@@ -274,28 +290,40 @@ function injectDashboardWalletSync(htmlStr, username) {
 <script>
 (function () {
   var u = ${JSON.stringify(cleanU)};
-  function applyBalanceToDom(val) {
-    var num = Number(val);
-    if (!Number.isFinite(num) || num < 0) return;
-    var formatted = num.toLocaleString('en-IN');
-    var ids = ['balanceVal', 'userBalance', 'walletBalance', 'pointsVal', 'userPointsVal', 'headerBalance'];
-    ids.forEach(function (id) {
-      var el = document.getElementById(id);
-      if (el) el.textContent = formatted;
-    });
-    document.querySelectorAll('[data-wallet-balance]').forEach(function (el) {
-      el.textContent = formatted;
-    });
+  function applyWalletToDom(w) {
+    if (!w) return;
+    var bal = Number(w.balance);
+    var exp = Number(w.exposure);
+    if (Number.isFinite(bal) && bal >= 0) {
+      var formattedBal = bal.toLocaleString('en-IN');
+      ['balanceVal', 'userBalance', 'walletBalance', 'pointsVal', 'userPointsVal', 'headerBalance'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = formattedBal;
+      });
+      document.querySelectorAll('[data-wallet-balance]').forEach(function (el) {
+        el.textContent = formattedBal;
+      });
+    }
+    if (Number.isFinite(exp) && exp >= 0) {
+      var formattedExp = exp.toLocaleString('en-IN');
+      ['expVal', 'exposureVal', 'userExposureVal', 'headerExposure'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = formattedExp;
+      });
+      document.querySelectorAll('[data-wallet-exposure]').forEach(function (el) {
+        el.textContent = formattedExp;
+      });
+    }
   }
   if (window.SoniWallet && typeof window.SoniWallet.subscribe === 'function') {
     window.SoniWallet.subscribe(function (st) {
-      if (st && typeof st.balance === 'number') applyBalanceToDom(st.balance);
+      if (st) applyWalletToDom(st);
     });
   }
   function pullLive() {
     if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === 'function') {
       window.SoniWallet.refreshFromServer(u).then(function (w) {
-        if (w && typeof w.balance === 'number') applyBalanceToDom(w.balance);
+        if (w) applyWalletToDom(w);
       });
     }
   }
