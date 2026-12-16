@@ -13,9 +13,6 @@
         if (typeof custom === 'string' && custom.trim()) {
             return custom.trim().replace(/\/+$/, '');
         }
-        if (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin.startsWith('http')) {
-            return window.location.origin.replace(/\/+$/, '');
-        }
         return MAIN_WALLET_API_BASE;
     }
 
@@ -32,7 +29,9 @@
 
     function formatPts(n) {
         const val = round2(n);
-        return Number.isInteger(val) ? val.toLocaleString('en-IN') : val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return Number.isInteger(val)
+            ? val.toLocaleString('en-IN')
+            : val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
     function getQueryParam(name) {
@@ -191,10 +190,13 @@
         if (!wallet || typeof wallet !== 'object') return;
         if (mutationTimestamp && mutationTimestamp < lastMutationAt) return;
 
-        if (typeof wallet.balance === 'number' && Number.isFinite(wallet.balance)) {
+        if (wallet.balance !== undefined && wallet.balance !== null && Number.isFinite(Number(wallet.balance))) {
             currentBalance = round2(wallet.balance);
+        } else if (wallet.points !== undefined && wallet.points !== null && Number.isFinite(Number(wallet.points))) {
+            currentBalance = round2(wallet.points);
         }
-        if (typeof wallet.exposure === 'number' && Number.isFinite(wallet.exposure)) {
+
+        if (wallet.exposure !== undefined && wallet.exposure !== null && Number.isFinite(Number(wallet.exposure))) {
             currentExposure = round2(wallet.exposure);
         }
         saveLocalState(true);
@@ -222,9 +224,6 @@
     }
 
     async function refreshFromServer(targetUser) {
-        if (isMutating) {
-            return getSnapshot();
-        }
         const u = cleanUsername(targetUser || currentUser);
         const startedAt = Date.now();
         try {
@@ -235,7 +234,8 @@
             const data = await res.json();
             if (data && data.success && data.wallet) {
                 currentUser = u;
-                applyServerWallet(data.wallet, startedAt);
+                lastMutationAt = 0;
+                applyServerWallet(data.wallet, 0);
                 return data.wallet;
             }
         } catch (_) {}
