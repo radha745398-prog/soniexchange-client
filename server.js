@@ -24,6 +24,7 @@ const { fetchSeriesMatchesRaw, normalizeUpcomingMatchCard } = require('./service
 const { renderDashboardPage } = require('./clientViews/dashboardView');
 const { renderMatchDetailPage } = require('./clientViews/matchDetailView');
 const setupHistoryRoutes = require('./resultHistory/historyRoutes');
+const { getTodayDateStr, loadLocalResults, saveLocalResult } = require('./resultHistory/historyController');
 
 app.use((req, res, next) => {
     const origin = req.headers.origin;
@@ -1430,25 +1431,16 @@ const ROULETTE_OPEN_BET_MS = 19 * 1000;
 const ROULETTE_SPIN_MS = 20 * 1000;
 const ROULETTE_CYCLE_MS = ROULETTE_OPEN_BET_MS + ROULETTE_SPIN_MS;
 const ROULETTE_GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
-const MAX_CATCHUP_CYCLES_ON_GAP = 120;
+const MAX_CATCHUP_CYCLES_ON_GAP = 720;
 
 const ROULETTE_SERVER_CLIP_WINNERS = [
     16, 3, 31, 17, 2, 27, 20, 31, 28, 17, 3, 0,
     18, 25, 13, 10, 17, 2, 12, 15, 1, 23, 25
 ];
 
-const ROUND_RESULTS_BACKUP_FILE = path.join(DATA_DIR, 'roundResults.json');
 const autoSettledCycleIds = new Set();
 let lastObservedRouletteCycle = null;
 let seededExistingRoundIds = false;
-
-function getServerDateStr(ms = Date.now()) {
-    const d = new Date(ms);
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
-    return `${yyyy}-${mm}-${dd}`;
-}
 
 function getCycleEndTimestampMs(cycleIdx) {
     const cleanCycle = Math.max(0, Math.trunc(Number(cycleIdx) || 0));
@@ -1460,37 +1452,17 @@ function getServerRouletteWinner(cycleIdx) {
     return ROULETTE_SERVER_CLIP_WINNERS[idx];
 }
 
-function appendLocalRoundResult(record) {
-    try {
-        if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-        let list = [];
-        if (fs.existsSync(ROUND_RESULTS_BACKUP_FILE)) {
-            const parsed = JSON.parse(fs.readFileSync(ROUND_RESULTS_BACKUP_FILE, 'utf8') || '[]');
-            if (Array.isArray(parsed)) list = parsed;
-        }
-        const filtered = list.filter((item) => item && item.id !== record.id);
-        filtered.unshift(record);
-        fs.writeFileSync(ROUND_RESULTS_BACKUP_FILE, JSON.stringify(filtered.slice(0, 10000), null, 2), 'utf8');
-    } catch (err) {
-        console.error('[ROULETTE_24X7] Local backup write error:', err.message);
-    }
-}
-
 async function seedAlreadyRecordedCycles() {
     if (seededExistingRoundIds) return;
     seededExistingRoundIds = true;
 
     try {
-        if (fs.existsSync(ROUND_RESULTS_BACKUP_FILE)) {
-            const parsed = JSON.parse(fs.readFileSync(ROUND_RESULTS_BACKUP_FILE, 'utf8') || '[]');
-            if (Array.isArray(parsed)) {
-                parsed.forEach((item) => {
-                    if (item && item.roundId !== undefined && item.roundId !== null) {
-                        autoSettledCycleIds.add(String(item.roundId).trim());
-                    }
-                });
+        const parsed = loadLocalResults();
+        parsed.forEach((item) => {
+            if (item && item.roundId !== undefined && item.roundId !== null) {
+                autoSettledCycleIds.add(String(item.roundId).trim());
             }
-        }
+        });
     } catch (_) {}
 }
 
@@ -1503,7 +1475,7 @@ async function persistServerRouletteCycle(cycleIdx) {
     const winnerNum = getServerRouletteWinner(cleanCycle);
     const formattedWinner = String(winnerNum).padStart(2, '0');
     const cycleSettledMs = getCycleEndTimestampMs(cleanCycle);
-    const resultDate = getServerDateStr(cycleSettledMs);
+    const resultDate = getTodayDateStr(cycleSettledMs);
     const docId = `${resultDate}_${roundId}`;
 
     const record = {
@@ -1518,7 +1490,7 @@ async function persistServerRouletteCycle(cycleIdx) {
         timestamp: cycleSettledMs
     };
 
-    appendLocalRoundResult(record);
+    await saveLocalResult(record);
 }
 
 function startBackgroundRouletteSettler() {
@@ -1532,8 +1504,9 @@ function startBackgroundRouletteSettler() {
 
             if (lastObservedRouletteCycle === null) {
                 lastObservedRouletteCycle = activeCycle;
-                if (activeCycle > 0) {
-                    await persistServerRouletteCycle(activeCycle - 1);
+                const startInitial = Math.max(0, activeCycle - 60);
+                for (let c = startInitial; c < activeCycle; c++) {
+                    await persistServerRouletteCycle(c);
                 }
                 return;
             }
@@ -1554,7 +1527,7 @@ function startBackgroundRouletteSettler() {
     };
 
     tick();
-    setInterval(tick, 2500);
+    setInterval(tick, 1000);
 }
 
 const PORT = process.env.PORT || 3000;
