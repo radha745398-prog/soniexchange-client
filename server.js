@@ -1,10 +1,11 @@
-// server.js - SportBex Live Matches, Upcoming Series, Ball-by-Ball Commentary, Markets & Wallet Sync
+// server.js - SportBex Live Matches, Upcoming Series, Ball-by-Ball Commentary, Markets & Wallet Sync (Client: https://soniexchange-client.onrender.com)
 
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const app = express();
 
+const MAIN_SERVER_BASE = 'https://soniexchange-1.onrender.com';
 const { MASTER_ADMIN_KEY, CACHE_TTL } = require('./config/sportbexConfig');
 const { sbGet } = require('./services/sportbexClient');
 const { fetchSeriesListRaw } = require('./services/getSeries');
@@ -24,6 +25,22 @@ const { renderDashboardPage } = require('./clientViews/dashboardView');
 const { renderMatchDetailPage } = require('./clientViews/matchDetailView');
 const setupHistoryRoutes = require('./resultHistory/historyRoutes');
 
+app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Vary', 'Origin');
+    } else {
+        res.setHeader('Access-Control-Allow-Origin', '*');
+    }
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    if (req.method === 'OPTIONS') {
+        return res.sendStatus(204);
+    }
+    next();
+});
+
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
@@ -31,45 +48,13 @@ app.use('/roulette-clips', express.static(path.join(__dirname, 'roulette-clips')
 app.use('/bottom-clips', express.static(path.join(__dirname, 'bottom-clips')));
 
 // ---------------------------------------------------------------------------
-// FIRESTORE + FILE FALLBACK WALLET STORE (ALL USERS: ID 1 .. 1000+)
+// WALLET BRIDGE TO MAIN SERVER (https://soniexchange-1.onrender.com) + LOCAL FALLBACK
 // ---------------------------------------------------------------------------
 const DATA_DIR = path.join(__dirname, 'data');
 const WALLET_FILE_PATH = path.join(DATA_DIR, 'wallets.json');
 const EXP_BLOCK_MSG = 'Aapke Exp laga hua hai, jab tak settle na ho jaaye tab tak nayi bet nahi lag sakti.';
 
 let firestoreDb = null;
-let firestoreFieldValue = null;
-
-(function initFirebaseAdminIfAvailable() {
-    try {
-        const admin = require('firebase-admin');
-        if (admin.apps.length === 0) {
-            const keyPath = path.join(__dirname, 'serviceAccountKey.json');
-            if (process.env.FIREBASE_SERVICE_ACCOUNT) {
-                const parsed = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
-                admin.initializeApp({
-                    credential: admin.credential.cert(parsed),
-                    projectId: parsed.project_id || 'soniexchange-eedf6'
-                });
-            } else if (fs.existsSync(keyPath)) {
-                const serviceAccount = require(keyPath);
-                admin.initializeApp({
-                    credential: admin.credential.cert(serviceAccount),
-                    projectId: serviceAccount.project_id || 'soniexchange-eedf6'
-                });
-            }
-        }
-        if (admin.apps.length > 0) {
-            firestoreDb = admin.firestore();
-            firestoreFieldValue = admin.firestore.FieldValue;
-            console.log('[WALLET] Firebase Admin Firestore connected.');
-        } else {
-            console.log('[WALLET] Running with local JSON wallet store (add serviceAccountKey.json for server Firestore writes).');
-        }
-    } catch (err) {
-        console.log('[WALLET] Firebase Admin fallback active:', err.message);
-    }
-})();
 
 app.use('/', setupHistoryRoutes(firestoreDb));
 
@@ -99,35 +84,36 @@ async function getWalletRecord(username) {
     const cleanUser = String(username || 'Client').trim() || 'Client';
     const keyLow = cleanUser.toLowerCase();
     const store = loadLocalWallets();
-    let record = store[keyLow] || {
+    const fallback = store[keyLow] || {
         username: cleanUser,
         balance: 0,
         exposure: 0,
         updatedAt: Date.now()
     };
 
-    if (firestoreDb) {
-        try {
-            const snap = await firestoreDb.collection('users').doc(cleanUser).get();
-            if (snap.exists) {
-                const d = snap.data() || {};
-                const fsBal = d.balance ?? d.points ?? d.userPoints ?? record.balance;
-                const fsExp = d.exposure ?? record.exposure;
-                record = {
+    try {
+        const resp = await fetch(`${MAIN_SERVER_BASE}/api/wallet/${encodeURIComponent(cleanUser)}?t=${Date.now()}`, {
+            cache: 'no-store'
+        });
+        if (resp.ok) {
+            const data = await resp.json();
+            if (data && data.success && data.wallet) {
+                const record = {
                     username: cleanUser,
-                    balance: roundPts(fsBal),
-                    exposure: roundPts(fsExp),
+                    balance: roundPts(data.wallet.balance ?? data.wallet.points ?? fallback.balance),
+                    exposure: roundPts(data.wallet.exposure ?? fallback.exposure),
                     updatedAt: Date.now()
                 };
                 store[keyLow] = record;
                 saveLocalWallets(store);
+                return record;
             }
-        } catch (err) {
-            console.error('[WALLET FIRESTORE READ ERR]', err.message);
         }
+    } catch (err) {
+        console.error('[WALLET PROXY READ ERR]', err.message);
     }
 
-    return record;
+    return fallback;
 }
 
 async function saveWalletRecord(record) {
@@ -144,138 +130,48 @@ async function saveWalletRecord(record) {
     store[keyLow] = normalized;
     saveLocalWallets(store);
 
-    if (firestoreDb) {
-        try {
-            const payload = {
+    try {
+        await fetch(`${MAIN_SERVER_BASE}/api/wallet/sync`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                username: cleanUser,
                 balance: normalized.balance,
-                points: normalized.balance,
-                userPoints: normalized.balance,
                 exposure: normalized.exposure,
-                updatedAt: firestoreFieldValue ? firestoreFieldValue.serverTimestamp() : Date.now()
-            };
-            await firestoreDb.collection('users').doc(cleanUser).set(payload, { merge: true });
-        } catch (err) {
-            console.error('[WALLET FIRESTORE WRITE ERR]', err.message);
-        }
+                force: true
+            })
+        });
+    } catch (err) {
+        console.error('[WALLET PROXY SYNC ERR]', err.message);
     }
 
     return normalized;
 }
 
-app.get('/api/wallet/:username', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
+app.all('/api/wallet*', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+
     try {
-        const wallet = await getWalletRecord(req.params.username);
-        return res.json({
-            success: true,
-            availableMargin: roundPts(wallet.balance - wallet.exposure),
-            wallet
-        });
-    } catch (err) {
-        return res.status(500).json({ success: false, message: err.message });
-    }
-});
-
-app.post('/api/wallet/sync', async (req, res) => {
-    try {
-        const username = String(req.body?.username || 'Client').trim() || 'Client';
-        const existing = await getWalletRecord(username);
-        const force = Boolean(req.body?.force);
-
-        let nextBalance = existing.balance;
-        if (req.body?.balance !== undefined && req.body?.balance !== null) {
-            const incomingBal = roundPts(req.body.balance);
-            if (force || incomingBal > 0 || existing.balance === 0) {
-                nextBalance = incomingBal;
-            }
+        const targetUrl = `${MAIN_SERVER_BASE}${req.originalUrl}`;
+        const fetchOpts = {
+            method: req.method,
+            headers: { 'Content-Type': 'application/json' }
+        };
+        if (!['GET', 'HEAD'].includes(req.method.toUpperCase())) {
+            fetchOpts.body = JSON.stringify(req.body || {});
         }
-
-        const nextExposure = (req.body?.exposure !== undefined && req.body?.exposure !== null)
-            ? roundPts(req.body.exposure)
-            : existing.exposure;
-
-        const wallet = await saveWalletRecord({
-            username,
-            balance: nextBalance,
-            exposure: nextExposure
-        });
-        return res.json({
-            success: true,
-            availableMargin: roundPts(wallet.balance - wallet.exposure),
-            wallet
-        });
+        const upstream = await fetch(targetUrl, fetchOpts);
+        const text = await upstream.text();
+        res.status(upstream.status);
+        res.setHeader('Content-Type', upstream.headers.get('content-type') || 'application/json; charset=utf-8');
+        return res.send(text);
     } catch (err) {
-        return res.status(500).json({ success: false, message: err.message });
-    }
-});
-
-app.post('/api/wallet/bet', async (req, res) => {
-    try {
-        const username = String(req.body?.username || 'Client').trim() || 'Client';
-        const amount = roundPts(req.body?.amount);
-        if (amount <= 0) {
-            return res.status(400).json({ success: false, message: 'Invalid bet amount' });
-        }
-        const current = await getWalletRecord(username);
-        const availableMargin = roundPts(current.balance - current.exposure);
-        if (availableMargin < amount) {
-            return res.status(400).json({
-                success: false,
-                code: 'EXPOSURE_LIMIT_REACHED',
-                message: EXP_BLOCK_MSG,
-                availableMargin,
-                wallet: current
-            });
-        }
-        const wallet = await saveWalletRecord({
-            username,
-            balance: current.balance,
-            exposure: roundPts(current.exposure + amount)
+        return res.status(502).json({
+            success: false,
+            message: `Wallet proxy error: ${err.message}`
         });
-        return res.json({
-            success: true,
-            availableMargin: roundPts(wallet.balance - wallet.exposure),
-            wallet
-        });
-    } catch (err) {
-        return res.status(500).json({ success: false, message: err.message });
-    }
-});
-
-app.post('/api/wallet/settle', async (req, res) => {
-    try {
-        const username = String(req.body?.username || 'Client').trim() || 'Client';
-        const payout = roundPts(req.body?.payout || 0);
-        const lossAmount = roundPts(req.body?.lossAmount || 0);
-        const stakeReleased = roundPts(req.body?.stakeReleased || 0);
-        const releaseAll = Boolean(req.body?.releaseAll || req.body?.clearExposure);
-        const current = await getWalletRecord(username);
-
-        const effectiveRelease = releaseAll
-            ? current.exposure
-            : (stakeReleased > 0 ? Math.min(current.exposure, stakeReleased) : Math.min(current.exposure, lossAmount || payout));
-
-        const nextExposure = roundPts(current.exposure - effectiveRelease);
-
-        let nextBalance = current.balance;
-        if (payout > 0) {
-            nextBalance = roundPts(nextBalance + payout);
-        } else if (lossAmount > 0) {
-            nextBalance = roundPts(nextBalance - lossAmount);
-        }
-
-        const wallet = await saveWalletRecord({
-            username,
-            balance: nextBalance,
-            exposure: nextExposure
-        });
-        return res.json({
-            success: true,
-            availableMargin: roundPts(wallet.balance - wallet.exposure),
-            wallet
-        });
-    } catch (err) {
-        return res.status(500).json({ success: false, message: err.message });
     }
 });
 
@@ -289,6 +185,7 @@ function sendGameHtmlWithWallet(res, filePath) {
         const universalGuardScript = `
 <script>
 (function () {
+  window.SONI_WALLET_API_BASE = ${JSON.stringify(MAIN_SERVER_BASE)};
   if (window.__soniUniversalWalletGuardAttached) return;
   window.__soniUniversalWalletGuardAttached = true;
 
@@ -340,13 +237,14 @@ function sendGameHtmlWithWallet(res, filePath) {
 function injectDashboardWalletSync(htmlStr, username) {
     const cleanU = String(username || 'Client').trim() || 'Client';
     const syncScript = `
+<script>window.SONI_WALLET_API_BASE = ${JSON.stringify(MAIN_SERVER_BASE)};</script>
 <script src="/soni-wallet-bridge.js"></script>
 <script>
 (function () {
   var u = ${JSON.stringify(cleanU)};
   function applyWalletToDom(w) {
     if (!w) return;
-    var bal = Number(w.balance);
+    var bal = Number(w.balance !== undefined ? w.balance : w.points);
     var exp = Number(w.exposure);
     if (Number.isFinite(bal) && bal >= 0) {
       var formattedBal = bal.toLocaleString('en-IN');
@@ -1594,22 +1492,6 @@ async function seedAlreadyRecordedCycles() {
             }
         }
     } catch (_) {}
-
-    if (firestoreDb && typeof firestoreDb.collection === 'function') {
-        try {
-            const today = getServerDateStr(Date.now());
-            const snap = await firestoreDb
-                .collection('roundResults')
-                .where('date', '==', today)
-                .get();
-            snap.forEach((doc) => {
-                const d = doc.data() || {};
-                if (d.roundId !== undefined && d.roundId !== null) {
-                    autoSettledCycleIds.add(String(d.roundId).trim());
-                }
-            });
-        } catch (_) {}
-    }
 }
 
 async function persistServerRouletteCycle(cycleIdx) {
@@ -1631,23 +1513,12 @@ async function persistServerRouletteCycle(cycleIdx) {
         winnerNumber: winnerNum,
         game: 'Beach Roulette',
         date: resultDate,
-        source: 'server-24x7-worker',
+        source: 'client-24x7-worker',
         createdAt: new Date(cycleSettledMs).toISOString(),
         timestamp: cycleSettledMs
     };
 
     appendLocalRoundResult(record);
-
-    if (firestoreDb && typeof firestoreDb.collection === 'function') {
-        try {
-            const snap = await firestoreDb.collection('roundResults').doc(docId).get();
-            if (!snap.exists) {
-                await firestoreDb.collection('roundResults').doc(docId).set(record, { merge: true });
-            }
-        } catch (err) {
-            console.error('[ROULETTE_24X7] Firestore write error:', err.message);
-        }
-    }
 }
 
 function startBackgroundRouletteSettler() {
@@ -1688,6 +1559,6 @@ function startBackgroundRouletteSettler() {
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, '0.0.0.0', () => {
-    console.log(`SportBex server running on port ${PORT}`);
+    console.log(`Client server running on port ${PORT}`);
     startBackgroundRouletteSettler();
 });
