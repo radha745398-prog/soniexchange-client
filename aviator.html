@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>AVIATOR — Virtual Points Crash Game</title>
+  <title>Aviator — Virtual Points Crash Game</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
   <script src="/soni-wallet-bridge.js"></script>
@@ -14,9 +14,13 @@
     }
     body {
       font-family: 'Inter', sans-serif;
-      background-color: #0b0d12;
+      background-color: #090b10;
       color: #f3f4f6;
       overflow-x: hidden;
+    }
+    body.light-theme {
+      background-color: #eef2f6;
+      color: #111827;
     }
     .font-mono-num {
       font-family: 'JetBrains Mono', monospace;
@@ -32,6 +36,13 @@
     ::-webkit-scrollbar-thumb {
       background: #2a3040;
       border-radius: 9999px;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
     }
     .glow-red {
       text-shadow: 0 0 24px rgba(239, 68, 68, 0.55);
@@ -61,10 +72,35 @@
     .btn-cashout:active:not(:disabled) {
       transform: scale(0.98);
     }
+    .switch-track {
+      position: relative;
+      width: 38px;
+      height: 20px;
+      border-radius: 9999px;
+      background-color: #4b5563;
+      transition: background-color 0.2s ease;
+      flex-shrink: 0;
+    }
+    input:checked + .switch-track {
+      background-color: #22c55e;
+    }
+    .switch-thumb {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background-color: #ffffff;
+      transition: transform 0.2s ease;
+    }
+    input:checked + .switch-track .switch-thumb {
+      transform: translateX(18px);
+    }
     @keyframes pulseRing {
-      0% { transform: scale(0.95); opacity: 0.7; }
-      50% { transform: scale(1.05); opacity: 1; }
-      100% { transform: scale(0.95); opacity: 0.7; }
+      0% { transform: scale(0.96); opacity: 0.8; }
+      50% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(0.96); opacity: 0.8; }
     }
     .animate-pulse-slow {
       animation: pulseRing 2s infinite ease-in-out;
@@ -73,77 +109,300 @@
 </head>
 <body class="min-h-screen flex flex-col select-none">
 
-  <!-- Toast Notification Container -->
-  <div id="toast-container" class="fixed top-16 right-3 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+  <!-- SPLASH OVERLAY -->
+  <div id="splash-overlay" class="fixed inset-0 z-[70] bg-gradient-to-b from-[#0b0e17] via-[#0d111d] to-[#080a0f] flex flex-col items-center justify-center px-6 text-center transition-opacity duration-300">
+    <div class="w-40 h-40 rounded-full border border-rose-500/35 bg-rose-950/20 flex flex-col items-center justify-center shadow-2xl shadow-rose-900/30 animate-pulse-slow">
+      <svg class="w-16 h-16 text-rose-500 transform -rotate-12 mb-1" fill="currentColor" viewBox="0 0 24 24">
+        <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+      </svg>
+      <span class="font-black italic text-2xl tracking-tight text-rose-500 leading-none">Aviator</span>
+      <span class="text-[10px] font-extrabold tracking-[0.22em] text-amber-300 uppercase mt-1">STUDIO</span>
+    </div>
+  </div>
 
-  <!-- 1. TOP HEADER -->
-  <header class="bg-[#141720] border-b border-gray-800/80 px-2.5 sm:px-6 py-2 flex items-center justify-between gap-1.5 sticky top-0 z-40">
-    <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
-      <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-rose-600 to-red-700 flex items-center justify-center shadow-lg shadow-rose-900/40 shrink-0">
-        <svg class="w-4 h-4 sm:w-5 sm:h-5 text-white transform -rotate-12" fill="currentColor" viewBox="0 0 24 24">
-          <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
-        </svg>
+  <!-- HOW TO PLAY MODAL -->
+  <div id="how-to-play-modal" class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-5">
+    <div class="bg-[#181b22] border border-gray-700/80 rounded-2xl max-w-md w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3.5 border-b border-gray-800 flex items-center justify-between">
+        <h2 class="text-lg font-extrabold text-white">How To Play</h2>
+        <button id="close-how-to-play" type="button" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-gray-200 flex items-center justify-center font-bold">✕</button>
       </div>
-      <div class="min-w-0">
-        <div class="flex items-center gap-1 sm:gap-2 flex-wrap">
-          <span class="font-black italic tracking-wider text-base sm:text-2xl text-rose-500 leading-none">AVIATOR</span>
-          <span class="hidden md:inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 border border-gray-700">VIRTUAL PTS</span>
-          <span id="round-id-badge" class="font-mono-num text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 truncate max-w-[96px] sm:max-w-none">ROUND #0</span>
+      <div class="p-4 overflow-y-auto space-y-3.5 text-left">
+        <div class="bg-[#222630] border border-gray-700/60 rounded-xl p-3 flex items-center gap-3">
+          <div class="w-24 h-16 rounded-lg bg-[#12151d] border border-gray-700 flex flex-col items-center justify-center shrink-0 px-2">
+            <span class="text-[10px] text-gray-400 font-mono-num">50.00</span>
+            <span class="mt-1 px-2 py-1 rounded bg-emerald-600 text-[10px] font-black text-white">BET 50.00</span>
+          </div>
+          <div>
+            <div class="font-mono-num font-black text-base text-rose-400">01</div>
+            <div class="text-sm font-bold text-white">Place your bet</div>
+          </div>
         </div>
+        <div class="bg-[#222630] border border-gray-700/60 rounded-xl p-3 flex items-center gap-3">
+          <div class="w-24 h-16 rounded-lg bg-[#12151d] border border-gray-700 flex flex-col items-center justify-center shrink-0 px-2">
+            <span class="font-mono-num font-black text-base text-white">3.56x</span>
+            <span class="text-[9px] text-rose-400 font-bold uppercase tracking-wider">Rising Flight</span>
+          </div>
+          <div>
+            <div class="font-mono-num font-black text-base text-rose-400">02</div>
+            <div class="text-sm font-bold text-white">Follow the flight and rising multiplier</div>
+          </div>
+        </div>
+        <div class="bg-[#222630] border border-gray-700/60 rounded-xl p-3 flex items-center gap-3">
+          <div class="w-24 h-16 rounded-lg bg-[#12151d] border border-gray-700 flex flex-col items-center justify-center shrink-0 px-2">
+            <span class="font-mono-num font-black text-xs text-emerald-400">5.36x</span>
+            <span class="mt-1 px-2 py-1 rounded bg-amber-600 text-[10px] font-black text-white">CASH OUT</span>
+          </div>
+          <div>
+            <div class="font-mono-num font-black text-base text-rose-400">03</div>
+            <div class="text-sm font-bold text-white">Choose your moment to cash out</div>
+          </div>
+        </div>
+      </div>
+      <div class="p-4 border-t border-gray-800 flex items-center justify-between gap-3 bg-[#14171e]">
+        <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+          <input id="dont-show-again-checkbox" type="checkbox" class="w-4 h-4 rounded accent-emerald-500" />
+          <span>Don't show me again</span>
+        </label>
+        <button id="start-how-to-play-btn" type="button" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold transition">
+          Start
+        </button>
       </div>
     </div>
+  </div>
 
-    <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
-      <!-- Sound Toggle Button -->
-      <button id="sound-toggle" title="Toggle Sound Effects" class="p-2 rounded-xl bg-[#1c202c] hover:bg-[#252a3a] border border-gray-800 text-gray-300 transition flex items-center justify-center shrink-0">
-        <svg id="icon-sound-on" class="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
-        </svg>
-        <svg id="icon-sound-off" class="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
-          <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
-        </svg>
-      </button>
-
-      <!-- Exposure Badge -->
-      <div class="bg-[#1c202c] border border-gray-800 rounded-xl px-2 sm:px-3.5 py-1 flex items-center shrink-0">
-        <div class="flex flex-col text-right">
-          <span class="text-[9px] sm:text-[10px] uppercase tracking-wider text-gray-400 font-semibold leading-tight">Exp</span>
-          <span id="exposure-display" class="font-mono-num font-extrabold text-xs sm:text-base text-amber-400 leading-tight">0</span>
-        </div>
+  <!-- HELP & GAME RULES MODAL -->
+  <div id="rules-modal" class="fixed inset-0 z-[65] bg-black/80 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-5">
+    <div class="bg-[#181b22] border border-gray-700/80 rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3.5 border-b border-gray-800 flex items-center justify-between">
+        <h2 class="text-lg font-extrabold text-white">Help &amp; Game Rules</h2>
+        <button id="close-rules-modal" type="button" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-gray-200 flex items-center justify-center font-bold">✕</button>
       </div>
+      <div class="p-4 overflow-y-auto space-y-3 text-xs sm:text-sm text-gray-300">
+        <div class="space-y-2.5 pb-2 border-b border-gray-800">
+          <div class="bg-[#222630] rounded-xl p-2.5 flex items-center gap-3">
+            <span class="font-mono-num font-black text-rose-400 text-sm">01</span>
+            <span class="font-bold text-white">Place your bet</span>
+          </div>
+          <div class="bg-[#222630] rounded-xl p-2.5 flex items-center gap-3">
+            <span class="font-mono-num font-black text-rose-400 text-sm">02</span>
+            <span class="font-bold text-white">Follow the flight and rising multiplier</span>
+          </div>
+          <div class="bg-[#222630] rounded-xl p-2.5 flex items-center gap-3">
+            <span class="font-mono-num font-black text-rose-400 text-sm">03</span>
+            <span class="font-bold text-white">Choose your moment to cash out</span>
+          </div>
+        </div>
 
-      <!-- Existing Virtual Points Balance -->
-      <div class="bg-[#1c202c] border border-gray-800 rounded-xl px-2 sm:px-4 py-1 flex items-center shrink-0">
-        <div class="flex flex-col text-right">
-          <span class="text-[9px] sm:text-[10px] uppercase tracking-wider text-gray-400 font-semibold leading-tight">Balance</span>
-          <div class="flex items-baseline gap-0.5 sm:gap-1 leading-tight">
-            <span id="balance-display" class="font-mono-num font-extrabold text-xs sm:text-lg text-emerald-400">0</span>
-            <span class="text-[10px] sm:text-xs font-bold text-emerald-500/80">PTS</span>
+        <div class="text-xs font-extrabold uppercase tracking-wider text-gray-400 pt-1">More</div>
+
+        <div class="border border-gray-800 rounded-xl bg-[#1e222c] overflow-hidden">
+          <button type="button" data-acc="desc" class="rule-acc-btn w-full px-3.5 py-2.5 flex items-center justify-between font-bold text-white text-left">
+            <span>Game Description</span>
+            <span class="rule-arrow text-gray-400">⌄</span>
+          </button>
+          <div id="acc-desc" class="hidden px-3.5 pb-3 text-xs text-gray-300 leading-relaxed">
+            Aviator is a fast-paced crash game featuring a plane taking off. Players place virtual point bets before the round starts. Once the round begins, the multiplier increases from 1.00x as the plane flies away. Cash out before the plane flies away to lock in your win.
+          </div>
+        </div>
+
+        <div class="border border-gray-800 rounded-xl bg-[#1e222c] overflow-hidden">
+          <button type="button" data-acc="howto" class="rule-acc-btn w-full px-3.5 py-2.5 flex items-center justify-between font-bold text-white text-left">
+            <span>How to Play</span>
+            <span class="rule-arrow text-gray-400">⌄</span>
+          </button>
+          <div id="acc-howto" class="hidden px-3.5 pb-3 text-xs text-gray-300 leading-relaxed space-y-1.5">
+            <p>• Select your desired bet amount. Use the +/- buttons or preset chips (25, 100, 500, 1K) or enter an amount manually.</p>
+            <p>• You can place up to two independent bets in the same round.</p>
+            <p>• Cancel your bet while status shows Waiting before the round starts.</p>
+            <p>• Cash out before the plane flies away to win Bet × Multiplier.</p>
+          </div>
+        </div>
+
+        <div class="border border-gray-800 rounded-xl bg-[#1e222c] overflow-hidden">
+          <button type="button" data-acc="autoplay" class="rule-acc-btn w-full px-3.5 py-2.5 flex items-center justify-between font-bold text-white text-left">
+            <span>AutoPlay</span>
+            <span class="rule-arrow text-gray-400">⌄</span>
+          </button>
+          <div id="acc-autoplay" class="hidden px-3.5 pb-3 text-xs text-gray-300 leading-relaxed space-y-1.5">
+            <p>• Enable Autoplay to place bets automatically in each round.</p>
+            <p>• Autoplay continues until you disable it, your balance becomes insufficient, or you disconnect.</p>
+          </div>
+        </div>
+
+        <div class="border border-gray-800 rounded-xl bg-[#1e222c] overflow-hidden">
+          <button type="button" data-acc="autocash" class="rule-acc-btn w-full px-3.5 py-2.5 flex items-center justify-between font-bold text-white text-left">
+            <span>Auto Cash Out</span>
+            <span class="rule-arrow text-gray-400">⌄</span>
+          </button>
+          <div id="acc-autocash" class="hidden px-3.5 pb-3 text-xs text-gray-300 leading-relaxed space-y-1.5">
+            <p>• Enable Auto Cash Out to automatically cash out at your selected multiplier.</p>
+            <p>• If the plane flies away before the Auto Cash Out value is reached, the bet loses.</p>
+          </div>
+        </div>
+
+        <div class="border border-gray-800 rounded-xl bg-[#1e222c] overflow-hidden">
+          <button type="button" data-acc="double" class="rule-acc-btn w-full px-3.5 py-2.5 flex items-center justify-between font-bold text-white text-left">
+            <span>Double Bets</span>
+            <span class="rule-arrow text-gray-400">⌄</span>
+          </button>
+          <div id="acc-double" class="hidden px-3.5 pb-3 text-xs text-gray-300 leading-relaxed space-y-1.5">
+            <p>• Place two independent bets in the same round and cash out each separately.</p>
+          </div>
+        </div>
+
+        <div class="border border-gray-800 rounded-xl bg-[#1e222c] overflow-hidden">
+          <button type="button" data-acc="disc" class="rule-acc-btn w-full px-3.5 py-2.5 flex items-center justify-between font-bold text-white text-left">
+            <span>Disconnections &amp; Malfunctions</span>
+            <span class="rule-arrow text-gray-400">⌄</span>
+          </button>
+          <div id="acc-disc" class="hidden px-3.5 pb-3 text-xs text-gray-300 leading-relaxed space-y-1.5">
+            <p>• Disconnections before betting phase close do not accept the bet.</p>
+            <p>• System or game malfunctions void affected pays and plays.</p>
+          </div>
+        </div>
+
+        <div class="border border-gray-800 rounded-xl bg-[#1e222c] overflow-hidden">
+          <button type="button" data-acc="stats" class="rule-acc-btn w-full px-3.5 py-2.5 flex items-center justify-between font-bold text-white text-left">
+            <span>Statistics &amp; History</span>
+            <span class="rule-arrow text-gray-400">⌄</span>
+          </button>
+          <div id="acc-stats" class="hidden px-3.5 pb-3 text-xs text-gray-300 leading-relaxed space-y-1.5">
+            <p>• Total Bets: Displays total bets in the current round.</p>
+            <p>• All Bets / My Bets / Top Wins: Track active round bets, your bet history, and top multipliers.</p>
+            <p>• Total Win: Shows the amount cashed out for the round.</p>
           </div>
         </div>
       </div>
     </div>
-  </header>
+  </div>
 
-  <!-- MAIN WORKSPACE -->
-  <main class="flex-1 max-w-[1440px] w-full mx-auto p-2 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
+  <!-- SLIDE-OUT MENU DRAWER -->
+  <div id="side-menu-backdrop" class="fixed inset-0 z-50 bg-black/65 hidden justify-end">
+    <div id="side-menu-panel" class="w-72 sm:w-80 bg-[#1d2026] h-full border-l border-gray-700/80 flex flex-col justify-between p-4 shadow-2xl overflow-y-auto">
+      <div class="space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-gray-700/70">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-full bg-rose-600/30 border border-rose-500/50 flex items-center justify-center text-xs font-black text-rose-200 shrink-0">
+              <span id="menu-user-initials">PL</span>
+            </div>
+            <span id="menu-masked-user" class="font-mono-num text-sm font-bold text-white truncate">p****r</span>
+          </div>
+          <button id="close-side-menu" type="button" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-gray-200 flex items-center justify-center font-bold">✕</button>
+        </div>
 
-    <!-- LEFT SIDEBAR -->
-    <aside class="lg:col-span-4 order-2 lg:order-1 bg-[#141720] border border-gray-800/90 rounded-2xl flex flex-col overflow-hidden h-[430px] lg:h-[calc(100vh-88px)]">
-      <div class="p-2.5 bg-[#191d28] border-b border-gray-800 flex items-center justify-between gap-2">
-        <div class="grid grid-cols-2 bg-[#0f1118] p-1 rounded-xl w-full">
-          <button id="tab-all-bets" class="py-1.5 px-3 rounded-lg text-xs font-bold bg-[#252a3a] text-white shadow transition">
-            All Bets (<span id="live-players-count">0</span>)
+        <div class="space-y-3 border-b border-gray-700/70 pb-4">
+          <label class="flex items-center justify-between cursor-pointer py-1">
+            <span class="text-sm font-semibold text-gray-200">♪ Sound</span>
+            <input id="menu-sound-switch" type="checkbox" checked class="sr-only" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+          <label class="flex items-center justify-between cursor-pointer py-1">
+            <span class="text-sm font-semibold text-gray-200">♫ Music</span>
+            <input id="menu-music-switch" type="checkbox" class="sr-only" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+          <label class="flex items-center justify-between cursor-pointer py-1">
+            <span class="text-sm font-semibold text-gray-200">✈ Animation</span>
+            <input id="menu-anim-switch" type="checkbox" checked class="sr-only" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+          <label class="flex items-center justify-between cursor-pointer py-1">
+            <span class="text-sm font-semibold text-gray-200">☾ Dark Mode</span>
+            <input id="menu-dark-switch" type="checkbox" checked class="sr-only" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+
+        <div class="space-y-1.5">
+          <button id="menu-free-bets-btn" type="button" class="w-full px-3 py-2.5 rounded-xl hover:bg-white/5 flex items-center gap-3 text-sm font-semibold text-gray-200 text-left">
+            <span class="w-6 text-center font-black text-white">F</span>
+            <span>Free Bets</span>
           </button>
-          <button id="tab-my-bets" class="py-1.5 px-3 rounded-lg text-xs font-bold text-gray-400 hover:text-white transition">
-            My Bets (<span id="my-bets-count">0</span>)
+          <button id="menu-my-bets-btn" type="button" class="w-full px-3 py-2.5 rounded-xl hover:bg-white/5 flex items-center gap-3 text-sm font-semibold text-gray-200 text-left">
+            <span class="w-6 text-center text-gray-300">🕒</span>
+            <span>My Bets</span>
+          </button>
+          <button id="menu-rules-btn" type="button" class="w-full px-3 py-2.5 rounded-xl hover:bg-white/5 flex items-center gap-3 text-sm font-semibold text-gray-200 text-left">
+            <span class="w-6 text-center text-gray-300">📄</span>
+            <span>Rules</span>
+          </button>
+          <button id="menu-limits-btn" type="button" class="w-full px-3 py-2.5 rounded-xl hover:bg-white/5 flex items-center gap-3 text-sm font-semibold text-gray-200 text-left">
+            <span class="w-6 text-center text-gray-300">∞</span>
+            <span>Limits</span>
           </button>
         </div>
       </div>
 
-      <div id="all-bets-summary" class="px-3.5 py-2 bg-[#12151e] border-b border-gray-800/80 flex items-center justify-between text-xs">
-        <span class="text-gray-400">Active Players: <strong id="active-pilots-text" class="text-white">0</strong></span>
+      <div class="pt-4 border-t border-gray-800 text-[11px] text-gray-400">
+        Round <span id="menu-round-id" class="font-mono-num text-rose-300 font-bold">#0</span> • Virtual PTS
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-16 right-3 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+
+  <!-- 1. TOP HEADER (VIDEO STYLE + BALANCE + EXP + MENU) -->
+  <header class="bg-[#12141a] border-b border-gray-800/90 px-2.5 sm:px-5 py-2 flex items-center justify-between gap-1.5 sticky top-0 z-40">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="font-black italic tracking-tight text-lg sm:text-2xl text-rose-500 leading-none">Aviator</span>
+      <span id="live-clock-text" class="font-mono-num text-xs sm:text-sm font-semibold text-gray-400 leading-none">12:52</span>
+      <span id="round-id-badge" class="hidden sm:inline-block font-mono-num text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">ROUND #0</span>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+      <div class="bg-[#1b1f2a] border border-gray-800 rounded-lg px-2 py-1 flex items-center shrink-0">
+        <div class="flex flex-col text-right">
+          <span class="text-[9px] uppercase tracking-wider text-gray-400 font-semibold leading-none">Exp</span>
+          <span id="exposure-display" class="font-mono-num font-extrabold text-xs sm:text-sm text-amber-400 leading-tight">0</span>
+        </div>
+      </div>
+
+      <div class="bg-[#1b1f2a] border border-gray-800 rounded-lg px-2.5 py-1 flex items-center shrink-0">
+        <div class="flex items-baseline gap-1 leading-tight">
+          <span id="balance-display" class="font-mono-num font-extrabold text-xs sm:text-base text-emerald-400">0</span>
+          <span class="text-[10px] sm:text-xs font-bold text-emerald-500/90">PTS</span>
+        </div>
+      </div>
+
+      <button id="open-menu-btn" type="button" title="Menu" class="p-2 rounded-lg hover:bg-white/10 text-gray-200 transition flex items-center justify-center shrink-0">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 2. HISTORY BAR -->
+  <div class="bg-[#0e1015] border-b border-gray-800/80 px-2.5 sm:px-5 py-1.5 flex items-center gap-2">
+    <div id="history-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-1"></div>
+    <button id="open-aviator-results-btn" type="button" class="shrink-0 px-2.5 py-1 rounded-lg bg-[#1a1f2d] hover:bg-[#252c3f] border border-gray-700/80 text-[11px] font-bold text-rose-300 transition">
+      5D Logs
+    </button>
+  </div>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto p-2 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
+
+    <!-- LEFT / LOWER FEED: ALL BETS / MY BETS / TOP WINS -->
+    <aside class="lg:col-span-4 order-2 lg:order-1 bg-[#141720] border border-gray-800/90 rounded-2xl flex flex-col overflow-hidden h-[420px] lg:h-[calc(100vh-124px)]">
+      <div class="p-2 bg-[#191d28] border-b border-gray-800">
+        <div class="grid grid-cols-3 bg-[#0e1016] p-1 rounded-xl gap-1">
+          <button id="tab-all-bets" type="button" class="py-1.5 px-2 rounded-lg text-xs font-bold bg-[#282e3f] text-white shadow transition">
+            All Bets
+          </button>
+          <button id="tab-my-bets" type="button" class="py-1.5 px-2 rounded-lg text-xs font-bold text-gray-400 hover:text-white transition">
+            My Bets
+          </button>
+          <button id="tab-top-wins" type="button" class="py-1.5 px-2 rounded-lg text-xs font-bold text-gray-400 hover:text-white transition">
+            Top Wins
+          </button>
+        </div>
+      </div>
+
+      <div id="all-bets-summary" class="px-3.5 py-2 bg-[#11141c] border-b border-gray-800/80 flex items-center justify-between text-xs">
+        <span class="text-gray-400">Active Players: <strong id="active-pilots-text" class="text-white font-mono-num">0/0</strong></span>
         <span class="text-gray-400">Total Pool: <strong id="total-pool-text" class="text-emerald-400 font-mono-num">0 PTS</strong></span>
       </div>
 
@@ -157,49 +416,42 @@
       <div id="sidebar-feed" class="flex-1 overflow-y-auto divide-y divide-gray-800/40 px-2 py-1 space-y-1"></div>
     </aside>
 
-    <!-- RIGHT GAME STAGE & BETTING PANELS -->
+    <!-- RIGHT / TOP GAME STAGE, DUAL PANELS & BOTTOM BAR -->
     <section class="lg:col-span-8 order-1 lg:order-2 flex flex-col gap-3">
 
-      <!-- RECENT CRASH MULTIPLIERS HISTORY BAR -->
-      <div class="bg-[#141720] border border-gray-800/90 rounded-2xl px-3 py-2 flex items-center gap-2">
-        <div class="flex items-center gap-1.5 text-xs font-bold text-gray-400 shrink-0 pr-1 border-r border-gray-800">
-          <svg class="w-4 h-4 text-rose-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <span class="hidden sm:inline">History</span>
-        </div>
-        <div id="history-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-1"></div>
-        <button id="open-aviator-results-btn" type="button" class="shrink-0 px-2.5 py-1 rounded-lg bg-[#1d2230] hover:bg-[#272e40] border border-gray-700 text-[11px] font-bold text-rose-300 transition">
-          5D Logs
-        </button>
-      </div>
-
       <!-- MAIN FLIGHT CANVAS STAGE -->
-      <div id="stage-container" class="relative w-full h-[270px] sm:h-[340px] lg:h-[370px] bg-[#0e1118] border border-gray-800 rounded-2xl overflow-hidden shadow-2xl">
+      <div id="stage-container" class="relative w-full h-[250px] sm:h-[320px] lg:h-[350px] bg-[#0a0c12] border border-gray-800 rounded-2xl overflow-hidden shadow-2xl">
         <canvas id="aviator-canvas" class="block w-full h-full"></canvas>
 
         <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-4 text-center">
+          <!-- WAITING OVERLAY (MATCHES VIDEO RED PLANE + SINCE 2017) -->
           <div id="overlay-waiting" class="flex flex-col items-center max-w-xs w-full">
-            <div class="w-12 h-12 mb-3 rounded-full bg-rose-500/15 border border-rose-500/40 flex items-center justify-center animate-pulse-slow">
-              <svg class="w-6 h-6 text-rose-500" fill="currentColor" viewBox="0 0 24 24">
+            <div class="w-16 h-16 mb-2 rounded-full bg-rose-600/15 border border-rose-500/40 flex items-center justify-center animate-pulse-slow">
+              <svg class="w-9 h-9 text-rose-500 transform -rotate-12" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
               </svg>
             </div>
-            <div class="text-xs sm:text-sm font-extrabold tracking-widest uppercase text-gray-300 mb-2">
-              WAITING FOR NEXT ROUND
+            <div class="text-xs sm:text-sm font-extrabold tracking-widest uppercase text-gray-200 mb-2">
+              WAITING FOR THE NEXT ROUND
             </div>
-            <div class="w-48 sm:w-56 h-2.5 bg-gray-800 rounded-full overflow-hidden border border-gray-700 p-0.5">
+            <div class="w-44 sm:w-52 h-2 bg-gray-800 rounded-full overflow-hidden border border-gray-700 p-0.5">
               <div id="waiting-progress-bar" class="h-full bg-gradient-to-r from-rose-600 to-rose-400 rounded-full transition-all duration-75" style="width: 100%"></div>
             </div>
-            <div id="waiting-seconds-text" class="mt-1.5 text-xs font-mono-num text-gray-400">Starting in 5.0s</div>
+            <div id="waiting-seconds-text" class="mt-1 text-[11px] font-mono-num text-gray-400">Starting in 5.0s</div>
+            <div class="mt-3 flex items-center gap-2 text-[10px] text-gray-400">
+              <span class="px-1.5 py-0.5 rounded bg-rose-950/80 border border-rose-500/30 font-black italic text-rose-400">Aviator</span>
+              <span class="uppercase tracking-wider text-gray-500">Original Gambling Brand <strong class="text-gray-300">SINCE 2017</strong></span>
+            </div>
           </div>
 
+          <!-- FLYING OVERLAY -->
           <div id="overlay-flying" class="hidden flex-col items-center">
             <div id="live-multiplier" class="font-mono-num font-black text-5xl sm:text-7xl lg:text-8xl text-white tracking-tight glow-white">
               1.00x
             </div>
           </div>
 
+          <!-- CRASHED OVERLAY -->
           <div id="overlay-crashed" class="hidden flex-col items-center">
             <div class="text-base sm:text-xl font-black tracking-wider uppercase text-rose-500 mb-1 animate-bounce">
               FLEW AWAY!
@@ -209,109 +461,127 @@
             </div>
           </div>
         </div>
-
-        <div class="absolute bottom-2.5 left-3 flex items-center gap-1.5 bg-black/45 backdrop-blur-sm border border-white/10 px-2.5 py-1 rounded-lg text-[10px] text-gray-400">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-          <span>SYNCED LIVE ENGINE • VIRTUAL POINTS ONLY</span>
-        </div>
       </div>
 
-      <!-- DUAL BET CONTROL PANELS -->
+      <!-- DUAL BET CONTROL PANELS (VIDEO LAYOUT: STEPPER + CHIPS + BIG GREEN BET + AUTOPLAY / AUTO CASH OUT) -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
 
         <!-- PANEL 1 -->
-        <div id="panel-0" class="bg-[#141720] border border-gray-800/90 rounded-2xl p-3 sm:p-4 flex flex-col justify-between gap-3">
-          <div class="flex items-center justify-between border-b border-gray-800/80 pb-2.5">
-            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Bet Panel 1</span>
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-semibold text-gray-400">Auto Cashout</span>
-              <label class="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" id="auto-toggle-0" class="sr-only peer" />
-                <div class="w-9 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
-              </label>
-              <div class="relative flex items-center">
-                <input type="number" id="auto-target-0" value="2.00" step="0.10" min="1.01" max="1000"
-                  class="w-20 bg-[#0d1017] border border-gray-700 focus:border-emerald-500 rounded-lg px-2 py-1 text-right font-mono-num text-xs font-bold text-white outline-none" />
-                <span class="text-xs font-bold text-gray-400 ml-1">x</span>
-              </div>
-            </div>
-          </div>
-
+        <div id="panel-0" class="bg-[#1b1f27] border border-gray-800/90 rounded-2xl p-3 flex flex-col justify-between gap-2.5">
           <div class="grid grid-cols-12 gap-2.5 items-stretch">
-            <div class="col-span-6 flex flex-col justify-between gap-2">
-              <div class="flex items-center justify-between bg-[#0d1017] border border-gray-700/90 rounded-xl p-1">
-                <button data-panel="0" data-delta="-50" class="bet-step-btn w-8 h-8 rounded-lg bg-[#1c202c] hover:bg-[#272d3d] text-white font-bold flex items-center justify-center text-base">-</button>
-                <input type="number" id="bet-input-0" value="100" min="10" max="100000"
-                  class="w-full bg-transparent text-center font-mono-num font-extrabold text-base text-white outline-none" />
-                <button data-panel="0" data-delta="50" class="bet-step-btn w-8 h-8 rounded-lg bg-[#1c202c] hover:bg-[#272d3d] text-white font-bold flex items-center justify-center text-base">+</button>
+            <div class="col-span-6 flex flex-col justify-between gap-1.5">
+              <div class="flex items-center justify-between bg-[#0f1218] border border-gray-700/80 rounded-xl px-1.5 py-1">
+                <button data-panel="0" data-delta="-50" type="button" class="bet-step-btn w-7 h-7 rounded-lg bg-[#252a36] hover:bg-[#313848] text-white font-bold flex items-center justify-center text-base">-</button>
+                <input type="number" id="bet-input-0" value="50" min="10" max="100000"
+                  class="w-full bg-transparent text-center font-mono-num font-extrabold text-sm sm:text-base text-white outline-none" />
+                <button data-panel="0" data-delta="50" type="button" class="bet-step-btn w-7 h-7 rounded-lg bg-[#252a36] hover:bg-[#313848] text-white font-bold flex items-center justify-center text-base">+</button>
               </div>
-              <div class="grid grid-cols-2 gap-1.5">
-                <button data-panel="0" data-preset="50" class="preset-chip py-1 rounded-lg bg-[#1b1f2b] hover:bg-[#262c3d] border border-gray-800 font-mono-num text-xs font-bold text-gray-300">50</button>
-                <button data-panel="0" data-preset="100" class="preset-chip py-1 rounded-lg bg-[#1b1f2b] hover:bg-[#262c3d] border border-gray-800 font-mono-num text-xs font-bold text-gray-300">100</button>
-                <button data-panel="0" data-preset="500" class="preset-chip py-1 rounded-lg bg-[#1b1f2b] hover:bg-[#262c3d] border border-gray-800 font-mono-num text-xs font-bold text-gray-300">500</button>
-                <button data-panel="0" data-preset="1000" class="preset-chip py-1 rounded-lg bg-[#1b1f2b] hover:bg-[#262c3d] border border-gray-800 font-mono-num text-xs font-bold text-gray-300">1000</button>
+              <div class="grid grid-cols-4 gap-1">
+                <button data-panel="0" data-preset="25" type="button" class="preset-chip py-1 rounded-lg bg-[#252a36] hover:bg-[#313848] border border-gray-700/60 font-mono-num text-[11px] font-bold text-gray-300">25</button>
+                <button data-panel="0" data-preset="100" type="button" class="preset-chip py-1 rounded-lg bg-[#252a36] hover:bg-[#313848] border border-gray-700/60 font-mono-num text-[11px] font-bold text-gray-300">100</button>
+                <button data-panel="0" data-preset="500" type="button" class="preset-chip py-1 rounded-lg bg-[#252a36] hover:bg-[#313848] border border-gray-700/60 font-mono-num text-[11px] font-bold text-gray-300">500</button>
+                <button data-panel="0" data-preset="1000" type="button" class="preset-chip py-1 rounded-lg bg-[#252a36] hover:bg-[#313848] border border-gray-700/60 font-mono-num text-[11px] font-bold text-gray-300">1K</button>
               </div>
             </div>
 
             <div class="col-span-6 flex">
-              <button id="action-btn-0" class="w-full h-full min-h-[84px] rounded-2xl btn-green text-white font-extrabold flex flex-col items-center justify-center px-2 py-2 transition cursor-pointer">
-                <span id="action-title-0" class="text-base sm:text-lg tracking-wide uppercase">PLACE BET</span>
-                <span id="action-sub-0" class="font-mono-num text-xs sm:text-sm opacity-90 mt-0.5">100 PTS</span>
+              <button id="action-btn-0" type="button" class="w-full h-full min-h-[78px] rounded-2xl btn-green text-white font-extrabold flex flex-col items-center justify-center px-2 py-2 transition cursor-pointer">
+                <span id="action-title-0" class="text-sm sm:text-base tracking-wide uppercase">BET 50 PTS</span>
+                <span id="action-sub-0" class="font-mono-num text-[11px] opacity-90 mt-0.5">Place Bet</span>
               </button>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-gray-800/90 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <label class="flex items-center gap-1.5 cursor-pointer text-gray-300 font-semibold">
+              <input type="checkbox" id="autoplay-toggle-0" class="sr-only" />
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+              <span>Autoplay</span>
+            </label>
+
+            <div class="flex items-center gap-1.5">
+              <label class="flex items-center gap-1.5 cursor-pointer text-gray-300 font-semibold">
+                <input type="checkbox" id="auto-toggle-0" class="sr-only" />
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+                <span>Auto Cash Out</span>
+              </label>
+              <div class="flex items-center bg-[#0f1218] border border-gray-700 rounded-lg px-1.5 py-0.5">
+                <input type="number" id="auto-target-0" value="2.00" step="0.10" min="1.01" max="1000"
+                  class="w-14 bg-transparent text-right font-mono-num text-xs font-bold text-white outline-none" />
+                <span class="text-[11px] font-bold text-gray-400 ml-0.5">x</span>
+              </div>
             </div>
           </div>
         </div>
 
         <!-- PANEL 2 -->
-        <div id="panel-1" class="bg-[#141720] border border-gray-800/90 rounded-2xl p-3 sm:p-4 flex flex-col justify-between gap-3">
-          <div class="flex items-center justify-between border-b border-gray-800/80 pb-2.5">
-            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Bet Panel 2</span>
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-semibold text-gray-400">Auto Cashout</span>
-              <label class="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" id="auto-toggle-1" class="sr-only peer" />
-                <div class="w-9 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
-              </label>
-              <div class="relative flex items-center">
-                <input type="number" id="auto-target-1" value="3.00" step="0.10" min="1.01" max="1000"
-                  class="w-20 bg-[#0d1017] border border-gray-700 focus:border-emerald-500 rounded-lg px-2 py-1 text-right font-mono-num text-xs font-bold text-white outline-none" />
-                <span class="text-xs font-bold text-gray-400 ml-1">x</span>
-              </div>
-            </div>
-          </div>
-
+        <div id="panel-1" class="bg-[#1b1f27] border border-gray-800/90 rounded-2xl p-3 flex flex-col justify-between gap-2.5">
           <div class="grid grid-cols-12 gap-2.5 items-stretch">
-            <div class="col-span-6 flex flex-col justify-between gap-2">
-              <div class="flex items-center justify-between bg-[#0d1017] border border-gray-700/90 rounded-xl p-1">
-                <button data-panel="1" data-delta="-50" class="bet-step-btn w-8 h-8 rounded-lg bg-[#1c202c] hover:bg-[#272d3d] text-white font-bold flex items-center justify-center text-base">-</button>
-                <input type="number" id="bet-input-1" value="250" min="10" max="100000"
-                  class="w-full bg-transparent text-center font-mono-num font-extrabold text-base text-white outline-none" />
-                <button data-panel="1" data-delta="50" class="bet-step-btn w-8 h-8 rounded-lg bg-[#1c202c] hover:bg-[#272d3d] text-white font-bold flex items-center justify-center text-base">+</button>
+            <div class="col-span-6 flex flex-col justify-between gap-1.5">
+              <div class="flex items-center justify-between bg-[#0f1218] border border-gray-700/80 rounded-xl px-1.5 py-1">
+                <button data-panel="1" data-delta="-50" type="button" class="bet-step-btn w-7 h-7 rounded-lg bg-[#252a36] hover:bg-[#313848] text-white font-bold flex items-center justify-center text-base">-</button>
+                <input type="number" id="bet-input-1" value="50" min="10" max="100000"
+                  class="w-full bg-transparent text-center font-mono-num font-extrabold text-sm sm:text-base text-white outline-none" />
+                <button data-panel="1" data-delta="50" type="button" class="bet-step-btn w-7 h-7 rounded-lg bg-[#252a36] hover:bg-[#313848] text-white font-bold flex items-center justify-center text-base">+</button>
               </div>
-              <div class="grid grid-cols-2 gap-1.5">
-                <button data-panel="1" data-preset="50" class="preset-chip py-1 rounded-lg bg-[#1b1f2b] hover:bg-[#262c3d] border border-gray-800 font-mono-num text-xs font-bold text-gray-300">50</button>
-                <button data-panel="1" data-preset="100" class="preset-chip py-1 rounded-lg bg-[#1b1f2b] hover:bg-[#262c3d] border border-gray-800 font-mono-num text-xs font-bold text-gray-300">100</button>
-                <button data-panel="1" data-preset="500" class="preset-chip py-1 rounded-lg bg-[#1b1f2b] hover:bg-[#262c3d] border border-gray-800 font-mono-num text-xs font-bold text-gray-300">500</button>
-                <button data-panel="1" data-preset="1000" class="preset-chip py-1 rounded-lg bg-[#1b1f2b] hover:bg-[#262c3d] border border-gray-800 font-mono-num text-xs font-bold text-gray-300">1000</button>
+              <div class="grid grid-cols-4 gap-1">
+                <button data-panel="1" data-preset="25" type="button" class="preset-chip py-1 rounded-lg bg-[#252a36] hover:bg-[#313848] border border-gray-700/60 font-mono-num text-[11px] font-bold text-gray-300">25</button>
+                <button data-panel="1" data-preset="100" type="button" class="preset-chip py-1 rounded-lg bg-[#252a36] hover:bg-[#313848] border border-gray-700/60 font-mono-num text-[11px] font-bold text-gray-300">100</button>
+                <button data-panel="1" data-preset="500" type="button" class="preset-chip py-1 rounded-lg bg-[#252a36] hover:bg-[#313848] border border-gray-700/60 font-mono-num text-[11px] font-bold text-gray-300">500</button>
+                <button data-panel="1" data-preset="1000" type="button" class="preset-chip py-1 rounded-lg bg-[#252a36] hover:bg-[#313848] border border-gray-700/60 font-mono-num text-[11px] font-bold text-gray-300">1K</button>
               </div>
             </div>
 
             <div class="col-span-6 flex">
-              <button id="action-btn-1" class="w-full h-full min-h-[84px] rounded-2xl btn-green text-white font-extrabold flex flex-col items-center justify-center px-2 py-2 transition cursor-pointer">
-                <span id="action-title-1" class="text-base sm:text-lg tracking-wide uppercase">PLACE BET</span>
-                <span id="action-sub-1" class="font-mono-num text-xs sm:text-sm opacity-90 mt-0.5">250 PTS</span>
+              <button id="action-btn-1" type="button" class="w-full h-full min-h-[78px] rounded-2xl btn-green text-white font-extrabold flex flex-col items-center justify-center px-2 py-2 transition cursor-pointer">
+                <span id="action-title-1" class="text-sm sm:text-base tracking-wide uppercase">BET 50 PTS</span>
+                <span id="action-sub-1" class="font-mono-num text-[11px] opacity-90 mt-0.5">Place Bet</span>
               </button>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-gray-800/90 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <label class="flex items-center gap-1.5 cursor-pointer text-gray-300 font-semibold">
+              <input type="checkbox" id="autoplay-toggle-1" class="sr-only" />
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+              <span>Autoplay</span>
+            </label>
+
+            <div class="flex items-center gap-1.5">
+              <label class="flex items-center gap-1.5 cursor-pointer text-gray-300 font-semibold">
+                <input type="checkbox" id="auto-toggle-1" class="sr-only" />
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+                <span>Auto Cash Out</span>
+              </label>
+              <div class="flex items-center bg-[#0f1218] border border-gray-700 rounded-lg px-1.5 py-0.5">
+                <input type="number" id="auto-target-1" value="3.00" step="0.10" min="1.01" max="1000"
+                  class="w-14 bg-transparent text-right font-mono-num text-xs font-bold text-white outline-none" />
+                <span class="text-[11px] font-bold text-gray-400 ml-0.5">x</span>
+              </div>
             </div>
           </div>
         </div>
 
       </div>
+
+      <!-- STICKY ROUND SUMMARY BAR (MATCHES VIDEO: Total Bets & Total Win) -->
+      <div class="bg-[#161922] border border-gray-800/90 rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs">
+        <div>
+          <div class="text-[11px] text-gray-400">Total Bets</div>
+          <div id="bottom-total-bets" class="font-mono-num font-extrabold text-sm text-white">0/0</div>
+        </div>
+        <div class="text-right">
+          <div class="text-[11px] text-gray-400">Total Win PTS</div>
+          <div id="bottom-total-win" class="font-mono-num font-extrabold text-sm text-emerald-400">0</div>
+        </div>
+      </div>
+
     </section>
   </main>
 
   <script>
     /**
-     * AVIATOR VIRTUAL POINTS CRASH GAME (FIXED ROUND CLOCK + SMOOTH FLIGHT + 5-DAY LOGS)
+     * AVIATOR VIRTUAL POINTS CRASH GAME (VIDEO STUDIO UI + REAL-BET CRASH SYNC + 5-DAY LOGS)
      */
 
     const API_BASE = (typeof window.SONI_WALLET_API_BASE === 'string' && window.SONI_WALLET_API_BASE.trim())
@@ -320,12 +590,11 @@
         ? window.location.origin
         : 'https://soniexchange-1.onrender.com');
 
-    // Fixed non-drifting cycle schedule so round boundaries and timers never jump
     const AVIATOR_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
     const AVIATOR_WAIT_MS = 5000;
     const AVIATOR_FLIGHT_WINDOW_MS = 6500;
     const AVIATOR_CRASH_SHOW_MS = 2500;
-    const AVIATOR_CYCLE_MS = AVIATOR_WAIT_MS + AVIATOR_FLIGHT_WINDOW_MS + AVIATOR_CRASH_SHOW_MS; // 14,000ms per round
+    const AVIATOR_CYCLE_MS = AVIATOR_WAIT_MS + AVIATOR_FLIGHT_WINDOW_MS + AVIATOR_CRASH_SHOW_MS;
     const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
 
     function getRealPlayerName() {
@@ -343,6 +612,12 @@
         'Player'
       ).trim();
       return raw ? raw.slice(0, 22) : 'Player';
+    }
+
+    function maskPlayerName(name) {
+      const clean = String(name || 'Player').trim();
+      if (clean.length <= 2) return `${clean[0] || 'P'}****${clean[clean.length - 1] || '0'}`;
+      return `${clean[0]}****${clean[clean.length - 1]}`;
     }
 
     function getInitialPoints() {
@@ -400,11 +675,7 @@
       const n = Math.max(1, Number(roundIdx) || 1);
       const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
       const r = x - Math.floor(x);
-      if (r < 0.06) {
-        return +(1.10 + r * 2.5).toFixed(2);
-      }
-      const raw = 1.15 + (r * 6.85);
-      return +Math.min(12.50, Math.max(1.15, raw)).toFixed(2);
+      return +(5.0 + r * 15.0).toFixed(2);
     }
 
     // ==========================================
@@ -413,6 +684,7 @@
     class SoundEngine {
       constructor() {
         this.enabled = true;
+        this.animationEnabled = true;
         this.ctx = null;
         this.engineOsc = null;
         this.engineGain = null;
@@ -430,12 +702,16 @@
         }
       }
 
-      toggle() {
-        this.enabled = !this.enabled;
+      setEnabled(val) {
+        this.enabled = Boolean(val);
         if (!this.enabled) {
           this.stopEngine();
         }
         return this.enabled;
+      }
+
+      toggle() {
+        return this.setEnabled(!this.enabled);
       }
 
       startEngine() {
@@ -457,7 +733,7 @@
           filter.frequency.setValueAtTime(220, now);
 
           this.engineGain.gain.setValueAtTime(0.001, now);
-          this.engineGain.gain.exponentialRampToValueAtTime(0.045, now + 0.4);
+          this.engineGain.gain.exponentialRampToValueAtTime(0.04, now + 0.4);
 
           this.engineOsc.connect(filter);
           filter.connect(this.engineGain);
@@ -567,7 +843,7 @@
       roundId: -1,
       phase: 'WAITING',
       multiplier: 1.00,
-      crashPoint: 2.00,
+      crashPoint: 8.50,
       waitDuration: AVIATOR_WAIT_MS,
       flightDurationMs: AVIATOR_FLIGHT_WINDOW_MS,
       cycleStartMs: 0,
@@ -579,11 +855,13 @@
       activeTab: 'ALL',
       myBets: [],
       simulatedPlayers: [],
+      serverCrashByRound: new Map(),
       panels: [
         {
           id: 0,
-          amount: 100,
+          amount: 50,
           status: 'IDLE',
+          autoplay: false,
           autoCashout: false,
           autoTarget: 2.00,
           cashedOutAt: null,
@@ -591,8 +869,9 @@
         },
         {
           id: 1,
-          amount: 250,
+          amount: 50,
           status: 'IDLE',
+          autoplay: false,
           autoCashout: false,
           autoTarget: 3.00,
           cashedOutAt: null,
@@ -646,7 +925,14 @@
     const ctx = canvas.getContext('2d');
     const stageContainer = document.getElementById('stage-container');
 
+    const splashOverlay = document.getElementById('splash-overlay');
+    const howToPlayModal = document.getElementById('how-to-play-modal');
+    const rulesModal = document.getElementById('rules-modal');
+    const sideMenuBackdrop = document.getElementById('side-menu-backdrop');
+
+    const liveClockText = document.getElementById('live-clock-text');
     const roundIdBadge = document.getElementById('round-id-badge');
+    const menuRoundId = document.getElementById('menu-round-id');
     const balanceDisplay = document.getElementById('balance-display');
     const exposureDisplay = document.getElementById('exposure-display');
     const historyBar = document.getElementById('history-bar');
@@ -664,17 +950,39 @@
     const sidebarFeed = document.getElementById('sidebar-feed');
     const tabAllBets = document.getElementById('tab-all-bets');
     const tabMyBets = document.getElementById('tab-my-bets');
-    const livePlayersCountEl = document.getElementById('live-players-count');
-    const myBetsCountEl = document.getElementById('my-bets-count');
+    const tabTopWins = document.getElementById('tab-top-wins');
     const activePilotsText = document.getElementById('active-pilots-text');
     const totalPoolText = document.getElementById('total-pool-text');
+    const bottomTotalBets = document.getElementById('bottom-total-bets');
+    const bottomTotalWin = document.getElementById('bottom-total-win');
     const colHeader1 = document.getElementById('col-header-1');
 
     // ==========================================
-    // 4. UTILITY & 5-DAY ROLLING HISTORY FUNCTIONS
+    // 4. UTILITY, CLOCK & 5-DAY ROLLING HISTORY
     // ==========================================
     function nowWallMs() {
       return Date.now() + STATE.serverClockOffsetMs;
+    }
+
+    function updateLiveClock() {
+      if (!liveClockText) return;
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      }).formatToParts(new Date(nowWallMs()));
+      const h = parts.find((p) => p.type === 'hour')?.value || '12';
+      const m = parts.find((p) => p.type === 'minute')?.value || '00';
+      liveClockText.textContent = `${h}:${m}`;
+    }
+
+    function refreshUserBadge() {
+      const initials = String(STATE.playerName || 'PL').replace(/[^a-zA-Z0-9]/g, '').slice(0, 2).toUpperCase() || 'PL';
+      const initEl = document.getElementById('menu-user-initials');
+      const maskedEl = document.getElementById('menu-masked-user');
+      if (initEl) initEl.textContent = initials;
+      if (maskedEl) maskedEl.textContent = maskPlayerName(STATE.playerName);
     }
 
     async function syncServerClock() {
@@ -691,6 +999,36 @@
           STATE.hasServerClock = true;
         }
       } catch (_) {}
+    }
+
+    async function fetchServerAviatorState() {
+      try {
+        const res = await fetch(`${API_BASE}/api/aviator/state?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && data.roundId && typeof data.crashPoint === 'number' && Number.isFinite(data.crashPoint)) {
+          STATE.serverCrashByRound.set(String(data.roundId), Number(data.crashPoint));
+          if (typeof data.now === 'number' && data.now > 1700000000000) {
+            STATE.serverClockOffsetMs = data.now - Date.now();
+          }
+        }
+      } catch (_) {}
+    }
+
+    function notifyServerRealBet(stake) {
+      fetch(`${API_BASE}/api/aviator/bet`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          roundId: STATE.roundId,
+          username: STATE.playerName,
+          amount: stake
+        })
+      }).then((r) => r.ok ? r.json() : null).then((data) => {
+        if (data && data.roundId && typeof data.crashPoint === 'number') {
+          STATE.serverCrashByRound.set(String(data.roundId), Number(data.crashPoint));
+        }
+      }).catch(() => {});
     }
 
     function pruneAndLoadLocalAviatorHistory() {
@@ -874,23 +1212,22 @@
       historyBar.innerHTML = '';
       STATE.history.slice(0, 22).forEach((item) => {
         const val = typeof item === 'object' ? Number(item.multiplier) : Number(item);
-        const rid = typeof item === 'object' && item.roundId ? `#${item.roundId} ` : '';
         if (!Number.isFinite(val)) return;
         const badge = document.createElement('span');
         let colorClass = 'bg-sky-500/15 text-sky-400 border-sky-500/30';
         if (val >= 10.0) {
-          colorClass = 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-sm shadow-amber-500/10';
+          colorClass = 'bg-pink-500/20 text-pink-300 border-pink-500/40';
         } else if (val >= 2.0) {
           colorClass = 'bg-purple-500/20 text-purple-300 border-purple-500/40';
         }
         badge.className = `shrink-0 px-2.5 py-0.5 rounded-full border font-mono-num text-xs font-extrabold ${colorClass}`;
-        badge.textContent = `${rid}${val.toFixed(2)}x`;
+        badge.textContent = `${val.toFixed(2)}x`;
         historyBar.appendChild(badge);
       });
     }
 
     // ==========================================
-    // 5. ROUND PLAYERS & SIDEBAR FEED
+    // 5. ROUND PLAYERS & SIDEBAR FEED (DUMMY PLAYERS)
     // ==========================================
     function generateRoundPlayers(seedRound = STATE.roundId) {
       const totalCount = 700 + (Math.abs(seedRound * 37) % 151);
@@ -902,6 +1239,7 @@
         const target = +(1.15 + ((Math.sin(seedRound * 19 + idx * 3.1) + 1) * 0.5) * 9.5).toFixed(2);
         return {
           name,
+          maskedName: maskPlayerName(name),
           bet,
           target,
           cashedOut: false,
@@ -912,43 +1250,51 @@
       });
     }
 
+    function updateBottomSummary(totalBetsCount, cashedCount, totalWinPts) {
+      if (bottomTotalBets) {
+        bottomTotalBets.textContent = `${cashedCount}/${totalBetsCount}`;
+      }
+      if (bottomTotalWin) {
+        bottomTotalWin.textContent = formatPTS(totalWinPts);
+      }
+    }
+
     function renderSidebar() {
-      myBetsCountEl.textContent = STATE.myBets.length;
+      const realPlayerEntries = [];
+      STATE.panels.forEach((p) => {
+        if (p.status === 'QUEUED' || p.status === 'ACTIVE' || p.status === 'CASHED_OUT') {
+          realPlayerEntries.push({
+            name: STATE.playerName,
+            maskedName: maskPlayerName(STATE.playerName),
+            bet: p.amount,
+            cashedOut: p.status === 'CASHED_OUT',
+            cashoutMult: p.cashedOutAt,
+            win: p.winAmount,
+            isRealPlayer: true
+          });
+        }
+      });
+
+      const allEntries = [...realPlayerEntries, ...STATE.simulatedPlayers];
+      const totalPool = allEntries.reduce((sum, item) => sum + item.bet, 0);
+      const cashedEntries = allEntries.filter((x) => x.cashedOut);
+      const totalWinPts = cashedEntries.reduce((sum, x) => sum + (x.win || 0), 0);
+
+      activePilotsText.textContent = `${cashedEntries.length}/${allEntries.length}`;
+      totalPoolText.textContent = `${formatPTS(totalPool)} PTS`;
+      updateBottomSummary(allEntries.length, cashedEntries.length, totalWinPts);
 
       if (STATE.activeTab === 'ALL') {
         colHeader1.textContent = 'Player';
         document.getElementById('all-bets-summary').classList.remove('hidden');
 
-        const realPlayerEntries = [];
-        STATE.panels.forEach((p) => {
-          if (p.status === 'QUEUED' || p.status === 'ACTIVE' || p.status === 'CASHED_OUT') {
-            realPlayerEntries.push({
-              name: STATE.playerName,
-              bet: p.amount,
-              cashedOut: p.status === 'CASHED_OUT',
-              cashoutMult: p.cashedOutAt,
-              win: p.winAmount,
-              isRealPlayer: true
-            });
-          }
-        });
-
-        const allEntries = [...realPlayerEntries, ...STATE.simulatedPlayers];
-        livePlayersCountEl.textContent = allEntries.length;
-        activePilotsText.textContent = allEntries.length;
-
-        const totalPool = allEntries.reduce((sum, item) => sum + item.bet, 0);
-        totalPoolText.textContent = `${formatPTS(totalPool)} PTS`;
-
-        allEntries.sort((a, b) => {
+        const sorted = [...allEntries].sort((a, b) => {
           if (a.isRealPlayer !== b.isRealPlayer) return a.isRealPlayer ? -1 : 1;
           if (a.cashedOut !== b.cashedOut) return a.cashedOut ? -1 : 1;
           return b.bet - a.bet;
         });
 
-        const visibleRows = allEntries.slice(0, 120);
-
-        sidebarFeed.innerHTML = visibleRows.map((item) => {
+        sidebarFeed.innerHTML = sorted.slice(0, 120).map((item) => {
           const rowBg = item.cashedOut
             ? 'bg-emerald-500/12 border border-emerald-500/30'
             : 'bg-[#181c27]/60 border border-transparent';
@@ -961,6 +1307,7 @@
             ? `<span class="text-emerald-400 font-mono-num font-bold text-xs">+${formatPTS(item.win)}</span>`
             : `<span class="text-gray-500 font-mono-num text-xs">0</span>`;
 
+          const displayLabel = item.isRealPlayer ? item.name : item.maskedName;
           const initials = String(item.name || 'PL').replace(/[^a-zA-Z0-9]/g, '').slice(0, 2).toUpperCase() || 'PL';
 
           return `
@@ -969,7 +1316,7 @@
                 <span class="w-5 h-5 rounded-full bg-gray-700 text-gray-200 text-[10px] font-bold flex items-center justify-center shrink-0">
                   ${initials}
                 </span>
-                <span class="truncate font-semibold text-gray-200">${item.name}</span>
+                <span class="truncate font-semibold text-gray-200">${displayLabel}</span>
               </div>
               <div class="col-span-3 text-right font-mono-num text-gray-300">${formatPTS(item.bet)}</div>
               <div class="col-span-2 text-center">${multBadge}</div>
@@ -977,7 +1324,7 @@
             </div>
           `;
         }).join('');
-      } else {
+      } else if (STATE.activeTab === 'MY') {
         colHeader1.textContent = 'Round / Panel';
         document.getElementById('all-bets-summary').classList.add('hidden');
 
@@ -1016,11 +1363,39 @@
             </div>
           `;
         }).join('');
+      } else {
+        colHeader1.textContent = 'Top Winner';
+        document.getElementById('all-bets-summary').classList.add('hidden');
+
+        const topList = [...allEntries]
+          .filter((x) => x.cashedOut && x.win > 0)
+          .sort((a, b) => (b.cashoutMult || 0) - (a.cashoutMult || 0))
+          .slice(0, 25);
+
+        if (topList.length === 0) {
+          sidebarFeed.innerHTML = `
+            <div class="h-full flex flex-col items-center justify-center text-center p-6 text-gray-500">
+              <p class="text-xs font-semibold">Waiting for cashouts in this round...</p>
+            </div>
+          `;
+          return;
+        }
+
+        sidebarFeed.innerHTML = topList.map((item) => `
+          <div class="grid grid-cols-12 items-center px-2.5 py-1.5 rounded-xl text-xs bg-amber-500/10 border border-amber-500/25">
+            <div class="col-span-5 truncate font-semibold text-amber-200">${item.maskedName}</div>
+            <div class="col-span-3 text-right font-mono-num text-gray-300">${formatPTS(item.bet)}</div>
+            <div class="col-span-2 text-center">
+              <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono-num text-[11px] font-bold">${item.cashoutMult.toFixed(2)}x</span>
+            </div>
+            <div class="col-span-2 text-right font-mono-num font-bold text-emerald-400">+${formatPTS(item.win)}</div>
+          </div>
+        `).join('');
       }
     }
 
     // ==========================================
-    // 6. INSTANT (0ms UI) BETTING PANELS LOGIC
+    // 6. BETTING PANELS + AUTOPLAY + AUTO CASHOUT
     // ==========================================
     function syncPanelInput(panelIndex) {
       const inputEl = document.getElementById(`bet-input-${panelIndex}`);
@@ -1039,24 +1414,24 @@
         const sub = document.getElementById(`action-sub-${p.id}`);
         const inputEl = document.getElementById(`bet-input-${p.id}`);
 
-        btn.className = 'w-full h-full min-h-[84px] rounded-2xl font-extrabold flex flex-col items-center justify-center px-2 py-2 transition cursor-pointer select-none';
+        btn.className = 'w-full h-full min-h-[78px] rounded-2xl font-extrabold flex flex-col items-center justify-center px-2 py-2 transition cursor-pointer select-none';
         btn.disabled = false;
 
         if (p.status === 'IDLE') {
           inputEl.disabled = false;
           btn.classList.add('btn-green', 'text-white');
           if (STATE.phase === 'WAITING') {
-            title.textContent = 'PLACE BET';
-            sub.textContent = `${formatPTS(p.amount)} PTS`;
+            title.textContent = `BET ${formatPTS(p.amount)} PTS`;
+            sub.textContent = 'Place Bet';
           } else {
-            title.textContent = 'BET NEXT ROUND';
-            sub.textContent = `${formatPTS(p.amount)} PTS`;
+            title.textContent = `BET ${formatPTS(p.amount)} PTS`;
+            sub.textContent = 'Next Round';
           }
         } else if (p.status === 'QUEUED') {
           inputEl.disabled = true;
           btn.classList.add('btn-cancel');
           title.textContent = 'CANCEL';
-          sub.textContent = STATE.phase === 'WAITING' ? 'Waiting for takeoff...' : 'Queued for next round';
+          sub.textContent = STATE.phase === 'WAITING' ? 'Waiting...' : 'Next round';
         } else if (p.status === 'ACTIVE') {
           inputEl.disabled = true;
           const liveWin = Math.floor(p.amount * STATE.multiplier);
@@ -1067,8 +1442,70 @@
           inputEl.disabled = true;
           btn.disabled = true;
           btn.classList.add('bg-emerald-950/80', 'border', 'border-emerald-500/40', 'text-emerald-300', 'cursor-not-allowed');
-          title.textContent = `CASHED @ ${p.cashedOutAt.toFixed(2)}x`;
+          title.textContent = `CASHED ${p.cashedOutAt.toFixed(2)}x`;
           sub.textContent = `+${formatPTS(p.winAmount)} PTS`;
+        }
+      });
+    }
+
+    function placeRealStake(panelIndex, isAuto = false) {
+      const p = STATE.panels[panelIndex];
+      if (p.status !== 'IDLE') return false;
+      syncPanelInput(panelIndex);
+      const stake = p.amount;
+      if (STATE.balance < stake) {
+        if (p.autoplay) {
+          p.autoplay = false;
+          const autoEl = document.getElementById(`autoplay-toggle-${panelIndex}`);
+          if (autoEl) autoEl.checked = false;
+        }
+        if (!isAuto) showToast('Insufficient virtual PTS balance!', 'error');
+        return false;
+      }
+
+      STATE.balance -= stake;
+      STATE.exposure += stake;
+      p.status = 'QUEUED';
+      p.cashedOutAt = null;
+      p.winAmount = 0;
+      updateBalanceUI();
+      updatePanelButtonsUI();
+      renderSidebar();
+      sound.playBetClick();
+      notifyServerRealBet(stake);
+      if (!isAuto) {
+        showToast(`${STATE.playerName}: ${formatPTS(stake)} PTS placed`, 'info');
+      }
+
+      if (window.SoniWallet && typeof window.SoniWallet.bet === 'function') {
+        window.SoniWallet.bet(stake, {
+          game: 'AVIATOR',
+          roundId: String(STATE.roundId),
+          panel: panelIndex + 1
+        }).then((res) => {
+          if (res && res.ok === false) {
+            STATE.balance += stake;
+            STATE.exposure = Math.max(0, STATE.exposure - stake);
+            p.status = 'IDLE';
+            updateBalanceUI();
+            updatePanelButtonsUI();
+            renderSidebar();
+            showToast(res.message || 'Bet rejected by server', 'error');
+          } else if (res && typeof res.balance === 'number') {
+            updateBalanceUI(
+              res.balance,
+              typeof res.exposure === 'number' ? res.exposure : STATE.exposure
+            );
+          }
+        }).catch(() => {});
+      }
+      return true;
+    }
+
+    function runAutoplayForWaiting() {
+      STATE.panels.forEach((p) => {
+        if (p.autoplay && p.status === 'IDLE') {
+          placeRealStake(p.id, true);
         }
       });
     }
@@ -1078,46 +1515,7 @@
       const p = STATE.panels[panelIndex];
 
       if (p.status === 'IDLE') {
-        syncPanelInput(panelIndex);
-        const stake = p.amount;
-        if (STATE.balance < stake) {
-          showToast('Insufficient virtual PTS balance!', 'error');
-          return;
-        }
-
-        STATE.balance -= stake;
-        STATE.exposure += stake;
-        p.status = 'QUEUED';
-        p.cashedOutAt = null;
-        p.winAmount = 0;
-        updateBalanceUI();
-        updatePanelButtonsUI();
-        renderSidebar();
-        sound.playBetClick();
-        showToast(`${STATE.playerName}: ${formatPTS(stake)} PTS placed`, 'info');
-
-        if (window.SoniWallet && typeof window.SoniWallet.bet === 'function') {
-          window.SoniWallet.bet(stake, {
-            game: 'AVIATOR',
-            roundId: String(STATE.roundId),
-            panel: panelIndex + 1
-          }).then((res) => {
-            if (res && res.ok === false) {
-              STATE.balance += stake;
-              STATE.exposure = Math.max(0, STATE.exposure - stake);
-              p.status = 'IDLE';
-              updateBalanceUI();
-              updatePanelButtonsUI();
-              renderSidebar();
-              showToast(res.message || 'Bet rejected by server', 'error');
-            } else if (res && typeof res.balance === 'number') {
-              updateBalanceUI(
-                res.balance,
-                typeof res.exposure === 'number' ? res.exposure : STATE.exposure
-              );
-            }
-          }).catch(() => {});
-        }
+        placeRealStake(panelIndex, false);
       } else if (p.status === 'QUEUED') {
         const refund = p.amount;
         STATE.balance += refund;
@@ -1198,7 +1596,7 @@
     }
 
     // ==========================================
-    // 7. FIXED EPOCH ROUND ENGINE (NO DRIFT / NO TIMER RESET)
+    // 7. ROUND ENGINE (SERVER CRASH POINT SYNC)
     // ==========================================
     function locateGlobalRound(wallMs) {
       const elapsedSinceEpoch = Math.max(0, wallMs - AVIATOR_EPOCH_MS);
@@ -1208,7 +1606,10 @@
       const crashAtMs = flightStartMs + AVIATOR_FLIGHT_WINDOW_MS;
       const cycleEndMs = cycleStartMs + AVIATOR_CYCLE_MS;
 
-      const crashPt = getDeterministicCrashPoint(roundIdx);
+      const mappedCrash = STATE.serverCrashByRound.get(String(roundIdx));
+      const crashPt = typeof mappedCrash === 'number' && Number.isFinite(mappedCrash)
+        ? mappedCrash
+        : getDeterministicCrashPoint(roundIdx);
 
       let phase = 'WAITING';
       if (wallMs >= flightStartMs && wallMs < crashAtMs) {
@@ -1247,7 +1648,15 @@
         STATE.crashAtMs = info.crashAtMs;
         STATE.particles = [];
         if (roundIdBadge) roundIdBadge.textContent = `ROUND #${STATE.roundId}`;
+        if (menuRoundId) menuRoundId.textContent = `#${STATE.roundId}`;
         generateRoundPlayers(STATE.roundId);
+        fetchServerAviatorState();
+      } else if (STATE.phase === 'WAITING' && info.phase === 'WAITING') {
+        const latestCrash = STATE.serverCrashByRound.get(String(info.roundId));
+        if (typeof latestCrash === 'number' && Number.isFinite(latestCrash)) {
+          STATE.crashPoint = latestCrash;
+          info.crashPoint = latestCrash;
+        }
       }
 
       if (phaseChanged) {
@@ -1258,9 +1667,15 @@
           overlayFlying.classList.add('hidden');
           overlayCrashed.classList.add('hidden');
           sound.stopEngine();
+          runAutoplayForWaiting();
           updatePanelButtonsUI();
           renderSidebar();
         } else if (info.phase === 'FLYING') {
+          const lockedCrash = STATE.serverCrashByRound.get(String(info.roundId));
+          if (typeof lockedCrash === 'number' && Number.isFinite(lockedCrash)) {
+            STATE.crashPoint = lockedCrash;
+            info.crashPoint = lockedCrash;
+          }
           STATE.panels.forEach((p) => {
             if (p.status === 'QUEUED') {
               p.status = 'ACTIVE';
@@ -1382,19 +1797,21 @@
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, width, height);
 
-      ctx.save();
-      ctx.translate(0, height);
-      const baseAngle = (now * 0.00012) % (Math.PI * 2);
-      for (let i = 0; i < 12; i++) {
-        const angle = baseAngle + (i * Math.PI) / 6;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(Math.cos(angle) * width * 1.4, Math.sin(angle) * width * 1.4);
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.02)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
+      if (sound.animationEnabled) {
+        ctx.save();
+        ctx.translate(0, height);
+        const baseAngle = (now * 0.00012) % (Math.PI * 2);
+        for (let i = 0; i < 12; i++) {
+          const angle = baseAngle + (i * Math.PI) / 6;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(angle) * width * 1.4, Math.sin(angle) * width * 1.4);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.02)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+        ctx.restore();
       }
-      ctx.restore();
 
       const padLeft = 28;
       const padBottom = 26;
@@ -1409,7 +1826,9 @@
         ctx.lineTo(x, height - padBottom);
         ctx.stroke();
 
-        const dotOffset = STATE.phase === 'FLYING' ? ((now * 0.06) % ((width - padLeft) / cols)) : 0;
+        const dotOffset = (sound.animationEnabled && STATE.phase === 'FLYING')
+          ? ((now * 0.06) % ((width - padLeft) / cols))
+          : 0;
         ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
         ctx.beginPath();
         ctx.arc(x - dotOffset, height - padBottom + 10, 2, 0, Math.PI * 2);
@@ -1424,7 +1843,9 @@
         ctx.lineTo(width, y);
         ctx.stroke();
 
-        const dotOffsetY = STATE.phase === 'FLYING' ? ((now * 0.04) % ((height - padBottom) / rows)) : 0;
+        const dotOffsetY = (sound.animationEnabled && STATE.phase === 'FLYING')
+          ? ((now * 0.04) % ((height - padBottom) / rows))
+          : 0;
         ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
         ctx.beginPath();
         ctx.arc(padLeft - 10, y + dotOffsetY, 2, 0, Math.PI * 2);
@@ -1445,8 +1866,8 @@
         const t = Math.min(1, Math.max(0, elapsed / AVIATOR_FLIGHT_WINDOW_MS));
         const easeOut = 1 - Math.pow(1 - t, 1.8);
 
-        const hoverX = t >= 1 ? Math.sin(now * 0.004) * 10 : 0;
-        const hoverY = t >= 1 ? Math.cos(now * 0.005) * 8 : 0;
+        const hoverX = (sound.animationEnabled && t >= 1) ? Math.sin(now * 0.004) * 10 : 0;
+        const hoverY = (sound.animationEnabled && t >= 1) ? Math.cos(now * 0.005) * 8 : 0;
 
         const startX = padLeft;
         const startY = height - padBottom;
@@ -1481,7 +1902,7 @@
           ctx.stroke();
           ctx.restore();
 
-          if (Math.random() < 0.75) {
+          if (sound.animationEnabled && Math.random() < 0.75) {
             STATE.particles.push({
               x: endX - 14,
               y: endY + 4,
@@ -1492,7 +1913,7 @@
             });
           }
 
-          drawPlane(endX, endY, -0.28 + Math.sin(now * 0.004) * 0.04);
+          drawPlane(endX, endY, -0.28 + (sound.animationEnabled ? Math.sin(now * 0.004) * 0.04 : 0));
         } else if (STATE.phase === 'CRASHED') {
           const sinceCrash = Math.max(0, (wallNow - STATE.crashAtMs) / 1000);
           const flyOffX = endX + sinceCrash * 650;
@@ -1555,7 +1976,7 @@
 
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
       ctx.lineWidth = 2;
-      const propLen = 7 + Math.sin(performance.now() * 0.08) * 5;
+      const propLen = 7 + (sound.animationEnabled ? Math.sin(performance.now() * 0.08) * 5 : 0);
       ctx.beginPath();
       ctx.moveTo(27, -propLen);
       ctx.lineTo(27, propLen);
@@ -1565,7 +1986,7 @@
     }
 
     // ==========================================
-    // 9. MAIN ANIMATION LOOP
+    // 9. MAIN ANIMATION LOOP & MODALS / MENU
     // ==========================================
     let lastSidebarRender = 0;
 
@@ -1574,13 +1995,43 @@
       const info = locateGlobalRound(wallNow);
       applyGlobalRoundState(info, wallNow);
 
-      if (info.phase === 'FLYING' && STATE.activeTab === 'ALL' && now - lastSidebarRender > 260) {
+      if (info.phase === 'FLYING' && now - lastSidebarRender > 260) {
         lastSidebarRender = now;
         renderSidebar();
       }
 
       drawStage(now);
       requestAnimationFrame(gameLoop);
+    }
+
+    function openSideMenu() {
+      refreshUserBadge();
+      sideMenuBackdrop.classList.remove('hidden');
+      sideMenuBackdrop.classList.add('flex');
+    }
+
+    function closeSideMenu() {
+      sideMenuBackdrop.classList.add('hidden');
+      sideMenuBackdrop.classList.remove('flex');
+    }
+
+    function openRulesModal() {
+      closeSideMenu();
+      rulesModal.classList.remove('hidden');
+      rulesModal.classList.add('flex');
+    }
+
+    function closeRulesModal() {
+      rulesModal.classList.add('hidden');
+      rulesModal.classList.remove('flex');
+    }
+
+    function closeHowToPlayModal() {
+      if (document.getElementById('dont-show-again-checkbox')?.checked) {
+        localStorage.setItem('aviator_skip_howto_v1', '1');
+      }
+      howToPlayModal.classList.add('hidden');
+      howToPlayModal.classList.remove('flex');
     }
 
     // ==========================================
@@ -1603,6 +2054,7 @@
       }
       if (event.data && typeof event.data.user === 'string' && event.data.user.trim()) {
         STATE.playerName = event.data.user.trim().slice(0, 22);
+        refreshUserBadge();
         renderSidebar();
       }
     });
@@ -1612,6 +2064,7 @@
         if (!snap) return;
         if (snap.username && snap.username.trim()) {
           STATE.playerName = snap.username.trim().slice(0, 22);
+          refreshUserBadge();
         }
         updateBalanceUI(
           typeof snap.balance === 'number' && Number.isFinite(snap.balance) ? snap.balance : STATE.balance,
@@ -1620,26 +2073,79 @@
       });
     }
 
-    document.getElementById('sound-toggle').addEventListener('click', () => {
-      const isOn = sound.toggle();
-      document.getElementById('icon-sound-on').classList.toggle('hidden', !isOn);
-      document.getElementById('icon-sound-off').classList.toggle('hidden', isOn);
-      showToast(isOn ? 'Sound effects enabled' : 'Sound effects muted', 'info');
+    document.getElementById('open-menu-btn').addEventListener('click', openSideMenu);
+    document.getElementById('close-side-menu').addEventListener('click', closeSideMenu);
+    sideMenuBackdrop.addEventListener('click', (e) => {
+      if (e.target === sideMenuBackdrop) closeSideMenu();
     });
 
-    tabAllBets.addEventListener('click', () => {
-      STATE.activeTab = 'ALL';
-      tabAllBets.className = 'py-1.5 px-3 rounded-lg text-xs font-bold bg-[#252a3a] text-white shadow transition';
-      tabMyBets.className = 'py-1.5 px-3 rounded-lg text-xs font-bold text-gray-400 hover:text-white transition';
-      renderSidebar();
+    document.getElementById('menu-sound-switch').addEventListener('change', (e) => {
+      sound.setEnabled(e.target.checked);
+      showToast(e.target.checked ? 'Sound ON' : 'Sound OFF', 'info');
     });
 
-    tabMyBets.addEventListener('click', () => {
-      STATE.activeTab = 'MY';
-      tabMyBets.className = 'py-1.5 px-3 rounded-lg text-xs font-bold bg-[#252a3a] text-white shadow transition';
-      tabAllBets.className = 'py-1.5 px-3 rounded-lg text-xs font-bold text-gray-400 hover:text-white transition';
-      renderSidebar();
+    document.getElementById('menu-music-switch').addEventListener('change', (e) => {
+      showToast(e.target.checked ? 'Background music ON' : 'Background music OFF', 'info');
     });
+
+    document.getElementById('menu-anim-switch').addEventListener('change', (e) => {
+      sound.animationEnabled = e.target.checked;
+      showToast(e.target.checked ? 'Animation ON' : 'Animation OFF', 'info');
+    });
+
+    document.getElementById('menu-dark-switch').addEventListener('change', (e) => {
+      document.body.classList.toggle('light-theme', !e.target.checked);
+      showToast(e.target.checked ? 'Dark Mode ON' : 'Light Mode ON', 'info');
+    });
+
+    document.getElementById('menu-rules-btn').addEventListener('click', openRulesModal);
+    document.getElementById('close-rules-modal').addEventListener('click', closeRulesModal);
+    rulesModal.addEventListener('click', (e) => {
+      if (e.target === rulesModal) closeRulesModal();
+    });
+
+    document.getElementById('menu-my-bets-btn').addEventListener('click', () => {
+      closeSideMenu();
+      tabMyBets.click();
+    });
+
+    document.getElementById('menu-free-bets-btn').addEventListener('click', () => {
+      closeSideMenu();
+      showToast('No free bets active in virtual mode', 'info');
+    });
+
+    document.getElementById('menu-limits-btn').addEventListener('click', () => {
+      closeSideMenu();
+      showToast('Min Bet: 10 PTS • Max Bet: 100,000 PTS', 'info');
+    });
+
+    document.querySelectorAll('.rule-acc-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.acc;
+        const body = document.getElementById(`acc-${key}`);
+        const arrow = btn.querySelector('.rule-arrow');
+        if (!body) return;
+        const hidden = body.classList.toggle('hidden');
+        if (arrow) arrow.textContent = hidden ? '⌄' : '⌃';
+      });
+    });
+
+    document.getElementById('close-how-to-play').addEventListener('click', closeHowToPlayModal);
+    document.getElementById('start-how-to-play-btn').addEventListener('click', closeHowToPlayModal);
+
+    function setActiveTabButton(targetTab) {
+      STATE.activeTab = targetTab;
+      const activeCls = 'py-1.5 px-2 rounded-lg text-xs font-bold bg-[#282e3f] text-white shadow transition';
+      const inactiveCls = 'py-1.5 px-2 rounded-lg text-xs font-bold text-gray-400 hover:text-white transition';
+      tabAllBets.className = targetTab === 'ALL' ? activeCls : inactiveCls;
+      tabMyBets.className = targetTab === 'MY' ? activeCls : inactiveCls;
+      tabTopWins.className = targetTab === 'TOP' ? activeCls : inactiveCls;
+      renderSidebar();
+    }
+
+    tabAllBets.addEventListener('click', () => setActiveTabButton('ALL'));
+    tabMyBets.addEventListener('click', () => setActiveTabButton('MY'));
+    tabTopWins.addEventListener('click', () => setActiveTabButton('TOP'));
 
     document.getElementById('action-btn-0').addEventListener('click', () => handlePanelAction(0));
     document.getElementById('action-btn-1').addEventListener('click', () => handlePanelAction(1));
@@ -1650,7 +2156,7 @@
         const delta = parseInt(btn.dataset.delta, 10);
         if (STATE.panels[panelIdx].status !== 'IDLE') return;
         const inputEl = document.getElementById(`bet-input-${panelIdx}`);
-        const nextVal = Math.max(10, Math.min(100000, (parseInt(inputEl.value, 10) || 100) + delta));
+        const nextVal = Math.max(10, Math.min(100000, (parseInt(inputEl.value, 10) || 50) + delta));
         inputEl.value = nextVal;
         syncPanelInput(panelIdx);
         sound.playBetClick();
@@ -1672,6 +2178,14 @@
     [0, 1].forEach((idx) => {
       document.getElementById(`bet-input-${idx}`).addEventListener('change', () => syncPanelInput(idx));
 
+      document.getElementById(`autoplay-toggle-${idx}`).addEventListener('change', (e) => {
+        STATE.panels[idx].autoplay = e.target.checked;
+        sound.playBetClick();
+        if (e.target.checked && STATE.phase === 'WAITING' && STATE.panels[idx].status === 'IDLE') {
+          placeRealStake(idx, true);
+        }
+      });
+
       document.getElementById(`auto-toggle-${idx}`).addEventListener('change', (e) => {
         STATE.panels[idx].autoCashout = e.target.checked;
         sound.playBetClick();
@@ -1687,9 +2201,13 @@
     });
 
     window.onload = async function () {
+      refreshUserBadge();
+      updateLiveClock();
       resizeCanvas();
       await syncServerClock();
+      await fetchServerAviatorState();
       await hydrateAviatorHistory();
+
       if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === 'function') {
         const w = await window.SoniWallet.refreshFromServer(STATE.playerName);
         if (w) {
@@ -1697,11 +2215,23 @@
           if (typeof w.exposure === 'number') STATE.exposure = Math.floor(w.exposure);
         }
       }
+
       updateBalanceUI();
       renderHistoryBar();
       const wallNow = nowWallMs();
       applyGlobalRoundState(locateGlobalRound(wallNow), wallNow);
+
+      setTimeout(() => {
+        if (splashOverlay) splashOverlay.classList.add('hidden');
+        if (localStorage.getItem('aviator_skip_howto_v1') !== '1') {
+          howToPlayModal.classList.remove('hidden');
+          howToPlayModal.classList.add('flex');
+        }
+      }, 900);
+
+      setInterval(updateLiveClock, 10000);
       setInterval(syncServerClock, 15000);
+      setInterval(fetchServerAviatorState, 1200);
       requestAnimationFrame(gameLoop);
     };
   </script>
