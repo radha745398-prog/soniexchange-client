@@ -4,6 +4,8 @@ const path = require('path');
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const RESULTS_BACKUP_FILE = path.join(DATA_DIR, 'roundResults.json');
 const IST_TIMEZONE = 'Asia/Kolkata';
+const AVIATOR_RETENTION_DAYS = 5;
+const AVIATOR_RETENTION_MS = AVIATOR_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
 let writeQueue = Promise.resolve();
 
@@ -53,6 +55,17 @@ function normalizeQueryDate(rawDate) {
     return s;
 }
 
+function isAviatorGame(gameName) {
+    return String(gameName || '').trim().toLowerCase() === 'aviator';
+}
+
+function isExpiredAviatorItem(item, nowMs = Date.now()) {
+    if (!item || !isAviatorGame(item.game)) return false;
+    const ts = Number(item.timestamp || Date.parse(item.createdAt || '') || Date.parse(`${item.date}T00:00:00+05:30`) || 0);
+    if (!Number.isFinite(ts) || ts <= 0) return false;
+    return (nowMs - ts) > AVIATOR_RETENTION_MS;
+}
+
 function loadLocalResults() {
     try {
         if (!fs.existsSync(RESULTS_BACKUP_FILE)) return [];
@@ -63,9 +76,38 @@ function loadLocalResults() {
     }
 }
 
+function writeLocalResultsList(list) {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(RESULTS_BACKUP_FILE, JSON.stringify(list, null, 2), 'utf8');
+}
+
 function normalizeResultItem(raw, fallbackId = '') {
     if (!raw || typeof raw !== 'object') return null;
     const roundId = String(raw.roundId ?? raw.round_id ?? '').trim();
+    const game = String(raw.game || 'Beach Roulette').trim() || 'Beach Roulette';
+    const timestamp = Number(raw.timestamp || Date.parse(raw.createdAt || '') || Date.now());
+    const date = normalizeQueryDate(raw.date || getTodayDateStr(timestamp));
+    const id = String(raw.id || fallbackId || `${game}_${date}_${roundId}`).trim();
+
+    if (!roundId && !id) return null;
+
+    if (isAviatorGame(game)) {
+        const rawMult = raw.multiplier ?? raw.winnerNumber ?? raw.winner;
+        const multNum = Number(String(rawMult ?? '').replace(/x$/i, ''));
+        const hasMult = Number.isFinite(multNum) && multNum > 0;
+        const multStr = hasMult ? `${multNum.toFixed(2)}x` : String(rawMult || '').trim();
+        return {
+            id,
+            roundId,
+            winner: multStr,
+            winnerNumber: hasMult ? multNum : multStr,
+            multiplier: hasMult ? multNum : null,
+            game,
+            date,
+            timestamp
+        };
+    }
+
     const rawWinNum = raw.winnerNumber !== undefined && raw.winnerNumber !== null
         ? Number(raw.winnerNumber)
         : Number(raw.winner);
@@ -73,12 +115,6 @@ function normalizeResultItem(raw, fallbackId = '') {
     const winnerStr = raw.winner !== undefined && raw.winner !== null && String(raw.winner).trim() !== ''
         ? String(raw.winner).trim().padStart(2, '0')
         : (Number.isFinite(cleanWinnerNum) ? String(cleanWinnerNum).padStart(2, '0') : '');
-    const game = String(raw.game || 'Beach Roulette').trim() || 'Beach Roulette';
-    const timestamp = Number(raw.timestamp || Date.parse(raw.createdAt || '') || Date.now());
-    const date = normalizeQueryDate(raw.date || getTodayDateStr(timestamp));
-    const id = String(raw.id || fallbackId || `${date}_${roundId}`).trim();
-
-    if (!roundId && !id) return null;
 
     return {
         id,
@@ -91,26 +127,61 @@ function normalizeResultItem(raw, fallbackId = '') {
     };
 }
 
+async function pruneExpiredAviatorRecords(db, nowMs = Date.now()) {
+    const existing = loadLocalResults();
+    const keptLocal = [];
+    const expiredIds = [];
+
+    for (const raw of existing) {
+        const norm = normalizeResultItem(raw);
+        if (!norm) continue;
+        if (isExpiredAviatorItem(norm, nowMs)) {
+            if (norm.id) expiredIds.push(norm.id);
+        } else {
+            keptLocal.push(norm);
+        }
+    }
+
+    if (keptLocal.length !== existing.length) {
+        writeQueue = writeQueue.then(() => {
+            writeLocalResultsList(keptLocal);
+        }).catch((err) => {
+            console.error('[PRUNE_AVIATOR_LOCAL_ERR]', err.message);
+        });
+        await writeQueue;
+    }
+
+    if (db && typeof db.collection === 'function' && expiredIds.length > 0) {
+        for (const docId of expiredIds) {
+            try {
+                await db.collection('roundResults').doc(docId).delete();
+            } catch (_) {}
+        }
+    }
+}
+
 function saveLocalResult(record) {
     writeQueue = writeQueue
         .then(() => {
-            if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+            const nowMs = Date.now();
             const existing = loadLocalResults();
             const map = new Map();
             for (const item of existing) {
                 const norm = normalizeResultItem(item);
-                if (norm) map.set(norm.id || `${norm.date}_${norm.roundId}`, norm);
+                if (norm && !isExpiredAviatorItem(norm, nowMs)) {
+                    map.set(norm.id || `${norm.game}_${norm.date}_${norm.roundId}`, norm);
+                }
             }
             const incoming = normalizeResultItem(record);
-            if (incoming) {
-                map.set(incoming.id || `${incoming.date}_${incoming.roundId}`, incoming);
+            if (incoming && !isExpiredAviatorItem(incoming, nowMs)) {
+                map.set(incoming.id || `${incoming.game}_${incoming.date}_${incoming.roundId}`, incoming);
             }
             const merged = Array.from(map.values()).sort((a, b) => {
                 const tsDiff = Number(b.timestamp || 0) - Number(a.timestamp || 0);
                 if (tsDiff !== 0) return tsDiff;
                 return Number(b.roundId || 0) - Number(a.roundId || 0);
             });
-            fs.writeFileSync(RESULTS_BACKUP_FILE, JSON.stringify(merged, null, 2), 'utf8');
+            writeLocalResultsList(merged);
         })
         .catch((err) => {
             console.error('[SAVE_LOCAL_RESULT_ERR]', err.message);
@@ -120,41 +191,68 @@ function saveLocalResult(record) {
 
 async function recordRoundResult(req, res, db) {
     try {
-        const { roundId, winner, game = 'Beach Roulette', date } = req.body || {};
+        const { roundId, winner, multiplier, game = 'Beach Roulette', date, timestamp: bodyTs } = req.body || {};
         const cleanRoundId = String(roundId || '').trim();
-        const winnerNum = Number(winner);
-        const resultDate = normalizeQueryDate(date);
+        const cleanGame = String(game || 'Beach Roulette').trim() || 'Beach Roulette';
+        const timestamp = Number.isFinite(Number(bodyTs)) && Number(bodyTs) > 0 ? Number(bodyTs) : Date.now();
+        const resultDate = normalizeQueryDate(date || getTodayDateStr(timestamp));
 
-        if (!cleanRoundId || !Number.isFinite(winnerNum)) {
-            return res.status(400).json({ success: false, error: 'Valid roundId and winner required' });
+        if (!cleanRoundId) {
+            return res.status(400).json({ success: false, error: 'Valid roundId required' });
         }
 
-        const cleanWinnerNum = Math.trunc(winnerNum);
-        const formattedWinner = String(cleanWinnerNum).padStart(2, '0');
-        const cleanGame = String(game || 'Beach Roulette').trim() || 'Beach Roulette';
-        const docId = `${resultDate}_${cleanRoundId}`;
-        const timestamp = Date.now();
+        let record;
 
-        const record = {
-            id: docId,
-            roundId: cleanRoundId,
-            winner: formattedWinner,
-            winnerNumber: cleanWinnerNum,
-            game: cleanGame,
-            date: resultDate,
-            createdAt: new Date(timestamp).toISOString(),
-            timestamp
-        };
+        if (isAviatorGame(cleanGame)) {
+            const rawMult = multiplier ?? winner;
+            const multNum = Number(String(rawMult ?? '').replace(/x$/i, ''));
+            if (!Number.isFinite(multNum) || multNum <= 0) {
+                return res.status(400).json({ success: false, error: 'Valid Aviator multiplier required' });
+            }
+            const formattedMult = `${multNum.toFixed(2)}x`;
+            const docId = `Aviator_${resultDate}_${cleanRoundId}`;
+            record = {
+                id: docId,
+                roundId: cleanRoundId,
+                winner: formattedMult,
+                winnerNumber: multNum,
+                multiplier: multNum,
+                game: 'Aviator',
+                date: resultDate,
+                createdAt: new Date(timestamp).toISOString(),
+                timestamp
+            };
+        } else {
+            const winnerNum = Number(winner);
+            if (!Number.isFinite(winnerNum)) {
+                return res.status(400).json({ success: false, error: 'Valid roundId and winner required' });
+            }
+            const cleanWinnerNum = Math.trunc(winnerNum);
+            const formattedWinner = String(cleanWinnerNum).padStart(2, '0');
+            const docId = `${cleanGame}_${resultDate}_${cleanRoundId}`;
+            record = {
+                id: docId,
+                roundId: cleanRoundId,
+                winner: formattedWinner,
+                winnerNumber: cleanWinnerNum,
+                game: cleanGame,
+                date: resultDate,
+                createdAt: new Date(timestamp).toISOString(),
+                timestamp
+            };
+        }
 
         await saveLocalResult(record);
 
         if (db && typeof db.collection === 'function') {
-            await db.collection('roundResults').doc(docId).set(record, { merge: true });
+            await db.collection('roundResults').doc(record.id).set(record, { merge: true });
         }
+
+        await pruneExpiredAviatorRecords(db, timestamp);
 
         return res.json({
             success: true,
-            id: docId,
+            id: record.id,
             record
         });
     } catch (err) {
@@ -165,6 +263,8 @@ async function recordRoundResult(req, res, db) {
 
 async function getRoundResults(req, res, db) {
     try {
+        await pruneExpiredAviatorRecords(db, Date.now());
+
         const selectedDate = normalizeQueryDate(req.query.date);
         const selectedGame = String(req.query.game || 'ALL').trim();
         const searchTerm = String(req.query.q || req.query.search || req.query.roundId || '').trim().toLowerCase();
@@ -175,9 +275,9 @@ async function getRoundResults(req, res, db) {
             const norm = normalizeResultItem(d);
             if (!norm) return;
             const dateMatch = norm.date === selectedDate;
-            const gameMatch = selectedGame === 'ALL' || !selectedGame || norm.game === selectedGame;
+            const gameMatch = selectedGame === 'ALL' || !selectedGame || norm.game.toLowerCase() === selectedGame.toLowerCase();
             if (dateMatch && gameMatch) {
-                mergedByKey.set(norm.id || `${norm.date}_${norm.roundId}`, norm);
+                mergedByKey.set(norm.id || `${norm.game}_${norm.date}_${norm.roundId}`, norm);
             }
         });
 
@@ -185,10 +285,10 @@ async function getRoundResults(req, res, db) {
             const snap = await db.collection('roundResults').where('date', '==', selectedDate).get();
             snap.forEach((docSnap) => {
                 const norm = normalizeResultItem(docSnap.data() || {}, docSnap.id);
-                if (!norm) return;
-                const gameMatch = selectedGame === 'ALL' || !selectedGame || norm.game === selectedGame;
+                if (!norm || isExpiredAviatorItem(norm, Date.now())) return;
+                const gameMatch = selectedGame === 'ALL' || !selectedGame || norm.game.toLowerCase() === selectedGame.toLowerCase();
                 if (gameMatch) {
-                    mergedByKey.set(norm.id || `${norm.date}_${norm.roundId}`, norm);
+                    mergedByKey.set(norm.id || `${norm.game}_${norm.date}_${norm.roundId}`, norm);
                 }
             });
         }
@@ -200,7 +300,8 @@ async function getRoundResults(req, res, db) {
                 const rid = String(item.roundId || '').toLowerCase();
                 const win = String(item.winner || '').toLowerCase();
                 const winNum = String(item.winnerNumber ?? '').toLowerCase();
-                return rid.includes(searchTerm) || win.includes(searchTerm) || winNum.includes(searchTerm);
+                const mult = String(item.multiplier ?? '').toLowerCase();
+                return rid.includes(searchTerm) || win.includes(searchTerm) || winNum.includes(searchTerm) || mult.includes(searchTerm);
             });
         }
 
@@ -222,6 +323,7 @@ module.exports = {
     normalizeQueryDate,
     loadLocalResults,
     saveLocalResult,
+    pruneExpiredAviatorRecords,
     recordRoundResult,
     getRoundResults
 };
