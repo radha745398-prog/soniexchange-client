@@ -82,7 +82,7 @@ function saveLocalResult(record) {
                 if (tsDiff !== 0) return tsDiff;
                 return Number(b.roundId || 0) - Number(a.roundId || 0);
             });
-            fs.writeFileSync(RESULTS_BACKUP_FILE, JSON.stringify(merged.slice(0, 50000), null, 2), 'utf8');
+            fs.writeFileSync(RESULTS_BACKUP_FILE, JSON.stringify(merged, null, 2), 'utf8');
         })
         .catch(() => {});
     return writeQueue;
