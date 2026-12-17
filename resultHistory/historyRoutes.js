@@ -9,7 +9,22 @@ function setupHistoryRoutes(db) {
 
     router.get('/casino-results/roulette11', async (req, res) => {
         const loggedInUser = req.query.username || req.session?.loggedInUser || 'Soniexchange';
-        const todayIso = getTodayDateStr();
+        const todayIso = req.query.date || getTodayDateStr();
+        const requestedGame = String(req.query.game || 'Beach Roulette').trim();
+
+        const gameOptions = [
+            { value: 'ALL', label: 'All Roulette Games' },
+            { value: 'Beach Roulette', label: 'Beach Roulette' },
+            { value: 'Golden Roulette', label: 'Golden Roulette' },
+            { value: 'Aviator', label: 'Aviator' }
+        ];
+
+        const gameSelectHtml = gameOptions
+            .map((opt) => {
+                const selected = opt.value.toLowerCase() === requestedGame.toLowerCase() ? ' selected' : '';
+                return `<option value="${opt.value}"${selected}>${opt.label}</option>`;
+            })
+            .join('');
 
         res.send(`
             <!DOCTYPE html>
@@ -27,7 +42,7 @@ function setupHistoryRoutes(db) {
                 </div>
 
                 <div class="bg-[#2c9d78] text-white px-4 py-2 font-bold text-xs flex justify-between items-center">
-                    <span>Casino Results</span>
+                    <span>Casino Results (5-Day Rolling History)</span>
                     <span id="liveStatusPill" class="text-[10px] bg-black/25 px-2 py-0.5 rounded">LIVE SYNC: ON</span>
                 </div>
 
@@ -36,9 +51,7 @@ function setupHistoryRoutes(db) {
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <input type="date" id="resultDateInput" value="${todayIso}" onchange="loadResults(1, true)" class="border border-gray-300 rounded p-2 text-xs bg-white text-gray-800">
                             <select id="resultGameSelect" onchange="loadResults(1, true)" class="border border-gray-300 rounded p-2 text-xs bg-white text-gray-800">
-                                <option value="ALL">All Roulette Games</option>
-                                <option value="Beach Roulette" selected>Beach Roulette</option>
-                                <option value="Golden Roulette">Golden Roulette</option>
+                                ${gameSelectHtml}
                             </select>
                         </div>
                         <button type="button" onclick="loadResults(1, true)" class="w-full bg-[#36546c] hover:bg-[#273e50] text-white font-bold py-2 rounded text-xs cursor-pointer">
@@ -59,8 +72,8 @@ function setupHistoryRoutes(db) {
                                 <span>Entries</span>
                             </div>
                             <div class="flex items-center space-x-1.5">
-                                <span>Search:</span>
-                                <input type="text" id="resultSearchInput" oninput="renderTable(1)" placeholder="Round ID or Winner..." class="border border-gray-300 rounded px-2 py-1 bg-white w-36">
+                                <span>Search Round / Result:</span>
+                                <input type="text" id="resultSearchInput" oninput="renderTable(1)" placeholder="Round ID or Multiplier/Winner..." class="border border-gray-300 rounded px-2 py-1 bg-white w-44">
                                 <span id="totalRecordsBadge" class="text-gray-500 font-semibold">0 records...</span>
                             </div>
                         </div>
@@ -69,12 +82,13 @@ function setupHistoryRoutes(db) {
                             <table class="w-full border-collapse text-left">
                                 <thead>
                                     <tr class="bg-[#2c9d78] text-white text-xs">
-                                        <th class="p-2.5 w-1/2">Round ID</th>
-                                        <th class="p-2.5 w-1/2">Winner</th>
+                                        <th class="p-2.5 w-1/3">Round ID</th>
+                                        <th class="p-2.5 w-1/3">Game</th>
+                                        <th class="p-2.5 w-1/3">Result / Udan</th>
                                     </tr>
                                 </thead>
                                 <tbody id="resultsTableBody" class="divide-y divide-gray-200 text-xs">
-                                    <tr><td colspan="2" class="p-4 text-center text-gray-500">Loading results...</td></tr>
+                                    <tr><td colspan="3" class="p-4 text-center text-gray-500">Loading results...</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -103,8 +117,25 @@ function setupHistoryRoutes(db) {
                     let totalPages = 1;
                     let isFetching = false;
 
-                    function getWinnerBadgeHTML(rawWinner) {
-                        const num = Number(rawWinner);
+                    function getWinnerBadgeHTML(row) {
+                        const gameName = String(row.game || '').toLowerCase();
+                        const rawWinner = row.multiplier ?? row.winner ?? row.winnerNumber;
+
+                        if (gameName.includes('aviator') || String(rawWinner || '').includes('x')) {
+                            const parsedMult = Number(String(rawWinner ?? '').replace(/x$/i, ''));
+                            const multLabel = Number.isFinite(parsedMult) && parsedMult > 0
+                                ? parsedMult.toFixed(2) + 'x'
+                                : String(rawWinner || '1.00x');
+                            const badgeColor = Number.isFinite(parsedMult) && parsedMult >= 10
+                                ? 'bg-amber-600'
+                                : (Number.isFinite(parsedMult) && parsedMult >= 2 ? 'bg-purple-700' : 'bg-rose-600');
+                            return '<span class="inline-block px-2.5 py-0.5 rounded font-mono font-bold text-white ' + badgeColor + '">' + multLabel + '</span>';
+                        }
+
+                        const num = Number(row.winnerNumber ?? row.winner);
+                        if (!Number.isFinite(num)) {
+                            return '<span class="inline-block px-2.5 py-0.5 rounded font-bold text-white bg-gray-700">' + String(rawWinner || '--') + '</span>';
+                        }
                         const label = String(Math.trunc(num)).padStart(2, '0');
                         if (num === 0) {
                             return '<span class="inline-block px-2.5 py-0.5 rounded font-bold text-white bg-green-600">' + label + '</span>';
@@ -117,7 +148,7 @@ function setupHistoryRoutes(db) {
 
                     function computeSignature(rows) {
                         if (!Array.isArray(rows) || rows.length === 0) return 'empty';
-                        return rows.length + '|' + String(rows[0].roundId || '') + '|' + String(rows[0].winnerNumber ?? rows[0].winner ?? '');
+                        return rows.length + '|' + String(rows[0].roundId || '') + '|' + String(rows[0].multiplier ?? rows[0].winnerNumber ?? rows[0].winner ?? '');
                     }
 
                     async function loadResults(page = null, showLoadingRow = false) {
@@ -129,7 +160,7 @@ function setupHistoryRoutes(db) {
                         const tbody = document.getElementById('resultsTableBody');
 
                         if (showLoadingRow || allResults.length === 0) {
-                            tbody.innerHTML = '<tr><td colspan="2" class="p-4 text-center text-gray-500">Loading...</td></tr>';
+                            tbody.innerHTML = '<tr><td colspan="3" class="p-4 text-center text-gray-500">Loading...</td></tr>';
                         }
 
                         try {
@@ -150,7 +181,7 @@ function setupHistoryRoutes(db) {
                             }
                         } catch (err) {
                             if (allResults.length === 0) {
-                                tbody.innerHTML = '<tr><td colspan="2" class="p-4 text-center text-red-600">Failed to load history</td></tr>';
+                                tbody.innerHTML = '<tr><td colspan="3" class="p-4 text-center text-red-600">Failed to load history</td></tr>';
                             }
                         } finally {
                             isFetching = false;
@@ -162,7 +193,9 @@ function setupHistoryRoutes(db) {
                         if (!q) return allResults;
                         return allResults.filter(r =>
                             String(r.roundId || '').toLowerCase().includes(q) ||
-                            String(r.winner || '').toLowerCase().includes(q)
+                            String(r.winner || '').toLowerCase().includes(q) ||
+                            String(r.multiplier || '').toLowerCase().includes(q) ||
+                            String(r.game || '').toLowerCase().includes(q)
                         );
                     }
 
@@ -181,15 +214,17 @@ function setupHistoryRoutes(db) {
                         const tbody = document.getElementById('resultsTableBody');
 
                         if (pageRows.length === 0) {
-                            tbody.innerHTML = '<tr><td colspan="2" class="p-4 text-center text-gray-500">0 records...</td></tr>';
+                            tbody.innerHTML = '<tr><td colspan="3" class="p-4 text-center text-gray-500">0 records...</td></tr>';
                             return;
                         }
 
                         tbody.innerHTML = pageRows.map((row, idx) => {
                             const rowBg = idx % 2 === 1 ? 'bg-gray-100' : 'bg-white';
+                            const gameLabel = row.game || document.getElementById('resultGameSelect').value || 'Game';
                             return '<tr class="' + rowBg + '">' +
                                 '<td class="p-2.5 font-mono text-gray-800">' + row.roundId + '</td>' +
-                                '<td class="p-2.5">' + getWinnerBadgeHTML(row.winnerNumber ?? row.winner) + '</td>' +
+                                '<td class="p-2.5 text-gray-700 font-semibold">' + gameLabel + '</td>' +
+                                '<td class="p-2.5">' + getWinnerBadgeHTML(row) + '</td>' +
                             '</tr>';
                         }).join('');
                     }
@@ -209,13 +244,19 @@ function setupHistoryRoutes(db) {
                         if (!payload) return;
                         const rid = String(payload.roundId || '').trim();
                         if (!rid) return;
-                        const exists = allResults.some(r => String(r.roundId) === rid);
+                        const selectedGame = document.getElementById('resultGameSelect').value;
+                        const itemGame = String(payload.game || 'Beach Roulette');
+                        if (selectedGame !== 'ALL' && selectedGame.toLowerCase() !== itemGame.toLowerCase()) {
+                            return;
+                        }
+                        const exists = allResults.some(r => String(r.roundId) === rid && String(r.game || '') === itemGame);
                         if (!exists) {
                             allResults.unshift({
                                 roundId: rid,
-                                winner: String(payload.winner ?? '').padStart(2, '0'),
+                                winner: String(payload.winner ?? ''),
                                 winnerNumber: payload.winnerNumber ?? payload.winner,
-                                game: payload.game || 'Beach Roulette',
+                                multiplier: payload.multiplier,
+                                game: itemGame,
                                 date: payload.date || '',
                                 timestamp: payload.timestamp || Date.now()
                             });
