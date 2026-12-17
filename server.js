@@ -1425,13 +1425,13 @@ app.get('/match/:id', async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// 24/7 BACKGROUND ROULETTE AUTO-SETTLER (ALL CYCLES / ALL DAYS FROM TODAY ONWARD)
+// 24/7 BACKGROUND ROULETTE AUTO-SETTLER (ROUND-BY-ROUND + GAP CATCHUP)
 // ---------------------------------------------------------------------------
 const ROULETTE_OPEN_BET_MS = 19 * 1000;
 const ROULETTE_SPIN_MS = 20 * 1000;
 const ROULETTE_CYCLE_MS = ROULETTE_OPEN_BET_MS + ROULETTE_SPIN_MS;
 const ROULETTE_GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
-const MAX_CATCHUP_CYCLES_ON_GAP = 720;
+const MAX_CATCHUP_CYCLES_ON_GAP = 2200;
 
 const ROULETTE_SERVER_CLIP_WINNERS = [
     16, 3, 31, 17, 2, 27, 20, 31, 28, 17, 3, 0,
@@ -1441,6 +1441,7 @@ const ROULETTE_SERVER_CLIP_WINNERS = [
 const autoSettledCycleIds = new Set();
 let lastObservedRouletteCycle = null;
 let seededExistingRoundIds = false;
+let isSettlerTickRunning = false;
 
 function getCycleEndTimestampMs(cycleIdx) {
     const cleanCycle = Math.max(0, Math.trunc(Number(cycleIdx) || 0));
@@ -1452,7 +1453,7 @@ function getServerRouletteWinner(cycleIdx) {
     return ROULETTE_SERVER_CLIP_WINNERS[idx];
 }
 
-async function seedAlreadyRecordedCycles() {
+function seedAlreadyRecordedCycles() {
     if (seededExistingRoundIds) return;
     seededExistingRoundIds = true;
 
@@ -1485,7 +1486,7 @@ async function persistServerRouletteCycle(cycleIdx) {
         winnerNumber: winnerNum,
         game: 'Beach Roulette',
         date: resultDate,
-        source: 'client-24x7-worker',
+        source: 'server-24x7-worker',
         createdAt: new Date(cycleSettledMs).toISOString(),
         timestamp: cycleSettledMs
     };
@@ -1495,19 +1496,22 @@ async function persistServerRouletteCycle(cycleIdx) {
 
 function startBackgroundRouletteSettler() {
     const tick = async () => {
+        if (isSettlerTickRunning) return;
+        isSettlerTickRunning = true;
+
         try {
-            await seedAlreadyRecordedCycles();
+            seedAlreadyRecordedCycles();
 
             const now = Date.now();
             const sinceEpoch = Math.max(0, now - ROULETTE_GLOBAL_EPOCH_MS);
             const activeCycle = Math.floor(sinceEpoch / ROULETTE_CYCLE_MS);
 
             if (lastObservedRouletteCycle === null) {
-                lastObservedRouletteCycle = activeCycle;
-                const startInitial = Math.max(0, activeCycle - 60);
+                const startInitial = Math.max(0, activeCycle - MAX_CATCHUP_CYCLES_ON_GAP);
                 for (let c = startInitial; c < activeCycle; c++) {
                     await persistServerRouletteCycle(c);
                 }
+                lastObservedRouletteCycle = activeCycle;
                 return;
             }
 
@@ -1523,6 +1527,8 @@ function startBackgroundRouletteSettler() {
             }
         } catch (err) {
             console.error('[ROULETTE_24X7] Loop error:', err.message);
+        } finally {
+            isSettlerTickRunning = false;
         }
     };
 
