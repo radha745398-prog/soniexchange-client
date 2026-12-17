@@ -24,7 +24,12 @@ const { fetchSeriesMatchesRaw, normalizeUpcomingMatchCard } = require('./service
 const { renderDashboardPage } = require('./clientViews/dashboardView');
 const { renderMatchDetailPage } = require('./clientViews/matchDetailView');
 const setupHistoryRoutes = require('./resultHistory/historyRoutes');
-const { getTodayDateStr, loadLocalResults, saveLocalResult } = require('./resultHistory/historyController');
+const {
+    getTodayDateStr,
+    loadLocalResults,
+    saveLocalResult,
+    pruneExpiredAviatorRecords
+} = require('./resultHistory/historyController');
 
 app.use((req, res, next) => {
     const origin = req.headers.origin;
@@ -1425,7 +1430,7 @@ app.get('/match/:id', async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// 24/7 BACKGROUND ROULETTE AUTO-SETTLER (ROUND-BY-ROUND + GAP CATCHUP)
+// 24/7 BACKGROUND ROULETTE AUTO-SETTLER (UNLIMITED HISTORY)
 // ---------------------------------------------------------------------------
 const ROULETTE_OPEN_BET_MS = 19 * 1000;
 const ROULETTE_SPIN_MS = 20 * 1000;
@@ -1460,7 +1465,8 @@ function seedAlreadyRecordedCycles() {
     try {
         const parsed = loadLocalResults();
         parsed.forEach((item) => {
-            if (item && item.roundId !== undefined && item.roundId !== null) {
+            const g = String(item?.game || 'Beach Roulette').toLowerCase();
+            if (g !== 'aviator' && item && item.roundId !== undefined && item.roundId !== null) {
                 autoSettledCycleIds.add(String(item.roundId).trim());
             }
         });
@@ -1477,7 +1483,7 @@ async function persistServerRouletteCycle(cycleIdx) {
     const formattedWinner = String(winnerNum).padStart(2, '0');
     const cycleSettledMs = getCycleEndTimestampMs(cleanCycle);
     const resultDate = getTodayDateStr(cycleSettledMs);
-    const docId = `${resultDate}_${roundId}`;
+    const docId = `Beach Roulette_${resultDate}_${roundId}`;
 
     const record = {
         id: docId,
@@ -1536,8 +1542,144 @@ function startBackgroundRouletteSettler() {
     setInterval(tick, 1000);
 }
 
+// ---------------------------------------------------------------------------
+// 24/7 BACKGROUND AVIATOR AUTO-SETTLER (5-DAY ROLLING HISTORY)
+// ---------------------------------------------------------------------------
+const AVIATOR_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
+const AVIATOR_WAIT_MS = 5000;
+const AVIATOR_MAX_FLIGHT_MS = 16000;
+const AVIATOR_CRASH_SHOW_MS = 3000;
+const AVIATOR_MAX_CATCHUP_ROUNDS = 400;
+
+function getAviatorCrashPoint(roundIdx) {
+    const n = Math.max(1, Number(roundIdx) || 1);
+    const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+    const r = x - Math.floor(x);
+    if (r < 0.05) {
+        return +(1.00 + r * 0.8).toFixed(2);
+    }
+    const raw = 0.97 / (1 - r * 0.96);
+    return +Math.min(25.00, Math.max(1.05, raw)).toFixed(2);
+}
+
+function getAviatorFlightMs(crashPt) {
+    const c = -Math.log(Math.max(1.0, Number(crashPt) || 1.0));
+    if (c <= 0) return 0;
+    const a = 0.012;
+    const b = 0.085;
+    const disc = Math.sqrt(b * b - 4 * a * c);
+    const sec = Math.max(0.05, (-b + disc) / (2 * a));
+    return Math.min(AVIATOR_MAX_FLIGHT_MS, sec * 1000);
+}
+
+function getAviatorCycleMs(roundIdx) {
+    return AVIATOR_WAIT_MS + getAviatorFlightMs(getAviatorCrashPoint(roundIdx)) + AVIATOR_CRASH_SHOW_MS;
+}
+
+function locateActiveAviatorRound(wallMs) {
+    const avgCycle = AVIATOR_WAIT_MS + 4200 + AVIATOR_CRASH_SHOW_MS;
+    let idx = Math.max(1, Math.floor((wallMs - AVIATOR_EPOCH_MS) / avgCycle) + 1);
+    let cursorMs = AVIATOR_EPOCH_MS + (idx - 1) * avgCycle;
+
+    while (cursorMs + getAviatorCycleMs(idx) <= wallMs) {
+        cursorMs += getAviatorCycleMs(idx);
+        idx += 1;
+    }
+    while (idx > 1 && cursorMs > wallMs) {
+        idx -= 1;
+        cursorMs -= getAviatorCycleMs(idx);
+    }
+
+    const crashPoint = getAviatorCrashPoint(idx);
+    const crashAtMs = cursorMs + AVIATOR_WAIT_MS + getAviatorFlightMs(crashPoint);
+    return { roundId: idx, crashPoint, crashAtMs };
+}
+
+const settledAviatorRoundIds = new Set();
+let lastObservedAviatorRound = null;
+let isAviatorTickRunning = false;
+
+function seedAlreadyRecordedAviatorRounds() {
+    try {
+        const parsed = loadLocalResults();
+        parsed.forEach((item) => {
+            if (String(item?.game || '').toLowerCase() === 'aviator' && item.roundId !== undefined) {
+                settledAviatorRoundIds.add(String(item.roundId).trim());
+            }
+        });
+    } catch (_) {}
+}
+
+async function persistServerAviatorRound(roundIdx, settledTs) {
+    const cleanIdx = Math.max(1, Math.trunc(Number(roundIdx) || 1));
+    const rid = String(cleanIdx);
+    if (settledAviatorRoundIds.has(rid)) return;
+    settledAviatorRoundIds.add(rid);
+
+    const mult = getAviatorCrashPoint(cleanIdx);
+    const ts = Number(settledTs) || Date.now();
+    const resultDate = getTodayDateStr(ts);
+    const docId = `Aviator_${resultDate}_${rid}`;
+
+    await saveLocalResult({
+        id: docId,
+        roundId: rid,
+        winner: `${mult.toFixed(2)}x`,
+        winnerNumber: mult,
+        multiplier: mult,
+        game: 'Aviator',
+        date: resultDate,
+        source: 'server-24x7-aviator',
+        createdAt: new Date(ts).toISOString(),
+        timestamp: ts
+    });
+}
+
+function startBackgroundAviatorSettler() {
+    seedAlreadyRecordedAviatorRounds();
+
+    const tick = async () => {
+        if (isAviatorTickRunning) return;
+        isAviatorTickRunning = true;
+
+        try {
+            const now = Date.now();
+            const current = locateActiveAviatorRound(now);
+            const activeIdx = current.roundId;
+
+            if (lastObservedAviatorRound === null) {
+                const startIdx = Math.max(1, activeIdx - AVIATOR_MAX_CATCHUP_ROUNDS);
+                for (let r = startIdx; r < activeIdx; r++) {
+                    await persistServerAviatorRound(r, now - (activeIdx - r) * 8000);
+                }
+                lastObservedAviatorRound = activeIdx;
+                return;
+            }
+
+            if (activeIdx > lastObservedAviatorRound) {
+                const startFrom = Math.max(1, Math.max(lastObservedAviatorRound, activeIdx - AVIATOR_MAX_CATCHUP_ROUNDS));
+                for (let r = startFrom; r < activeIdx; r++) {
+                    await persistServerAviatorRound(r, now);
+                }
+                lastObservedAviatorRound = activeIdx;
+            }
+        } catch (err) {
+            console.error('[AVIATOR_24X7] Loop error:', err.message);
+        } finally {
+            isAviatorTickRunning = false;
+        }
+    };
+
+    tick();
+    setInterval(tick, 1000);
+    setInterval(() => {
+        pruneExpiredAviatorRecords(firestoreDb, Date.now()).catch(() => {});
+    }, 10 * 60 * 1000);
+}
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, '0.0.0.0', () => {
     console.log(`Client server running on port ${PORT}`);
     startBackgroundRouletteSettler();
+    startBackgroundAviatorSettler();
 });
