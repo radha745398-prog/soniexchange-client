@@ -1116,6 +1116,132 @@ async function loadMatchData(matchId) {
     };
 }
 
+// ---------------------------------------------------------------------------
+// AVIATOR REAL-BET CRASH ENGINE (DUMMY PLAYERS NEVER AFFECT CRASH POINT)
+// ---------------------------------------------------------------------------
+const AVIATOR_LIVE_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
+const AVIATOR_LIVE_WAIT_MS = 5000;
+const AVIATOR_LIVE_FLIGHT_MS = 6500;
+const AVIATOR_LIVE_CRASH_SHOW_MS = 2500;
+const AVIATOR_LIVE_CYCLE_MS = AVIATOR_LIVE_WAIT_MS + AVIATOR_LIVE_FLIGHT_MS + AVIATOR_LIVE_CRASH_SHOW_MS;
+
+const aviatorRoundPlans = new Map();
+const realActiveBetsByRound = new Map();
+
+function recordRealAviatorBet(roundId, username, stake) {
+    const rid = String(roundId || '').trim();
+    const cleanUser = String(username || '').trim();
+    const cleanStake = Number(stake) || 0;
+    if (!rid || cleanStake <= 0) return;
+    if (!cleanUser || /^(bot_|dummy_|sim_)/i.test(cleanUser)) return;
+
+    if (!realActiveBetsByRound.has(rid)) {
+        realActiveBetsByRound.set(rid, new Map());
+    }
+    const userMap = realActiveBetsByRound.get(rid);
+    userMap.set(cleanUser.toLowerCase(), (userMap.get(cleanUser.toLowerCase()) || 0) + cleanStake);
+}
+
+function getRealStakeForRound(roundId) {
+    const userMap = realActiveBetsByRound.get(String(roundId || '').trim());
+    if (!userMap) return 0;
+    let sum = 0;
+    for (const v of userMap.values()) sum += Number(v) || 0;
+    return sum;
+}
+
+function pseudoRandom01(seedNum) {
+    const x = Math.sin(seedNum * 12.9898 + 78.233) * 43758.5453;
+    return x - Math.floor(x);
+}
+
+function computeControlledCrashPoint(roundIdx, realStakeTotal) {
+    const r1 = pseudoRandom01(roundIdx * 13 + 3);
+    const r2 = pseudoRandom01(roundIdx * 29 + 7);
+    const mix = (r1 * 0.65) + (r2 * 0.35);
+
+    if (!realStakeTotal || realStakeTotal <= 0) {
+        if (mix < 0.65) return +(5.0 + mix * 8.46).toFixed(2);
+        if (mix < 0.88) return +(10.5 + ((mix - 0.65) / 0.23) * 5.0).toFixed(2);
+        return +(15.5 + ((mix - 0.88) / 0.12) * 4.5).toFixed(2);
+    }
+
+    if (realStakeTotal >= 500) {
+        if (mix < 0.45) return +(1.05 + (mix / 0.45) * 0.33).toFixed(2);
+        return +(1.39 + ((mix - 0.45) / 0.55) * 0.57).toFixed(2);
+    }
+
+    if (realStakeTotal >= 100) {
+        if (mix < 0.25) return +(1.15 + (mix / 0.25) * 0.55).toFixed(2);
+        if (mix < 0.82) return +(1.70 + ((mix - 0.25) / 0.57) * 1.15).toFixed(2);
+        return +(2.85 + ((mix - 0.82) / 0.18) * 0.75).toFixed(2);
+    }
+
+    return +(1.20 + mix * 3.0).toFixed(2);
+}
+
+function getAviatorRoundSnapshot(wallMs = Date.now()) {
+    const elapsedSinceEpoch = Math.max(0, wallMs - AVIATOR_LIVE_EPOCH_MS);
+    const roundIdx = Math.floor(elapsedSinceEpoch / AVIATOR_LIVE_CYCLE_MS) + 1;
+    const cycleStartMs = AVIATOR_LIVE_EPOCH_MS + (roundIdx - 1) * AVIATOR_LIVE_CYCLE_MS;
+    const flightStartMs = cycleStartMs + AVIATOR_LIVE_WAIT_MS;
+    const crashAtMs = flightStartMs + AVIATOR_LIVE_FLIGHT_MS;
+    const cycleEndMs = cycleStartMs + AVIATOR_LIVE_CYCLE_MS;
+
+    let phase = 'WAITING';
+    if (wallMs >= flightStartMs && wallMs < crashAtMs) phase = 'FLYING';
+    else if (wallMs >= crashAtMs) phase = 'CRASHED';
+
+    const ridKey = String(roundIdx);
+    const currentRealStake = getRealStakeForRound(ridKey);
+    let plan = aviatorRoundPlans.get(ridKey);
+
+    if (!plan) {
+        plan = {
+            crashPoint: computeControlledCrashPoint(roundIdx, currentRealStake),
+            realStakeTotal: currentRealStake,
+            locked: phase !== 'WAITING'
+        };
+        aviatorRoundPlans.set(ridKey, plan);
+    } else if (!plan.locked) {
+        plan.realStakeTotal = currentRealStake;
+        plan.crashPoint = computeControlledCrashPoint(roundIdx, currentRealStake);
+        if (phase !== 'WAITING') plan.locked = true;
+    }
+
+    return {
+        now: wallMs,
+        roundId: roundIdx,
+        phase,
+        crashPoint: plan.crashPoint,
+        realStakeTotal: plan.realStakeTotal,
+        cycleStartMs,
+        flightStartMs,
+        flightDurationMs: AVIATOR_LIVE_FLIGHT_MS,
+        crashAtMs,
+        cycleEndMs
+    };
+}
+
+app.post('/api/aviator/bet', (req, res) => {
+    const { roundId, username, amount } = req.body || {};
+    const snap = getAviatorRoundSnapshot(Date.now());
+    const targetRound = roundId || snap.roundId;
+    recordRealAviatorBet(targetRound, username, amount);
+    const updated = getAviatorRoundSnapshot(Date.now());
+    return res.json({
+        success: true,
+        roundId: targetRound,
+        crashPoint: updated.crashPoint,
+        realStakeTotal: updated.realStakeTotal
+    });
+});
+
+app.get('/api/aviator/state', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    return res.json({ success: true, ...getAviatorRoundSnapshot(Date.now()) });
+});
+
 app.get('/api/time', (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
