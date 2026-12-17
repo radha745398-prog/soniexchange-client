@@ -63,31 +63,6 @@ function loadLocalResults() {
     }
 }
 
-function saveLocalResult(record) {
-    writeQueue = writeQueue
-        .then(() => {
-            if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-            const existing = loadLocalResults();
-            const map = new Map();
-            for (const item of existing) {
-                const norm = normalizeResultItem(item);
-                if (norm) map.set(norm.id || `${norm.date}_${norm.roundId}`, norm);
-            }
-            const incoming = normalizeResultItem(record);
-            if (incoming) {
-                map.set(incoming.id || `${incoming.date}_${incoming.roundId}`, incoming);
-            }
-            const merged = Array.from(map.values()).sort((a, b) => {
-                const tsDiff = Number(b.timestamp || 0) - Number(a.timestamp || 0);
-                if (tsDiff !== 0) return tsDiff;
-                return Number(b.roundId || 0) - Number(a.roundId || 0);
-            });
-            fs.writeFileSync(RESULTS_BACKUP_FILE, JSON.stringify(merged, null, 2), 'utf8');
-        })
-        .catch(() => {});
-    return writeQueue;
-}
-
 function normalizeResultItem(raw, fallbackId = '') {
     if (!raw || typeof raw !== 'object') return null;
     const roundId = String(raw.roundId ?? raw.round_id ?? '').trim();
@@ -114,6 +89,33 @@ function normalizeResultItem(raw, fallbackId = '') {
         date,
         timestamp
     };
+}
+
+function saveLocalResult(record) {
+    writeQueue = writeQueue
+        .then(() => {
+            if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+            const existing = loadLocalResults();
+            const map = new Map();
+            for (const item of existing) {
+                const norm = normalizeResultItem(item);
+                if (norm) map.set(norm.id || `${norm.date}_${norm.roundId}`, norm);
+            }
+            const incoming = normalizeResultItem(record);
+            if (incoming) {
+                map.set(incoming.id || `${incoming.date}_${incoming.roundId}`, incoming);
+            }
+            const merged = Array.from(map.values()).sort((a, b) => {
+                const tsDiff = Number(b.timestamp || 0) - Number(a.timestamp || 0);
+                if (tsDiff !== 0) return tsDiff;
+                return Number(b.roundId || 0) - Number(a.roundId || 0);
+            });
+            fs.writeFileSync(RESULTS_BACKUP_FILE, JSON.stringify(merged, null, 2), 'utf8');
+        })
+        .catch((err) => {
+            console.error('[SAVE_LOCAL_RESULT_ERR]', err.message);
+        });
+    return writeQueue;
 }
 
 async function recordRoundResult(req, res, db) {
