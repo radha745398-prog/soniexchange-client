@@ -88,6 +88,7 @@
         <div class="flex items-center gap-2">
           <span class="font-black italic tracking-wider text-xl sm:text-2xl text-rose-500">AVIATOR</span>
           <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 border border-gray-700">VIRTUAL PTS</span>
+          <span id="round-id-badge" class="font-mono-num text-[10px] font-bold px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">ROUND #0</span>
         </div>
       </div>
     </div>
@@ -170,6 +171,9 @@
           <span class="hidden sm:inline">History</span>
         </div>
         <div id="history-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-1"></div>
+        <button id="open-aviator-results-btn" type="button" class="shrink-0 px-2.5 py-1 rounded-lg bg-[#1d2230] hover:bg-[#272e40] border border-gray-700 text-[11px] font-bold text-rose-300 transition">
+          5D Logs
+        </button>
       </div>
 
       <!-- MAIN FLIGHT CANVAS STAGE -->
@@ -210,7 +214,7 @@
 
         <div class="absolute bottom-2.5 left-3 flex items-center gap-1.5 bg-black/45 backdrop-blur-sm border border-white/10 px-2.5 py-1 rounded-lg text-[10px] text-gray-400">
           <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-          <span>SIMULATION ENGINE • VIRTUAL POINTS ONLY</span>
+          <span>SYNCED LIVE ENGINE • VIRTUAL POINTS ONLY</span>
         </div>
       </div>
 
@@ -309,9 +313,21 @@
 
   <script>
     /**
-     * AVIATOR VIRTUAL POINTS CRASH GAME
-     * Synced with SoniWallet bridge for unified balance & exposure.
+     * AVIATOR VIRTUAL POINTS CRASH GAME (SERVER-SYNCED + INSTANT UI + 5-DAY ROLLING LOGS)
      */
+
+    const API_BASE = (typeof window.SONI_WALLET_API_BASE === 'string' && window.SONI_WALLET_API_BASE.trim())
+      ? window.SONI_WALLET_API_BASE.trim().replace(/\/+$/, '')
+      : (window.location.origin && window.location.origin.startsWith('http')
+        ? window.location.origin
+        : 'https://soniexchange-1.onrender.com');
+
+    // Global synced round schedule (every round = 5s wait + flight until crash, capped at 16s flight window)
+    const AVIATOR_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
+    const AVIATOR_WAIT_MS = 5000;
+    const AVIATOR_MAX_FLIGHT_MS = 16000;
+    const AVIATOR_CRASH_SHOW_MS = 3000;
+    const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
 
     function getRealPlayerName() {
       const params = new URLSearchParams(window.location.search);
@@ -365,6 +381,53 @@
         } catch (e) {}
       }
       return clean;
+    }
+
+    function getIstDateStr(ms = Date.now()) {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).formatToParts(new Date(ms));
+      const map = {};
+      for (const p of parts) {
+        if (p.type !== 'literal') map[p.type] = p.value;
+      }
+      return `${map.year}-${map.month}-${map.day}`;
+    }
+
+    // Deterministic crash multiplier for a given round index so every client & history lookup agrees
+    function getDeterministicCrashPoint(roundIdx) {
+      const n = Math.max(1, Number(roundIdx) || 1);
+      const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+      const r = x - Math.floor(x);
+      if (r < 0.05) {
+        return +(1.00 + r * 0.8).toFixed(2);
+      }
+      const raw = 0.97 / (1 - r * 0.96);
+      return +Math.min(25.00, Math.max(1.05, raw)).toFixed(2);
+    }
+
+    function multiplierAtElapsedSec(sec) {
+      const t = Math.max(0, sec);
+      return +Math.pow(Math.E, 0.085 * t + 0.012 * t * t).toFixed(2);
+    }
+
+    function elapsedSecToReachMultiplier(targetMult) {
+      // Solve 0.012*t^2 + 0.085*t - ln(targetMult) = 0
+      const c = -Math.log(Math.max(1.0, Number(targetMult) || 1.0));
+      if (c <= 0) return 0;
+      const a = 0.012;
+      const b = 0.085;
+      const disc = Math.sqrt(b * b - 4 * a * c);
+      return Math.max(0.05, (-b + disc) / (2 * a));
+    }
+
+    function getCycleDurationMs(roundIdx) {
+      const crashPt = getDeterministicCrashPoint(roundIdx);
+      const flightSec = Math.min(AVIATOR_MAX_FLIGHT_MS / 1000, elapsedSecToReachMultiplier(crashPt));
+      return AVIATOR_WAIT_MS + flightSec * 1000 + AVIATOR_CRASH_SHOW_MS;
     }
 
     // ==========================================
@@ -518,20 +581,24 @@
     const sound = new SoundEngine();
 
     // ==========================================
-    // 2. GAME STATE & DYNAMIC NAME GENERATOR (700-850 PLAYERS)
+    // 2. GAME STATE & DYNAMIC NAME GENERATOR
     // ==========================================
     const STATE = {
       playerName: getRealPlayerName(),
       balance: getInitialPoints(),
       exposure: getInitialExposure(),
+      roundId: 1,
       phase: 'WAITING',
       multiplier: 1.00,
       crashPoint: 2.00,
-      waitDuration: 5000,
-      waitStartTime: 0,
-      flightStartTime: 0,
-      crashTime: 0,
-      history: [2.45, 1.18, 14.82, 3.12, 1.04, 6.75, 1.89, 4.20, 1.35, 22.10, 1.62, 2.95],
+      waitDuration: AVIATOR_WAIT_MS,
+      flightDurationMs: 4000,
+      cycleStartMs: 0,
+      flightStartMs: 0,
+      crashAtMs: 0,
+      settledRoundId: -1,
+      history: [],
+      recordedRoundSet: new Set(),
       activeTab: 'ALL',
       myBets: [],
       simulatedPlayers: [],
@@ -555,7 +622,9 @@
           winAmount: 0
         }
       ],
-      particles: []
+      particles: [],
+      serverClockOffsetMs: 0,
+      hasServerClock: false
     };
 
     const FIRST_NAMES = [
@@ -610,9 +679,11 @@
     const ctx = canvas.getContext('2d');
     const stageContainer = document.getElementById('stage-container');
 
+    const roundIdBadge = document.getElementById('round-id-badge');
     const balanceDisplay = document.getElementById('balance-display');
     const exposureDisplay = document.getElementById('exposure-display');
     const historyBar = document.getElementById('history-bar');
+    const openAviatorResultsBtn = document.getElementById('open-aviator-results-btn');
 
     const overlayWaiting = document.getElementById('overlay-waiting');
     const overlayFlying = document.getElementById('overlay-flying');
@@ -633,8 +704,126 @@
     const colHeader1 = document.getElementById('col-header-1');
 
     // ==========================================
-    // 4. UTILITY FUNCTIONS
+    // 4. UTILITY & 5-DAY ROLLING HISTORY FUNCTIONS
     // ==========================================
+    function nowWallMs() {
+      return Date.now() + STATE.serverClockOffsetMs;
+    }
+
+    async function syncServerClock() {
+      try {
+        const t0 = Date.now();
+        const res = await fetch(`${API_BASE}/api/time`, { cache: 'no-store' });
+        const t1 = Date.now();
+        if (!res.ok) return;
+        const data = await res.json();
+        const sNow = Number(data && (data.now ?? data.serverNowMs ?? data.timestamp));
+        if (Number.isFinite(sNow) && sNow > 1700000000000) {
+          const est = sNow + (t1 - t0) * 0.5;
+          STATE.serverClockOffsetMs = est - Date.now();
+          STATE.hasServerClock = true;
+        }
+      } catch (_) {}
+    }
+
+    function pruneAndLoadLocalAviatorHistory() {
+      const cutoff = Date.now() - FIVE_DAYS_MS;
+      try {
+        const raw = localStorage.getItem('soni_aviator_5d_history_v1');
+        const list = raw ? JSON.parse(raw) : [];
+        const kept = (Array.isArray(list) ? list : []).filter((item) => {
+          const ts = Number(item && item.timestamp) || 0;
+          return ts >= cutoff;
+        });
+        localStorage.setItem('soni_aviator_5d_history_v1', JSON.stringify(kept));
+        return kept;
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveAviatorRoundTo5DayStore(roundIdx, crashMult, ts = Date.now()) {
+      const rid = String(roundIdx);
+      const mult = Number(crashMult);
+      if (!Number.isFinite(mult) || mult < 1) return;
+
+      if (!STATE.recordedRoundSet.has(rid)) {
+        STATE.recordedRoundSet.add(rid);
+        STATE.history.unshift({ roundId: rid, multiplier: mult, timestamp: ts });
+        if (STATE.history.length > 50) STATE.history.pop();
+        renderHistoryBar();
+      }
+
+      const cutoff = Date.now() - FIVE_DAYS_MS;
+      try {
+        const raw = localStorage.getItem('soni_aviator_5d_history_v1');
+        const list = raw ? JSON.parse(raw) : [];
+        const filtered = (Array.isArray(list) ? list : []).filter((x) => (Number(x.timestamp) || 0) >= cutoff);
+        if (!filtered.some((x) => String(x.roundId) === rid)) {
+          filtered.unshift({
+            roundId: rid,
+            multiplier: mult,
+            date: getIstDateStr(ts),
+            timestamp: ts
+          });
+        }
+        localStorage.setItem('soni_aviator_5d_history_v1', JSON.stringify(filtered.slice(0, 2000)));
+      } catch (_) {}
+
+      // Persist to backend results store (which enforces 5-day rolling retention)
+      fetch(`${API_BASE}/api/results/record`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          roundId: rid,
+          winner: `${mult.toFixed(2)}x`,
+          winnerNumber: mult,
+          multiplier: mult,
+          game: 'Aviator',
+          date: getIstDateStr(ts),
+          timestamp: ts
+        })
+      }).catch(() => {});
+    }
+
+    async function hydrateAviatorHistory() {
+      const localKept = pruneAndLoadLocalAviatorHistory();
+      if (localKept.length > 0 && STATE.history.length === 0) {
+        STATE.history = localKept.slice(0, 30).map((x) => ({
+          roundId: String(x.roundId),
+          multiplier: Number(x.multiplier) || 1.0,
+          timestamp: Number(x.timestamp) || Date.now()
+        }));
+        STATE.history.forEach((h) => STATE.recordedRoundSet.add(String(h.roundId)));
+        renderHistoryBar();
+      }
+
+      try {
+        const today = getIstDateStr(nowWallMs());
+        const res = await fetch(`${API_BASE}/api/results?game=${encodeURIComponent('Aviator')}&date=${encodeURIComponent(today)}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const rows = Array.isArray(data?.results) ? data.results : [];
+        if (rows.length > 0) {
+          const parsed = rows
+            .map((r) => {
+              const rid = String(r.roundId || r.round_id || '').trim();
+              const mult = Number(r.multiplier ?? r.winnerNumber ?? parseFloat(String(r.winner || '').replace('x', '')));
+              const ts = Number(r.timestamp) || Date.now();
+              return Number.isFinite(mult) && mult >= 1 ? { roundId: rid, multiplier: mult, timestamp: ts } : null;
+            })
+            .filter(Boolean);
+          if (parsed.length > 0) {
+            STATE.history = parsed.slice(0, 30);
+            STATE.history.forEach((h) => {
+              if (h.roundId) STATE.recordedRoundSet.add(String(h.roundId));
+            });
+            renderHistoryBar();
+          }
+        }
+      } catch (_) {}
+    }
+
     function formatPTS(num) {
       return Math.floor(num).toLocaleString('en-US');
     }
@@ -658,16 +847,7 @@
       setTimeout(() => {
         toast.classList.add('translate-x-4', 'opacity-0');
         setTimeout(() => toast.remove(), 300);
-      }, 2600);
-    }
-
-    function generateCrashPoint() {
-      const r = Math.random();
-      if (r < 0.04) {
-        return +(1.00 + Math.random() * 0.04).toFixed(2);
-      }
-      const raw = 0.97 / (1 - r);
-      return +Math.min(100.00, Math.max(1.05, raw)).toFixed(2);
+      }, 2400);
     }
 
     function updateBalanceUI(newBal, newExp) {
@@ -726,7 +906,10 @@
 
     function renderHistoryBar() {
       historyBar.innerHTML = '';
-      STATE.history.slice(0, 22).forEach((val) => {
+      STATE.history.slice(0, 22).forEach((item) => {
+        const val = typeof item === 'object' ? Number(item.multiplier) : Number(item);
+        const rid = typeof item === 'object' && item.roundId ? `#${item.roundId} ` : '';
+        if (!Number.isFinite(val)) return;
         const badge = document.createElement('span');
         let colorClass = 'bg-sky-500/15 text-sky-400 border-sky-500/30';
         if (val >= 10.0) {
@@ -735,22 +918,22 @@
           colorClass = 'bg-purple-500/20 text-purple-300 border-purple-500/40';
         }
         badge.className = `shrink-0 px-2.5 py-0.5 rounded-full border font-mono-num text-xs font-extrabold ${colorClass}`;
-        badge.textContent = `${val.toFixed(2)}x`;
+        badge.textContent = `${rid}${val.toFixed(2)}x`;
         historyBar.appendChild(badge);
       });
     }
 
     // ==========================================
-    // 5. ROUND PLAYERS (700-850) & SIDEBAR FEED
+    // 5. ROUND PLAYERS & SIDEBAR FEED
     // ==========================================
-    function generateRoundPlayers() {
-      const totalCount = 700 + Math.floor(Math.random() * 151);
+    function generateRoundPlayers(seedRound = STATE.roundId) {
+      const totalCount = 700 + (Math.abs(seedRound * 37) % 151);
       const dynamicNames = generateDynamicPlayerNames(totalCount);
       const betPresets = [50, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000];
 
-      STATE.simulatedPlayers = dynamicNames.map((name) => {
-        const bet = betPresets[Math.floor(Math.random() * betPresets.length)];
-        const target = +(1.15 + Math.pow(Math.random(), 2.3) * 9.5).toFixed(2);
+      STATE.simulatedPlayers = dynamicNames.map((name, idx) => {
+        const bet = betPresets[(seedRound + idx * 7) % betPresets.length];
+        const target = +(1.15 + ((Math.sin(seedRound * 19 + idx * 3.1) + 1) * 0.5) * 9.5).toFixed(2);
         return {
           name,
           bet,
@@ -829,7 +1012,7 @@
           `;
         }).join('');
       } else {
-        colHeader1.textContent = 'Time / Panel';
+        colHeader1.textContent = 'Round / Panel';
         document.getElementById('all-bets-summary').classList.add('hidden');
 
         if (STATE.myBets.length === 0) {
@@ -851,7 +1034,7 @@
           return `
             <div class="grid grid-cols-12 items-center px-2.5 py-2 rounded-xl text-xs ${rowBg}">
               <div class="col-span-5 flex flex-col">
-                <span class="font-bold text-gray-200">${entry.time}</span>
+                <span class="font-bold text-gray-200">#${entry.roundId || STATE.roundId} • ${entry.time}</span>
                 <span class="text-[10px] text-gray-400">Panel ${entry.panel} • Crash ${entry.crashAt.toFixed(2)}x</span>
               </div>
               <div class="col-span-3 text-right font-mono-num text-gray-300">${formatPTS(entry.bet)}</div>
@@ -871,7 +1054,7 @@
     }
 
     // ==========================================
-    // 6. BETTING PANELS LOGIC & DYNAMIC BUTTONS
+    // 6. INSTANT (0ms UI) BETTING PANELS LOGIC
     // ==========================================
     function syncPanelInput(panelIndex) {
       const inputEl = document.getElementById(`bet-input-${panelIndex}`);
@@ -924,72 +1107,86 @@
       });
     }
 
-    async function handlePanelAction(panelIndex) {
+    // Instant 0ms UI bet placement + background wallet sync
+    function handlePanelAction(panelIndex) {
       sound.init();
       const p = STATE.panels[panelIndex];
 
       if (p.status === 'IDLE') {
         syncPanelInput(panelIndex);
-        if (STATE.balance < p.amount) {
+        const stake = p.amount;
+        if (STATE.balance < stake) {
           showToast('Insufficient virtual PTS balance!', 'error');
           return;
         }
 
-        if (window.SoniWallet && typeof window.SoniWallet.bet === 'function') {
-          const res = await window.SoniWallet.bet(p.amount, { game: 'AVIATOR', panel: panelIndex + 1 });
-          if (res && typeof res.balance === 'number') {
-            updateBalanceUI(
-              res.balance,
-              typeof res.exposure === 'number' ? res.exposure : STATE.exposure + p.amount
-            );
-          } else {
-            STATE.balance -= p.amount;
-            STATE.exposure += p.amount;
-            updateBalanceUI();
-          }
-        } else {
-          STATE.balance -= p.amount;
-          STATE.exposure += p.amount;
-          updateBalanceUI();
-        }
-
+        // 0ms immediate UI update
+        STATE.balance -= stake;
+        STATE.exposure += stake;
         p.status = 'QUEUED';
         p.cashedOutAt = null;
         p.winAmount = 0;
-        sound.playBetClick();
-        showToast(`${STATE.playerName}: ${formatPTS(p.amount)} PTS placed`, 'info');
+        updateBalanceUI();
         updatePanelButtonsUI();
         renderSidebar();
-      } else if (p.status === 'QUEUED') {
-        if (window.SoniWallet && typeof window.SoniWallet.win === 'function') {
-          const res = await window.SoniWallet.win(p.amount, p.amount, { game: 'AVIATOR_CANCEL', panel: panelIndex + 1 });
-          if (res && typeof res.balance === 'number') {
-            updateBalanceUI(
-              res.balance,
-              typeof res.exposure === 'number' ? res.exposure : Math.max(0, STATE.exposure - p.amount)
-            );
-          } else {
-            STATE.balance += p.amount;
-            STATE.exposure = Math.max(0, STATE.exposure - p.amount);
-            updateBalanceUI();
-          }
-        } else {
-          STATE.balance += p.amount;
-          STATE.exposure = Math.max(0, STATE.exposure - p.amount);
-          updateBalanceUI();
-        }
+        sound.playBetClick();
+        showToast(`${STATE.playerName}: ${formatPTS(stake)} PTS placed`, 'info');
 
+        if (window.SoniWallet && typeof window.SoniWallet.bet === 'function') {
+          window.SoniWallet.bet(stake, {
+            game: 'AVIATOR',
+            roundId: String(STATE.roundId),
+            panel: panelIndex + 1
+          }).then((res) => {
+            if (res && res.ok === false) {
+              // Rollback if server explicitly rejected
+              STATE.balance += stake;
+              STATE.exposure = Math.max(0, STATE.exposure - stake);
+              p.status = 'IDLE';
+              updateBalanceUI();
+              updatePanelButtonsUI();
+              renderSidebar();
+              showToast(res.message || 'Bet rejected by server', 'error');
+            } else if (res && typeof res.balance === 'number') {
+              updateBalanceUI(
+                res.balance,
+                typeof res.exposure === 'number' ? res.exposure : STATE.exposure
+              );
+            }
+          }).catch(() => {});
+        }
+      } else if (p.status === 'QUEUED') {
+        const refund = p.amount;
+        STATE.balance += refund;
+        STATE.exposure = Math.max(0, STATE.exposure - refund);
         p.status = 'IDLE';
-        sound.playBetClick();
-        showToast(`Bet cancelled (+${formatPTS(p.amount)} PTS refunded)`, 'info');
+        updateBalanceUI();
         updatePanelButtonsUI();
         renderSidebar();
+        sound.playBetClick();
+        showToast(`Bet cancelled (+${formatPTS(refund)} PTS refunded)`, 'info');
+
+        if (window.SoniWallet && typeof window.SoniWallet.win === 'function') {
+          window.SoniWallet.win(refund, refund, {
+            game: 'AVIATOR_CANCEL',
+            roundId: String(STATE.roundId),
+            panel: panelIndex + 1
+          }).then((res) => {
+            if (res && typeof res.balance === 'number') {
+              updateBalanceUI(
+                res.balance,
+                typeof res.exposure === 'number' ? res.exposure : STATE.exposure
+              );
+            }
+          }).catch(() => {});
+        }
       } else if (p.status === 'ACTIVE' && STATE.phase === 'FLYING') {
         executeCashout(panelIndex);
       }
     }
 
-    async function executeCashout(panelIndex) {
+    // Instant 0ms UI cashout + background wallet sync
+    function executeCashout(panelIndex) {
       const p = STATE.panels[panelIndex];
       if (p.status !== 'ACTIVE' || STATE.phase !== 'FLYING') return;
 
@@ -1001,32 +1198,14 @@
       p.cashedOutAt = mult;
       p.winAmount = winPts;
 
-      if (window.SoniWallet && typeof window.SoniWallet.win === 'function') {
-        const res = await window.SoniWallet.win(winPts, stake, {
-          game: 'AVIATOR',
-          panel: panelIndex + 1,
-          multiplier: mult
-        });
-        if (res && typeof res.balance === 'number') {
-          updateBalanceUI(
-            res.balance,
-            typeof res.exposure === 'number' ? res.exposure : Math.max(0, STATE.exposure - stake)
-          );
-        } else {
-          STATE.balance += winPts;
-          STATE.exposure = Math.max(0, STATE.exposure - stake);
-          updateBalanceUI();
-        }
-      } else {
-        STATE.balance += winPts;
-        STATE.exposure = Math.max(0, STATE.exposure - stake);
-        updateBalanceUI();
-      }
-
+      STATE.balance += winPts;
+      STATE.exposure = Math.max(0, STATE.exposure - stake);
+      updateBalanceUI();
       sound.playCashout();
 
       const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       STATE.myBets.unshift({
+        roundId: STATE.roundId,
         time: nowStr,
         panel: panelIndex + 1,
         bet: stake,
@@ -1038,96 +1217,193 @@
       showToast(`${STATE.playerName} cashed out @ ${mult.toFixed(2)}x (+${formatPTS(winPts)} PTS)`, 'success');
       updatePanelButtonsUI();
       renderSidebar();
+
+      if (window.SoniWallet && typeof window.SoniWallet.win === 'function') {
+        window.SoniWallet.win(winPts, stake, {
+          game: 'AVIATOR',
+          roundId: String(STATE.roundId),
+          panel: panelIndex + 1,
+          multiplier: mult
+        }).then((res) => {
+          if (res && typeof res.balance === 'number') {
+            updateBalanceUI(
+              res.balance,
+              typeof res.exposure === 'number' ? res.exposure : STATE.exposure
+            );
+          }
+        }).catch(() => {});
+      }
     }
 
     // ==========================================
-    // 7. GAME ROUND LIFECYCLE ENGINE
+    // 7. GLOBAL SERVER-SYNCED ROUND ENGINE
     // ==========================================
-    function startWaitingPhase() {
-      STATE.phase = 'WAITING';
-      STATE.multiplier = 1.00;
-      STATE.waitStartTime = performance.now();
-      STATE.particles = [];
+    function locateGlobalRound(wallMs) {
+      // Approximate round index from elapsed wall time since AVIATOR_EPOCH_MS
+      const avgCycle = AVIATOR_WAIT_MS + 4200 + AVIATOR_CRASH_SHOW_MS;
+      let idx = Math.max(1, Math.floor((wallMs - AVIATOR_EPOCH_MS) / avgCycle) + 1);
+      let cursorMs = AVIATOR_EPOCH_MS + (idx - 1) * avgCycle;
 
-      overlayWaiting.classList.remove('hidden');
-      overlayFlying.classList.add('hidden');
-      overlayCrashed.classList.add('hidden');
+      // Walk forward if needed
+      while (cursorMs + getCycleDurationMs(idx) <= wallMs) {
+        cursorMs += getCycleDurationMs(idx);
+        idx += 1;
+      }
+      // Walk backward if needed
+      while (idx > 1 && cursorMs > wallMs) {
+        idx -= 1;
+        cursorMs -= getCycleDurationMs(idx);
+      }
 
-      generateRoundPlayers();
-      updatePanelButtonsUI();
-      renderSidebar();
+      const crashPt = getDeterministicCrashPoint(idx);
+      const flightMs = Math.min(AVIATOR_MAX_FLIGHT_MS, elapsedSecToReachMultiplier(crashPt) * 1000);
+      const flightStartMs = cursorMs + AVIATOR_WAIT_MS;
+      const crashAtMs = flightStartMs + flightMs;
+      const cycleEndMs = crashAtMs + AVIATOR_CRASH_SHOW_MS;
+
+      let phase = 'WAITING';
+      if (wallMs >= flightStartMs && wallMs < crashAtMs) {
+        phase = 'FLYING';
+      } else if (wallMs >= crashAtMs) {
+        phase = 'CRASHED';
+      }
+
+      return {
+        roundId: idx,
+        phase,
+        crashPoint: crashPt,
+        cycleStartMs: cursorMs,
+        flightStartMs,
+        flightDurationMs: flightMs,
+        crashAtMs,
+        cycleEndMs
+      };
     }
 
-    function startFlyingPhase() {
-      STATE.phase = 'FLYING';
-      STATE.multiplier = 1.00;
-      STATE.crashPoint = generateCrashPoint();
-      STATE.flightStartTime = performance.now();
+    function applyGlobalRoundState(info, wallMs) {
+      const roundChanged = info.roundId !== STATE.roundId;
+      const phaseChanged = info.phase !== STATE.phase || roundChanged;
 
-      STATE.panels.forEach((p) => {
-        if (p.status === 'QUEUED') {
-          p.status = 'ACTIVE';
+      if (roundChanged) {
+        // Settle previous round if it wasn't recorded yet
+        if (STATE.roundId >= 1 && STATE.settledRoundId !== STATE.roundId) {
+          STATE.settledRoundId = STATE.roundId;
+          saveAviatorRoundTo5DayStore(STATE.roundId, STATE.crashPoint, wallMs);
         }
-      });
 
-      overlayWaiting.classList.add('hidden');
-      overlayFlying.classList.remove('hidden');
-      overlayCrashed.classList.add('hidden');
+        STATE.roundId = info.roundId;
+        STATE.crashPoint = info.crashPoint;
+        STATE.cycleStartMs = info.cycleStartMs;
+        STATE.flightStartMs = info.flightStartMs;
+        STATE.flightDurationMs = info.flightDurationMs;
+        STATE.crashAtMs = info.crashAtMs;
+        STATE.particles = [];
+        if (roundIdBadge) roundIdBadge.textContent = `ROUND #${STATE.roundId}`;
+        generateRoundPlayers(STATE.roundId);
+      }
 
-      sound.startEngine();
-      updatePanelButtonsUI();
-      renderSidebar();
-    }
+      if (phaseChanged) {
+        STATE.phase = info.phase;
 
-    async function triggerCrash() {
-      STATE.phase = 'CRASHED';
-      STATE.multiplier = STATE.crashPoint;
-      STATE.crashTime = performance.now();
-
-      sound.playCrash();
-
-      STATE.history.unshift(STATE.crashPoint);
-      if (STATE.history.length > 30) STATE.history.pop();
-      renderHistoryBar();
-
-      const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      let totalLostStake = 0;
-
-      for (const p of STATE.panels) {
-        if (p.status === 'ACTIVE') {
-          const lostStake = p.amount;
-          totalLostStake += lostStake;
-          STATE.myBets.unshift({
-            time: nowStr,
-            panel: p.id + 1,
-            bet: lostStake,
-            cashoutAt: null,
-            crashAt: STATE.crashPoint,
-            win: 0
+        if (info.phase === 'WAITING') {
+          overlayWaiting.classList.remove('hidden');
+          overlayFlying.classList.add('hidden');
+          overlayCrashed.classList.add('hidden');
+          sound.stopEngine();
+          updatePanelButtonsUI();
+          renderSidebar();
+        } else if (info.phase === 'FLYING') {
+          STATE.panels.forEach((p) => {
+            if (p.status === 'QUEUED') {
+              p.status = 'ACTIVE';
+            }
           });
-          p.status = 'IDLE';
-        } else if (p.status === 'CASHED_OUT') {
-          p.status = 'IDLE';
+          overlayWaiting.classList.add('hidden');
+          overlayFlying.classList.remove('hidden');
+          overlayCrashed.classList.add('hidden');
+          sound.startEngine();
+          updatePanelButtonsUI();
+          renderSidebar();
+        } else if (info.phase === 'CRASHED') {
+          STATE.multiplier = info.crashPoint;
+          sound.playCrash();
+
+          if (STATE.settledRoundId !== info.roundId) {
+            STATE.settledRoundId = info.roundId;
+            saveAviatorRoundTo5DayStore(info.roundId, info.crashPoint, wallMs);
+          }
+
+          const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          let totalLostStake = 0;
+
+          STATE.panels.forEach((p) => {
+            if (p.status === 'ACTIVE') {
+              const lostStake = p.amount;
+              totalLostStake += lostStake;
+              STATE.myBets.unshift({
+                roundId: info.roundId,
+                time: nowStr,
+                panel: p.id + 1,
+                bet: lostStake,
+                cashoutAt: null,
+                crashAt: info.crashPoint,
+                win: 0
+              });
+              p.status = 'IDLE';
+            } else if (p.status === 'CASHED_OUT') {
+              p.status = 'IDLE';
+            }
+          });
+
+          if (totalLostStake > 0 || STATE.exposure > 0) {
+            forceClearExposureOnRoundEnd(totalLostStake, {
+              game: 'AVIATOR',
+              roundId: String(info.roundId),
+              crashAt: info.crashPoint,
+              releaseAll: true
+            });
+          }
+
+          overlayWaiting.classList.add('hidden');
+          overlayFlying.classList.add('hidden');
+          overlayCrashed.classList.remove('hidden');
+          crashMultiplierEl.textContent = `${info.crashPoint.toFixed(2)}x`;
+
+          updatePanelButtonsUI();
+          renderSidebar();
         }
       }
 
-      await forceClearExposureOnRoundEnd(totalLostStake, {
-        game: 'AVIATOR',
-        crashAt: STATE.crashPoint,
-        releaseAll: true
-      });
+      if (info.phase === 'WAITING') {
+        const remaining = Math.max(0, info.flightStartMs - wallMs);
+        const pct = Math.min(100, Math.max(0, (remaining / AVIATOR_WAIT_MS) * 100));
+        waitingProgressBar.style.width = `${pct}%`;
+        waitingSecondsText.textContent = `Starting in ${(remaining / 1000).toFixed(1)}s`;
+      } else if (info.phase === 'FLYING') {
+        const elapsedSec = Math.max(0, (wallMs - info.flightStartMs) / 1000);
+        const nextMult = Math.min(info.crashPoint, multiplierAtElapsedSec(elapsedSec));
+        STATE.multiplier = +nextMult.toFixed(2);
+        liveMultiplierEl.textContent = `${STATE.multiplier.toFixed(2)}x`;
+        sound.updateEnginePitch(STATE.multiplier);
 
-      overlayWaiting.classList.add('hidden');
-      overlayFlying.classList.add('hidden');
-      overlayCrashed.classList.remove('hidden');
-      crashMultiplierEl.textContent = `${STATE.crashPoint.toFixed(2)}x`;
+        STATE.panels.forEach((p) => {
+          if (p.status === 'ACTIVE' && p.autoCashout && STATE.multiplier >= p.autoTarget) {
+            executeCashout(p.id);
+          }
+        });
 
-      updatePanelButtonsUI();
-      renderSidebar();
+        STATE.simulatedPlayers.forEach((bot) => {
+          if (!bot.cashedOut && STATE.multiplier >= bot.target) {
+            bot.cashedOut = true;
+            bot.cashoutMult = STATE.multiplier;
+            bot.win = Math.floor(bot.bet * STATE.multiplier);
+          }
+        });
 
-      setTimeout(() => {
-        startWaitingPhase();
-      }, 3200);
+        updatePanelButtonsUI();
+      } else if (info.phase === 'CRASHED') {
+        STATE.multiplier = info.crashPoint;
+      }
     }
 
     // ==========================================
@@ -1215,8 +1491,9 @@
       ctx.stroke();
 
       if (STATE.phase === 'FLYING' || STATE.phase === 'CRASHED') {
-        const elapsed = (STATE.phase === 'FLYING' ? now : STATE.crashTime) - STATE.flightStartTime;
-        const t = Math.min(1, elapsed / 7500);
+        const wallNow = nowWallMs();
+        const elapsed = (STATE.phase === 'FLYING' ? wallNow : STATE.crashAtMs) - STATE.flightStartMs;
+        const t = Math.min(1, Math.max(0, elapsed / 7500));
         const easeOut = 1 - Math.pow(1 - t, 2.1);
 
         const hoverX = t >= 1 ? Math.sin(now * 0.003) * 14 : 0;
@@ -1268,7 +1545,7 @@
 
           drawPlane(endX, endY, -0.28 + Math.sin(now * 0.004) * 0.04);
         } else if (STATE.phase === 'CRASHED') {
-          const sinceCrash = (now - STATE.crashTime) / 1000;
+          const sinceCrash = Math.max(0, (wallNow - STATE.crashAtMs) / 1000);
           const flyOffX = endX + sinceCrash * 650;
           const flyOffY = endY - sinceCrash * 380;
           if (flyOffX < width + 120 && flyOffY > -120) {
@@ -1344,50 +1621,13 @@
     let lastSidebarRender = 0;
 
     function gameLoop(now) {
-      if (STATE.phase === 'WAITING') {
-        const elapsed = now - STATE.waitStartTime;
-        const remaining = Math.max(0, STATE.waitDuration - elapsed);
-        const pct = (remaining / STATE.waitDuration) * 100;
+      const wallNow = nowWallMs();
+      const info = locateGlobalRound(wallNow);
+      applyGlobalRoundState(info, wallNow);
 
-        waitingProgressBar.style.width = `${pct}%`;
-        waitingSecondsText.textContent = `Starting in ${(remaining / 1000).toFixed(1)}s`;
-
-        if (remaining <= 0) {
-          startFlyingPhase();
-        }
-      } else if (STATE.phase === 'FLYING') {
-        const elapsedSec = (now - STATE.flightStartTime) / 1000;
-        const nextMult = Math.pow(Math.E, 0.068 * elapsedSec + 0.0085 * elapsedSec * elapsedSec);
-        STATE.multiplier = +nextMult.toFixed(2);
-
-        if (STATE.multiplier >= STATE.crashPoint) {
-          triggerCrash();
-        } else {
-          liveMultiplierEl.textContent = `${STATE.multiplier.toFixed(2)}x`;
-          sound.updateEnginePitch(STATE.multiplier);
-
-          STATE.panels.forEach((p) => {
-            if (p.status === 'ACTIVE' && p.autoCashout && STATE.multiplier >= p.autoTarget) {
-              executeCashout(p.id);
-            }
-          });
-
-          let botCashedOutThisFrame = false;
-          STATE.simulatedPlayers.forEach((bot) => {
-            if (!bot.cashedOut && STATE.multiplier >= bot.target) {
-              bot.cashedOut = true;
-              bot.cashoutMult = STATE.multiplier;
-              bot.win = Math.floor(bot.bet * STATE.multiplier);
-              botCashedOutThisFrame = true;
-            }
-          });
-
-          updatePanelButtonsUI();
-          if (botCashedOutThisFrame && STATE.activeTab === 'ALL' && now - lastSidebarRender > 220) {
-            lastSidebarRender = now;
-            renderSidebar();
-          }
-        }
+      if (info.phase === 'FLYING' && STATE.activeTab === 'ALL' && now - lastSidebarRender > 260) {
+        lastSidebarRender = now;
+        renderSidebar();
       }
 
       drawStage(now);
@@ -1398,6 +1638,13 @@
     // 10. EVENT LISTENERS & INITIALIZATION
     // ==========================================
     window.addEventListener('resize', resizeCanvas);
+
+    if (openAviatorResultsBtn) {
+      openAviatorResultsBtn.addEventListener('click', () => {
+        const d = getIstDateStr(nowWallMs());
+        window.location.href = `/casino-results/roulette11?game=${encodeURIComponent('Aviator')}&date=${encodeURIComponent(d)}`;
+      });
+    }
 
     window.addEventListener('message', (event) => {
       const pts = event.data?.balance ?? event.data?.points;
@@ -1492,6 +1739,8 @@
 
     window.onload = async function () {
       resizeCanvas();
+      await syncServerClock();
+      await hydrateAviatorHistory();
       if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === 'function') {
         const w = await window.SoniWallet.refreshFromServer(STATE.playerName);
         if (w) {
@@ -1501,7 +1750,9 @@
       }
       updateBalanceUI();
       renderHistoryBar();
-      startWaitingPhase();
+      const wallNow = nowWallMs();
+      applyGlobalRoundState(locateGlobalRound(wallNow), wallNow);
+      setInterval(syncServerClock, 15000);
       requestAnimationFrame(gameLoop);
     };
   </script>
