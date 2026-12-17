@@ -74,54 +74,52 @@
 <body class="min-h-screen flex flex-col select-none">
 
   <!-- Toast Notification Container -->
-  <div id="toast-container" class="fixed top-16 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+  <div id="toast-container" class="fixed top-16 right-3 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
 
   <!-- 1. TOP HEADER -->
-  <header class="bg-[#141720] border-b border-gray-800/80 px-3 sm:px-6 py-2.5 flex items-center justify-between sticky top-0 z-40">
-    <div class="flex items-center gap-2.5">
-      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-600 to-red-700 flex items-center justify-center shadow-lg shadow-rose-900/40">
-        <svg class="w-5 h-5 text-white transform -rotate-12" fill="currentColor" viewBox="0 0 24 24">
+  <header class="bg-[#141720] border-b border-gray-800/80 px-2.5 sm:px-6 py-2 flex items-center justify-between gap-1.5 sticky top-0 z-40">
+    <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+      <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-rose-600 to-red-700 flex items-center justify-center shadow-lg shadow-rose-900/40 shrink-0">
+        <svg class="w-4 h-4 sm:w-5 sm:h-5 text-white transform -rotate-12" fill="currentColor" viewBox="0 0 24 24">
           <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
         </svg>
       </div>
-      <div>
-        <div class="flex items-center gap-2">
-          <span class="font-black italic tracking-wider text-xl sm:text-2xl text-rose-500">AVIATOR</span>
-          <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 border border-gray-700">VIRTUAL PTS</span>
-          <span id="round-id-badge" class="font-mono-num text-[10px] font-bold px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">ROUND #0</span>
+      <div class="min-w-0">
+        <div class="flex items-center gap-1 sm:gap-2 flex-wrap">
+          <span class="font-black italic tracking-wider text-base sm:text-2xl text-rose-500 leading-none">AVIATOR</span>
+          <span class="hidden md:inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 border border-gray-700">VIRTUAL PTS</span>
+          <span id="round-id-badge" class="font-mono-num text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 truncate max-w-[96px] sm:max-w-none">ROUND #0</span>
         </div>
       </div>
     </div>
 
-    <div class="flex items-center gap-2 sm:gap-3">
+    <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
       <!-- Sound Toggle Button -->
-      <button id="sound-toggle" title="Toggle Sound Effects" class="p-2.5 rounded-xl bg-[#1c202c] hover:bg-[#252a3a] border border-gray-800 text-gray-300 transition flex items-center justify-center">
-        <svg id="icon-sound-on" class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <button id="sound-toggle" title="Toggle Sound Effects" class="p-2 rounded-xl bg-[#1c202c] hover:bg-[#252a3a] border border-gray-800 text-gray-300 transition flex items-center justify-center shrink-0">
+        <svg id="icon-sound-on" class="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
         </svg>
-        <svg id="icon-sound-off" class="w-5 h-5 text-gray-500 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <svg id="icon-sound-off" class="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
           <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
         </svg>
       </button>
 
       <!-- Exposure Badge -->
-      <div class="bg-[#1c202c] border border-gray-800 rounded-xl px-2.5 sm:px-3.5 py-1.5 flex items-center gap-2">
+      <div class="bg-[#1c202c] border border-gray-800 rounded-xl px-2 sm:px-3.5 py-1 flex items-center shrink-0">
         <div class="flex flex-col text-right">
-          <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Exp</span>
-          <div class="flex items-baseline gap-1">
-            <span id="exposure-display" class="font-mono-num font-extrabold text-sm sm:text-base text-amber-400">0</span>
-          </div>
+          <span class="text-[9px] sm:text-[10px] uppercase tracking-wider text-gray-400 font-semibold leading-tight">Exp</span>
+          <span id="exposure-display" class="font-mono-num font-extrabold text-xs sm:text-base text-amber-400 leading-tight">0</span>
         </div>
       </div>
 
       <!-- Existing Virtual Points Balance -->
-      <div class="bg-[#1c202c] border border-gray-800 rounded-xl px-3 sm:px-4 py-1.5 flex items-center gap-2">
+      <div class="bg-[#1c202c] border border-gray-800 rounded-xl px-2 sm:px-4 py-1 flex items-center shrink-0">
         <div class="flex flex-col text-right">
-          <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Balance</span>
-          <div class="flex items-baseline gap-1">
-            <span id="balance-display" class="font-mono-num font-extrabold text-base sm:text-lg text-emerald-400">0</span>
-            <span class="text-xs font-bold text-emerald-500/80">PTS</span>
+          <span class="text-[9px] sm:text-[10px] uppercase tracking-wider text-gray-400 font-semibold leading-tight">Balance</span>
+          <div class="flex items-baseline gap-0.5 sm:gap-1 leading-tight">
+            <span id="balance-display" class="font-mono-num font-extrabold text-xs sm:text-lg text-emerald-400">0</span>
+            <span class="text-[10px] sm:text-xs font-bold text-emerald-500/80">PTS</span>
           </div>
         </div>
       </div>
@@ -313,7 +311,7 @@
 
   <script>
     /**
-     * AVIATOR VIRTUAL POINTS CRASH GAME (SERVER-SYNCED + INSTANT UI + 5-DAY ROLLING LOGS)
+     * AVIATOR VIRTUAL POINTS CRASH GAME (FIXED ROUND CLOCK + SMOOTH FLIGHT + 5-DAY LOGS)
      */
 
     const API_BASE = (typeof window.SONI_WALLET_API_BASE === 'string' && window.SONI_WALLET_API_BASE.trim())
@@ -322,11 +320,12 @@
         ? window.location.origin
         : 'https://soniexchange-1.onrender.com');
 
-    // Global synced round schedule (every round = 5s wait + flight until crash, capped at 16s flight window)
+    // Fixed non-drifting cycle schedule so round boundaries and timers never jump
     const AVIATOR_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
     const AVIATOR_WAIT_MS = 5000;
-    const AVIATOR_MAX_FLIGHT_MS = 16000;
-    const AVIATOR_CRASH_SHOW_MS = 3000;
+    const AVIATOR_FLIGHT_WINDOW_MS = 6500;
+    const AVIATOR_CRASH_SHOW_MS = 2500;
+    const AVIATOR_CYCLE_MS = AVIATOR_WAIT_MS + AVIATOR_FLIGHT_WINDOW_MS + AVIATOR_CRASH_SHOW_MS; // 14,000ms per round
     const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
 
     function getRealPlayerName() {
@@ -397,37 +396,15 @@
       return `${map.year}-${map.month}-${map.day}`;
     }
 
-    // Deterministic crash multiplier for a given round index so every client & history lookup agrees
     function getDeterministicCrashPoint(roundIdx) {
       const n = Math.max(1, Number(roundIdx) || 1);
       const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
       const r = x - Math.floor(x);
-      if (r < 0.05) {
-        return +(1.00 + r * 0.8).toFixed(2);
+      if (r < 0.06) {
+        return +(1.10 + r * 2.5).toFixed(2);
       }
-      const raw = 0.97 / (1 - r * 0.96);
-      return +Math.min(25.00, Math.max(1.05, raw)).toFixed(2);
-    }
-
-    function multiplierAtElapsedSec(sec) {
-      const t = Math.max(0, sec);
-      return +Math.pow(Math.E, 0.085 * t + 0.012 * t * t).toFixed(2);
-    }
-
-    function elapsedSecToReachMultiplier(targetMult) {
-      // Solve 0.012*t^2 + 0.085*t - ln(targetMult) = 0
-      const c = -Math.log(Math.max(1.0, Number(targetMult) || 1.0));
-      if (c <= 0) return 0;
-      const a = 0.012;
-      const b = 0.085;
-      const disc = Math.sqrt(b * b - 4 * a * c);
-      return Math.max(0.05, (-b + disc) / (2 * a));
-    }
-
-    function getCycleDurationMs(roundIdx) {
-      const crashPt = getDeterministicCrashPoint(roundIdx);
-      const flightSec = Math.min(AVIATOR_MAX_FLIGHT_MS / 1000, elapsedSecToReachMultiplier(crashPt));
-      return AVIATOR_WAIT_MS + flightSec * 1000 + AVIATOR_CRASH_SHOW_MS;
+      const raw = 1.15 + (r * 6.85);
+      return +Math.min(12.50, Math.max(1.15, raw)).toFixed(2);
     }
 
     // ==========================================
@@ -587,12 +564,12 @@
       playerName: getRealPlayerName(),
       balance: getInitialPoints(),
       exposure: getInitialExposure(),
-      roundId: 1,
+      roundId: -1,
       phase: 'WAITING',
       multiplier: 1.00,
       crashPoint: 2.00,
       waitDuration: AVIATOR_WAIT_MS,
-      flightDurationMs: 4000,
+      flightDurationMs: AVIATOR_FLIGHT_WINDOW_MS,
       cycleStartMs: 0,
       flightStartMs: 0,
       crashAtMs: 0,
@@ -631,15 +608,11 @@
       'Aarav', 'Rohan', 'Vikram', 'Kabir', 'Devansh', 'Arjun', 'Nikhil', 'Siddharth',
       'Karan', 'Harsh', 'Ananya', 'Priya', 'Neha', 'Pooja', 'Riya', 'Aman',
       'Varun', 'Yash', 'Sahil', 'Tushar', 'Ishaan', 'Manav', 'Deepak', 'Rahul',
-      'Sneha', 'Kunal', 'Pratik', 'Saurabh', 'Aditya', 'Ankit', 'Akash', 'Ramesh',
-      'Suresh', 'Mohit', 'Rajat', 'Gaurav', 'Pankaj', 'Nitin', 'Vivek', 'Tarun',
-      'Divya', 'Kavita', 'Megha', 'Shruti', 'Simran', 'Kajal', 'Nidhi', 'Tanvi',
-      'Ritu', 'Payal', 'Abhishek', 'Ashish', 'Himanshu', 'Mayank', 'Pranav', 'Sumit'
+      'Sneha', 'Kunal', 'Pratik', 'Saurabh', 'Aditya', 'Ankit', 'Akash', 'Ramesh'
     ];
 
     const NAME_TAILS = [
-      '07', '11', '21', '45', '77', '88', '99', '101', '202', '303', '786',
-      '_k', '_s', '_r', '_v', '_m', '_p', '_pro', '_x', '_in', '_vip', '01', '24', '90'
+      '07', '11', '21', '45', '77', '88', '99', '101', '786', '_k', '_s', '_r', '_vip'
     ];
 
     function generateDynamicPlayerNames(count) {
@@ -650,19 +623,13 @@
       while (names.length < count && safety < count * 5) {
         safety++;
         const fn = FIRST_NAMES[Math.floor(Math.random() * FIRST_NAMES.length)];
-        const style = Math.floor(Math.random() * 4);
+        const style = Math.floor(Math.random() * 3);
         let candidate = fn;
-
         if (style === 1) {
-          const tail = NAME_TAILS[Math.floor(Math.random() * NAME_TAILS.length)];
-          candidate = `${fn}${tail}`;
+          candidate = `${fn}${NAME_TAILS[Math.floor(Math.random() * NAME_TAILS.length)]}`;
         } else if (style === 2) {
-          const fn2 = FIRST_NAMES[Math.floor(Math.random() * FIRST_NAMES.length)];
-          candidate = `${fn}_${fn2[0]}${Math.floor(Math.random() * 99)}`;
-        } else if (style === 3) {
-          candidate = `${fn}${Math.floor(10 + Math.random() * 989)}`;
+          candidate = `${fn}${Math.floor(10 + Math.random() * 89)}`;
         }
-
         const key = candidate.toLowerCase();
         if (!used.has(key)) {
           used.add(key);
@@ -770,7 +737,6 @@
         localStorage.setItem('soni_aviator_5d_history_v1', JSON.stringify(filtered.slice(0, 2000)));
       } catch (_) {}
 
-      // Persist to backend results store (which enforces 5-day rolling retention)
       fetch(`${API_BASE}/api/results/record`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1107,7 +1073,6 @@
       });
     }
 
-    // Instant 0ms UI bet placement + background wallet sync
     function handlePanelAction(panelIndex) {
       sound.init();
       const p = STATE.panels[panelIndex];
@@ -1120,7 +1085,6 @@
           return;
         }
 
-        // 0ms immediate UI update
         STATE.balance -= stake;
         STATE.exposure += stake;
         p.status = 'QUEUED';
@@ -1139,7 +1103,6 @@
             panel: panelIndex + 1
           }).then((res) => {
             if (res && res.ok === false) {
-              // Rollback if server explicitly rejected
               STATE.balance += stake;
               STATE.exposure = Math.max(0, STATE.exposure - stake);
               p.status = 'IDLE';
@@ -1185,7 +1148,6 @@
       }
     }
 
-    // Instant 0ms UI cashout + background wallet sync
     function executeCashout(panelIndex) {
       const p = STATE.panels[panelIndex];
       if (p.status !== 'ACTIVE' || STATE.phase !== 'FLYING') return;
@@ -1236,30 +1198,17 @@
     }
 
     // ==========================================
-    // 7. GLOBAL SERVER-SYNCED ROUND ENGINE
+    // 7. FIXED EPOCH ROUND ENGINE (NO DRIFT / NO TIMER RESET)
     // ==========================================
     function locateGlobalRound(wallMs) {
-      // Approximate round index from elapsed wall time since AVIATOR_EPOCH_MS
-      const avgCycle = AVIATOR_WAIT_MS + 4200 + AVIATOR_CRASH_SHOW_MS;
-      let idx = Math.max(1, Math.floor((wallMs - AVIATOR_EPOCH_MS) / avgCycle) + 1);
-      let cursorMs = AVIATOR_EPOCH_MS + (idx - 1) * avgCycle;
+      const elapsedSinceEpoch = Math.max(0, wallMs - AVIATOR_EPOCH_MS);
+      const roundIdx = Math.floor(elapsedSinceEpoch / AVIATOR_CYCLE_MS) + 1;
+      const cycleStartMs = AVIATOR_EPOCH_MS + (roundIdx - 1) * AVIATOR_CYCLE_MS;
+      const flightStartMs = cycleStartMs + AVIATOR_WAIT_MS;
+      const crashAtMs = flightStartMs + AVIATOR_FLIGHT_WINDOW_MS;
+      const cycleEndMs = cycleStartMs + AVIATOR_CYCLE_MS;
 
-      // Walk forward if needed
-      while (cursorMs + getCycleDurationMs(idx) <= wallMs) {
-        cursorMs += getCycleDurationMs(idx);
-        idx += 1;
-      }
-      // Walk backward if needed
-      while (idx > 1 && cursorMs > wallMs) {
-        idx -= 1;
-        cursorMs -= getCycleDurationMs(idx);
-      }
-
-      const crashPt = getDeterministicCrashPoint(idx);
-      const flightMs = Math.min(AVIATOR_MAX_FLIGHT_MS, elapsedSecToReachMultiplier(crashPt) * 1000);
-      const flightStartMs = cursorMs + AVIATOR_WAIT_MS;
-      const crashAtMs = flightStartMs + flightMs;
-      const cycleEndMs = crashAtMs + AVIATOR_CRASH_SHOW_MS;
+      const crashPt = getDeterministicCrashPoint(roundIdx);
 
       let phase = 'WAITING';
       if (wallMs >= flightStartMs && wallMs < crashAtMs) {
@@ -1269,12 +1218,12 @@
       }
 
       return {
-        roundId: idx,
+        roundId: roundIdx,
         phase,
         crashPoint: crashPt,
-        cycleStartMs: cursorMs,
+        cycleStartMs,
         flightStartMs,
-        flightDurationMs: flightMs,
+        flightDurationMs: AVIATOR_FLIGHT_WINDOW_MS,
         crashAtMs,
         cycleEndMs
       };
@@ -1285,7 +1234,6 @@
       const phaseChanged = info.phase !== STATE.phase || roundChanged;
 
       if (roundChanged) {
-        // Settle previous round if it wasn't recorded yet
         if (STATE.roundId >= 1 && STATE.settledRoundId !== STATE.roundId) {
           STATE.settledRoundId = STATE.roundId;
           saveAviatorRoundTo5DayStore(STATE.roundId, STATE.crashPoint, wallMs);
@@ -1380,9 +1328,10 @@
         waitingProgressBar.style.width = `${pct}%`;
         waitingSecondsText.textContent = `Starting in ${(remaining / 1000).toFixed(1)}s`;
       } else if (info.phase === 'FLYING') {
-        const elapsedSec = Math.max(0, (wallMs - info.flightStartMs) / 1000);
-        const nextMult = Math.min(info.crashPoint, multiplierAtElapsedSec(elapsedSec));
-        STATE.multiplier = +nextMult.toFixed(2);
+        const progress = Math.min(1, Math.max(0, (wallMs - info.flightStartMs) / AVIATOR_FLIGHT_WINDOW_MS));
+        const eased = Math.pow(progress, 1.35);
+        const nextMult = 1.0 + (info.crashPoint - 1.0) * eased;
+        STATE.multiplier = +Math.min(info.crashPoint, nextMult).toFixed(2);
         liveMultiplierEl.textContent = `${STATE.multiplier.toFixed(2)}x`;
         sound.updateEnginePitch(STATE.multiplier);
 
@@ -1493,17 +1442,17 @@
       if (STATE.phase === 'FLYING' || STATE.phase === 'CRASHED') {
         const wallNow = nowWallMs();
         const elapsed = (STATE.phase === 'FLYING' ? wallNow : STATE.crashAtMs) - STATE.flightStartMs;
-        const t = Math.min(1, Math.max(0, elapsed / 7500));
-        const easeOut = 1 - Math.pow(1 - t, 2.1);
+        const t = Math.min(1, Math.max(0, elapsed / AVIATOR_FLIGHT_WINDOW_MS));
+        const easeOut = 1 - Math.pow(1 - t, 1.8);
 
-        const hoverX = t >= 1 ? Math.sin(now * 0.003) * 14 : 0;
-        const hoverY = t >= 1 ? Math.cos(now * 0.004) * 12 : 0;
+        const hoverX = t >= 1 ? Math.sin(now * 0.004) * 10 : 0;
+        const hoverY = t >= 1 ? Math.cos(now * 0.005) * 8 : 0;
 
         const startX = padLeft;
         const startY = height - padBottom;
 
-        const endX = padLeft + (width - padLeft - 68) * (0.12 + 0.78 * easeOut) + hoverX;
-        const endY = (height - padBottom) - (height - padBottom - 58) * (0.08 + 0.76 * easeOut) + hoverY;
+        const endX = padLeft + (width - padLeft - 64) * (0.14 + 0.76 * easeOut) + hoverX;
+        const endY = (height - padBottom) - (height - padBottom - 56) * (0.12 + 0.74 * easeOut) + hoverY;
 
         if (STATE.phase === 'FLYING') {
           const cpX = startX + (endX - startX) * 0.58;
