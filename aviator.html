@@ -104,6 +104,16 @@
         </svg>
       </button>
 
+      <!-- Exposure Badge -->
+      <div class="bg-[#1c202c] border border-gray-800 rounded-xl px-2.5 sm:px-3.5 py-1.5 flex items-center gap-2">
+        <div class="flex flex-col text-right">
+          <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Exp</span>
+          <div class="flex items-baseline gap-1">
+            <span id="exposure-display" class="font-mono-num font-extrabold text-sm sm:text-base text-amber-400">0</span>
+          </div>
+        </div>
+      </div>
+
       <!-- Existing Virtual Points Balance -->
       <div class="bg-[#1c202c] border border-gray-800 rounded-xl px-3 sm:px-4 py-1.5 flex items-center gap-2">
         <div class="flex flex-col text-right">
@@ -337,6 +347,14 @@
       return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : 0;
     }
 
+    function getInitialExposure() {
+      if (window.SoniWallet && typeof window.SoniWallet.getExposure === 'function') {
+        const e = Number(window.SoniWallet.getExposure());
+        if (Number.isFinite(e) && e >= 0) return Math.floor(e);
+      }
+      return 0;
+    }
+
     function persistPoints(pts) {
       const clean = Math.max(0, Math.floor(Number(pts) || 0));
       localStorage.setItem('userPoints', String(clean));
@@ -505,6 +523,7 @@
     const STATE = {
       playerName: getRealPlayerName(),
       balance: getInitialPoints(),
+      exposure: getInitialExposure(),
       phase: 'WAITING',
       multiplier: 1.00,
       crashPoint: 2.00,
@@ -592,6 +611,7 @@
     const stageContainer = document.getElementById('stage-container');
 
     const balanceDisplay = document.getElementById('balance-display');
+    const exposureDisplay = document.getElementById('exposure-display');
     const historyBar = document.getElementById('history-bar');
 
     const overlayWaiting = document.getElementById('overlay-waiting');
@@ -650,12 +670,58 @@
       return +Math.min(100.00, Math.max(1.05, raw)).toFixed(2);
     }
 
-    function updateBalanceUI(newBal) {
+    function updateBalanceUI(newBal, newExp) {
       if (typeof newBal === 'number' && Number.isFinite(newBal) && newBal >= 0) {
         STATE.balance = Math.floor(newBal);
       }
+      if (typeof newExp === 'number' && Number.isFinite(newExp) && newExp >= 0) {
+        STATE.exposure = Math.floor(newExp);
+      }
       STATE.balance = persistPoints(STATE.balance);
       balanceDisplay.textContent = formatPTS(STATE.balance);
+      if (exposureDisplay) {
+        exposureDisplay.textContent = formatPTS(STATE.exposure);
+      }
+    }
+
+    async function forceClearExposureOnRoundEnd(lostStakeTotal, metaObj) {
+      const cleanLost = Math.max(0, Number(lostStakeTotal) || 0);
+      if (window.SoniWallet && typeof window.SoniWallet.settle === 'function') {
+        const res = await window.SoniWallet.settle({
+          result: cleanLost > 0 ? 'LOSS' : 'CLEAR_EXPOSURE',
+          payout: 0,
+          lossAmount: cleanLost,
+          stakeReleased: cleanLost,
+          releaseAll: true,
+          meta: metaObj || { game: 'AVIATOR' }
+        });
+        if (res && typeof res.balance === 'number') {
+          updateBalanceUI(
+            res.balance,
+            typeof res.exposure === 'number' ? res.exposure : 0
+          );
+          return;
+        }
+      }
+
+      if (cleanLost > 0 && window.SoniWallet && typeof window.SoniWallet.loss === 'function') {
+        const res = await window.SoniWallet.loss(cleanLost, metaObj || { game: 'AVIATOR' });
+        if (res && typeof res.balance === 'number') {
+          updateBalanceUI(res.balance, typeof res.exposure === 'number' ? res.exposure : 0);
+        }
+      }
+
+      if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === 'function') {
+        const w = await window.SoniWallet.refreshFromServer(STATE.playerName);
+        if (w) {
+          updateBalanceUI(
+            typeof w.balance === 'number' ? w.balance : STATE.balance,
+            typeof w.exposure === 'number' ? w.exposure : 0
+          );
+        }
+      } else {
+        updateBalanceUI(STATE.balance, 0);
+      }
     }
 
     function renderHistoryBar() {
@@ -872,13 +938,18 @@
         if (window.SoniWallet && typeof window.SoniWallet.bet === 'function') {
           const res = await window.SoniWallet.bet(p.amount, { game: 'AVIATOR', panel: panelIndex + 1 });
           if (res && typeof res.balance === 'number') {
-            updateBalanceUI(res.balance);
+            updateBalanceUI(
+              res.balance,
+              typeof res.exposure === 'number' ? res.exposure : STATE.exposure + p.amount
+            );
           } else {
             STATE.balance -= p.amount;
+            STATE.exposure += p.amount;
             updateBalanceUI();
           }
         } else {
           STATE.balance -= p.amount;
+          STATE.exposure += p.amount;
           updateBalanceUI();
         }
 
@@ -893,13 +964,18 @@
         if (window.SoniWallet && typeof window.SoniWallet.win === 'function') {
           const res = await window.SoniWallet.win(p.amount, p.amount, { game: 'AVIATOR_CANCEL', panel: panelIndex + 1 });
           if (res && typeof res.balance === 'number') {
-            updateBalanceUI(res.balance);
+            updateBalanceUI(
+              res.balance,
+              typeof res.exposure === 'number' ? res.exposure : Math.max(0, STATE.exposure - p.amount)
+            );
           } else {
             STATE.balance += p.amount;
+            STATE.exposure = Math.max(0, STATE.exposure - p.amount);
             updateBalanceUI();
           }
         } else {
           STATE.balance += p.amount;
+          STATE.exposure = Math.max(0, STATE.exposure - p.amount);
           updateBalanceUI();
         }
 
@@ -932,13 +1008,18 @@
           multiplier: mult
         });
         if (res && typeof res.balance === 'number') {
-          updateBalanceUI(res.balance);
+          updateBalanceUI(
+            res.balance,
+            typeof res.exposure === 'number' ? res.exposure : Math.max(0, STATE.exposure - stake)
+          );
         } else {
           STATE.balance += winPts;
+          STATE.exposure = Math.max(0, STATE.exposure - stake);
           updateBalanceUI();
         }
       } else {
         STATE.balance += winPts;
+        STATE.exposure = Math.max(0, STATE.exposure - stake);
         updateBalanceUI();
       }
 
@@ -1010,9 +1091,12 @@
       renderHistoryBar();
 
       const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      let totalLostStake = 0;
+
       for (const p of STATE.panels) {
         if (p.status === 'ACTIVE') {
           const lostStake = p.amount;
+          totalLostStake += lostStake;
           STATE.myBets.unshift({
             time: nowStr,
             panel: p.id + 1,
@@ -1022,21 +1106,16 @@
             win: 0
           });
           p.status = 'IDLE';
-
-          if (window.SoniWallet && typeof window.SoniWallet.loss === 'function') {
-            const res = await window.SoniWallet.loss(lostStake, {
-              game: 'AVIATOR',
-              panel: p.id + 1,
-              crashAt: STATE.crashPoint
-            });
-            if (res && typeof res.balance === 'number') {
-              updateBalanceUI(res.balance);
-            }
-          }
         } else if (p.status === 'CASHED_OUT') {
           p.status = 'IDLE';
         }
       }
+
+      await forceClearExposureOnRoundEnd(totalLostStake, {
+        game: 'AVIATOR',
+        crashAt: STATE.crashPoint,
+        releaseAll: true
+      });
 
       overlayWaiting.classList.add('hidden');
       overlayFlying.classList.add('hidden');
@@ -1322,8 +1401,9 @@
 
     window.addEventListener('message', (event) => {
       const pts = event.data?.balance ?? event.data?.points;
+      const exp = event.data?.exposure;
       if (event.data && typeof pts === 'number') {
-        updateBalanceUI(pts);
+        updateBalanceUI(pts, typeof exp === 'number' ? exp : STATE.exposure);
       }
       if (event.data && typeof event.data.user === 'string' && event.data.user.trim()) {
         STATE.playerName = event.data.user.trim().slice(0, 22);
@@ -1337,9 +1417,10 @@
         if (snap.username && snap.username.trim()) {
           STATE.playerName = snap.username.trim().slice(0, 22);
         }
-        if (typeof snap.balance === 'number' && Number.isFinite(snap.balance)) {
-          updateBalanceUI(snap.balance);
-        }
+        updateBalanceUI(
+          typeof snap.balance === 'number' && Number.isFinite(snap.balance) ? snap.balance : STATE.balance,
+          typeof snap.exposure === 'number' && Number.isFinite(snap.exposure) ? snap.exposure : STATE.exposure
+        );
       });
     }
 
@@ -1413,8 +1494,9 @@
       resizeCanvas();
       if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === 'function') {
         const w = await window.SoniWallet.refreshFromServer(STATE.playerName);
-        if (w && typeof w.balance === 'number') {
-          STATE.balance = Math.floor(w.balance);
+        if (w) {
+          if (typeof w.balance === 'number') STATE.balance = Math.floor(w.balance);
+          if (typeof w.exposure === 'number') STATE.exposure = Math.floor(w.exposure);
         }
       }
       updateBalanceUI();
