@@ -1117,7 +1117,7 @@ async function loadMatchData(matchId) {
 }
 
 // ---------------------------------------------------------------------------
-// AVIATOR REAL-BET CRASH ENGINE (DUMMY PLAYERS NEVER AFFECT CRASH POINT)
+// AVIATOR SMOOTH & CONTROLLED CRASH ENGINE (NO PLAYER WIN / STEADY SPEED)
 // ---------------------------------------------------------------------------
 const AVIATOR_LIVE_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
 const AVIATOR_LIVE_WAIT_MS = 5000;
@@ -1156,32 +1156,22 @@ function pseudoRandom01(seedNum) {
 }
 
 function computeControlledCrashPoint(roundIdx, realStakeTotal) {
-    const r1 = pseudoRandom01(roundIdx * 13 + 3);
-    const r2 = pseudoRandom01(roundIdx * 29 + 7);
-    const mix = (r1 * 0.65) + (r2 * 0.35);
+    const r1 = pseudoRandom01(roundIdx * 17 + 5);
+    const r2 = pseudoRandom01(roundIdx * 31 + 11);
+    const mix = (r1 * 0.6) + (r2 * 0.4);
 
-    if (!realStakeTotal || realStakeTotal <= 0) {
-        if (mix < 0.65) return +(5.0 + mix * 8.46).toFixed(2);
-        if (mix < 0.88) return +(10.5 + ((mix - 0.65) / 0.23) * 5.0).toFixed(2);
-        return +(15.5 + ((mix - 0.88) / 0.12) * 4.5).toFixed(2);
+    // Jab real player bet laga ho: samne wala na jeete (tight crash between 1.02x and 1.35x)
+    if (realStakeTotal > 0) {
+        return +(1.02 + mix * 0.33).toFixed(2);
     }
 
-    if (realStakeTotal >= 500) {
-        if (mix < 0.45) return +(1.05 + (mix / 0.45) * 0.33).toFixed(2);
-        return +(1.39 + ((mix - 0.45) / 0.55) * 0.57).toFixed(2);
-    }
-
-    if (realStakeTotal >= 100) {
-        if (mix < 0.25) return +(1.15 + (mix / 0.25) * 0.55).toFixed(2);
-        if (mix < 0.82) return +(1.70 + ((mix - 0.25) / 0.57) * 1.15).toFixed(2);
-        return +(2.85 + ((mix - 0.82) / 0.18) * 0.75).toFixed(2);
-    }
-
-    return +(1.20 + mix * 3.0).toFixed(2);
+    // Jab koi real bet nahi ho: smooth display multiplier (2.50x to 12.00x)
+    return +(2.50 + mix * 9.50).toFixed(2);
 }
 
 function getAviatorRoundSnapshot(wallMs = Date.now()) {
-    const elapsedSinceEpoch = Math.max(0, wallMs - AVIATOR_LIVE_EPOCH_MS);
+    const safeNow = Number(wallMs) || Date.now();
+    const elapsedSinceEpoch = Math.max(0, safeNow - AVIATOR_LIVE_EPOCH_MS);
     const roundIdx = Math.floor(elapsedSinceEpoch / AVIATOR_LIVE_CYCLE_MS) + 1;
     const cycleStartMs = AVIATOR_LIVE_EPOCH_MS + (roundIdx - 1) * AVIATOR_LIVE_CYCLE_MS;
     const flightStartMs = cycleStartMs + AVIATOR_LIVE_WAIT_MS;
@@ -1189,8 +1179,8 @@ function getAviatorRoundSnapshot(wallMs = Date.now()) {
     const cycleEndMs = cycleStartMs + AVIATOR_LIVE_CYCLE_MS;
 
     let phase = 'WAITING';
-    if (wallMs >= flightStartMs && wallMs < crashAtMs) phase = 'FLYING';
-    else if (wallMs >= crashAtMs) phase = 'CRASHED';
+    if (safeNow >= flightStartMs && safeNow < crashAtMs) phase = 'FLYING';
+    else if (safeNow >= crashAtMs) phase = 'CRASHED';
 
     const ridKey = String(roundIdx);
     const currentRealStake = getRealStakeForRound(ridKey);
@@ -1209,11 +1199,22 @@ function getAviatorRoundSnapshot(wallMs = Date.now()) {
         if (phase !== 'WAITING') plan.locked = true;
     }
 
+    // Constant speed progress (0.0 to 1.0) during flight window so seconds/ms never lag or jump
+    const flightProgress = phase === 'FLYING'
+        ? Math.min(1, Math.max(0, (safeNow - flightStartMs) / AVIATOR_LIVE_FLIGHT_MS))
+        : (phase === 'CRASHED' ? 1 : 0);
+
+    const currentMultiplier = phase === 'FLYING'
+        ? +(1 + (plan.crashPoint - 1) * flightProgress).toFixed(2)
+        : (phase === 'CRASHED' ? plan.crashPoint : 1.00);
+
     return {
-        now: wallMs,
+        now: safeNow,
         roundId: roundIdx,
         phase,
         crashPoint: plan.crashPoint,
+        currentMultiplier,
+        flightProgress: +flightProgress.toFixed(4),
         realStakeTotal: plan.realStakeTotal,
         cycleStartMs,
         flightStartMs,
@@ -1225,10 +1226,11 @@ function getAviatorRoundSnapshot(wallMs = Date.now()) {
 
 app.post('/api/aviator/bet', (req, res) => {
     const { roundId, username, amount } = req.body || {};
-    const snap = getAviatorRoundSnapshot(Date.now());
+    const now = Date.now();
+    const snap = getAviatorRoundSnapshot(now);
     const targetRound = roundId || snap.roundId;
     recordRealAviatorBet(targetRound, username, amount);
-    const updated = getAviatorRoundSnapshot(Date.now());
+    const updated = getAviatorRoundSnapshot(now);
     return res.json({
         success: true,
         roundId: targetRound,
