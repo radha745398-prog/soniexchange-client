@@ -16,6 +16,7 @@ function renderDashboardPage(user = {}, liveMatches = [], upcomingMatches = []) 
     const aviatorHref = `/aviator.html?user=${encodeURIComponent(username)}&balance=${encodeURIComponent(initialBalance)}&points=${encodeURIComponent(initialBalance)}&exposure=${encodeURIComponent(initialExposure)}`;
     const diamondxHref = `/diamondx.html?user=${encodeURIComponent(username)}&balance=${encodeURIComponent(initialBalance)}&points=${encodeURIComponent(initialBalance)}&exposure=${encodeURIComponent(initialExposure)}`;
     const beachRouletteHref = `/beach-roulette.html?user=${encodeURIComponent(username)}&balance=${encodeURIComponent(initialBalance)}&points=${encodeURIComponent(initialBalance)}&exposure=${encodeURIComponent(initialExposure)}`;
+    const coralRouletteHref = `/coral-roulette?user=${encodeURIComponent(username)}&balance=${encodeURIComponent(initialBalance)}&points=${encodeURIComponent(initialBalance)}&exposure=${encodeURIComponent(initialExposure)}`;
 
     let tickerHTML = '';
     let liveMatchesHTML = '';
@@ -194,6 +195,13 @@ function renderDashboardPage(user = {}, liveMatches = [], upcomingMatches = []) 
                 transition: transform 0.2s ease;
             }
 
+            .casino-lobby-row {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 12px;
+                align-items: flex-start;
+            }
+
             .beach-roulette-card {
                 width: 170px;
                 max-width: 100%;
@@ -308,22 +316,35 @@ function renderDashboardPage(user = {}, liveMatches = [], upcomingMatches = []) 
                 ${upcomingMatchesHTML}
             </div>
 
-            <!-- LIVE CASINO LOBBY (Sirf Beach Roulette) -->
+            <!-- LIVE CASINO LOBBY (Beach Roulette + Coral Roulette) -->
             <div id="live-casino-lobby-box" class="hidden w-full">
                 <div class="bg-custom-navy border border-[#2b394a] rounded-lg p-3">
                     <div class="text-xs font-black uppercase tracking-wider text-[#00c0FF] mb-3">
                         Live Casino Lobby
                     </div>
-                    <a href="${beachRouletteHref}" id="beach-roulette-play-btn" class="beach-roulette-card" title="Beach Roulette">
-                        <img
-                            src="/beach-roulette.jpg"
-                            alt="Beach Roulette"
-                            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
-                        />
-                        <div style="display:none;" class="w-full h-full items-center justify-center bg-[#16202c] text-[#00c0FF] font-black text-xs text-center p-2">
-                            BEACH ROULETTE
-                        </div>
-                    </a>
+                    <div class="casino-lobby-row">
+                        <a href="${beachRouletteHref}" id="beach-roulette-play-btn" class="beach-roulette-card" title="Beach Roulette">
+                            <img
+                                src="/beach-roulette.jpg"
+                                alt="Beach Roulette"
+                                onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+                            />
+                            <div style="display:none;" class="w-full h-full items-center justify-center bg-[#16202c] text-[#00c0FF] font-black text-xs text-center p-2">
+                                BEACH ROULETTE
+                            </div>
+                        </a>
+
+                        <a href="${coralRouletteHref}" id="coral-roulette-play-btn" class="beach-roulette-card" title="Coral Roulette">
+                            <img
+                                src="/coral-roulette/coral-roulette.jpg"
+                                alt="Coral Roulette"
+                                onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+                            />
+                            <div style="display:none;" class="w-full h-full items-center justify-center bg-[#16202c] text-[#00c0FF] font-black text-xs text-center p-2">
+                                CORAL ROULETTE
+                            </div>
+                        </a>
+                    </div>
                 </div>
             </div>
 
@@ -605,6 +626,9 @@ function renderDashboardPage(user = {}, liveMatches = [], upcomingMatches = []) 
 
                 const brBtn = document.getElementById('beach-roulette-play-btn');
                 if (brBtn) brBtn.href = '/beach-roulette.html?user=' + encodeURIComponent(activeUser) + querySuffix;
+
+                const crBtn = document.getElementById('coral-roulette-play-btn');
+                if (crBtn) crBtn.href = '/coral-roulette?user=' + encodeURIComponent(activeUser) + querySuffix;
 
                 const noticeAvLink = document.getElementById('crash-notice-aviator-link');
                 if (noticeAvLink) noticeAvLink.href = '/aviator.html?user=' + encodeURIComponent(activeUser) + querySuffix;
