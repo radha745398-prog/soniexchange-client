@@ -30,6 +30,7 @@ const {
     saveLocalResult,
     pruneExpiredAviatorRecords
 } = require('./resultHistory/historyController');
+const { createCoralRouletteModule } = require('./games/coralRoulette');
 
 app.use((req, res, next) => {
     const origin = req.headers.origin;
@@ -154,6 +155,23 @@ async function saveWalletRecord(record) {
     return normalized;
 }
 
+// ---------------------------------------------------------------------------
+// CORAL ROULETTE EXPOSURE MAP + MODULAR HOOK
+// ---------------------------------------------------------------------------
+const coralBetsByRound = new Map();
+
+function recordCoralBetExposure(roundId, number, stake) {
+    const rid = String(roundId || '').trim();
+    const num = Number(number);
+    const amt = Number(stake) || 0;
+    if (!rid || amt <= 0 || !Number.isInteger(num) || num < 0 || num > 36) return;
+
+    if (!coralBetsByRound.has(rid)) coralBetsByRound.set(rid, {});
+    const map = coralBetsByRound.get(rid);
+    const key = String(num);
+    map[key] = (Number(map[key]) || 0) + amt;
+}
+
 app.all('/api/wallet*', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
@@ -167,6 +185,13 @@ app.all('/api/wallet*', async (req, res) => {
         };
         if (!['GET', 'HEAD'].includes(req.method.toUpperCase())) {
             fetchOpts.body = JSON.stringify(req.body || {});
+            const body = req.body || {};
+            if (String(body.game || '').toLowerCase() === 'coral roulette' && body.roundId) {
+                const numVal = body.number !== undefined && body.number !== null
+                    ? Number(body.number)
+                    : Number(String(body.betKey || '').replace(/^NUM_/i, ''));
+                recordCoralBetExposure(body.roundId, numVal, body.amount);
+            }
         }
         const upstream = await fetch(targetUrl, fetchOpts);
         const text = await upstream.text();
@@ -298,6 +323,21 @@ function injectDashboardWalletSync(htmlStr, username) {
     }
     return out;
 }
+
+const coralModule = createCoralRouletteModule({
+    rootDir: __dirname,
+    loadLocalResults,
+    saveLocalResult,
+    getTodayDateStr,
+    sendGameHtmlWithWallet,
+    getExposureForRound: async (roundId) => {
+        const rid = String(roundId);
+        const map = coralBetsByRound.get(rid) || {};
+        coralBetsByRound.delete(rid);
+        return map;
+    }
+});
+app.use('/', coralModule.router);
 
 const UPCOMING_24H_MS = 24 * 60 * 60 * 1000;
 const UPCOMING_30D_MS = 30 * 24 * 60 * 60 * 1000;
@@ -1160,12 +1200,10 @@ function computeControlledCrashPoint(roundIdx, realStakeTotal) {
     const r2 = pseudoRandom01(roundIdx * 31 + 11);
     const mix = (r1 * 0.6) + (r2 * 0.4);
 
-    // Jab real player bet laga ho: samne wala na jeete (tight crash between 1.02x and 1.35x)
     if (realStakeTotal > 0) {
         return +(1.02 + mix * 0.33).toFixed(2);
     }
 
-    // Jab koi real bet nahi ho: smooth display multiplier (2.50x to 12.00x)
     return +(2.50 + mix * 9.50).toFixed(2);
 }
 
@@ -1199,7 +1237,6 @@ function getAviatorRoundSnapshot(wallMs = Date.now()) {
         if (phase !== 'WAITING') plan.locked = true;
     }
 
-    // Constant speed progress (0.0 to 1.0) during flight window so seconds/ms never lag or jump
     const flightProgress = phase === 'FLYING'
         ? Math.min(1, Math.max(0, (safeNow - flightStartMs) / AVIATOR_LIVE_FLIGHT_MS))
         : (phase === 'CRASHED' ? 1 : 0);
@@ -1594,7 +1631,7 @@ function seedAlreadyRecordedCycles() {
         const parsed = loadLocalResults();
         parsed.forEach((item) => {
             const g = String(item?.game || 'Beach Roulette').toLowerCase();
-            if (g !== 'aviator' && item && item.roundId !== undefined && item.roundId !== null) {
+            if (g !== 'aviator' && g !== 'coral roulette' && item && item.roundId !== undefined && item.roundId !== null) {
                 autoSettledCycleIds.add(String(item.roundId).trim());
             }
         });
@@ -1810,4 +1847,5 @@ app.listen(PORT, '0.0.0.0', () => {
     console.log(`Client server running on port ${PORT}`);
     startBackgroundRouletteSettler();
     startBackgroundAviatorSettler();
+    coralModule.startSettler();
 });
