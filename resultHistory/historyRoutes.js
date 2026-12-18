@@ -10,11 +10,12 @@ function setupHistoryRoutes(db) {
     router.get('/casino-results/roulette11', async (req, res) => {
         const loggedInUser = req.query.username || req.session?.loggedInUser || 'Soniexchange';
         const todayIso = req.query.date || getTodayDateStr();
-        const requestedGame = String(req.query.game || 'Beach Roulette').trim();
+        const requestedGame = String(req.query.game || 'ALL').trim();
 
         const gameOptions = [
             { value: 'ALL', label: 'All Roulette Games' },
             { value: 'Beach Roulette', label: 'Beach Roulette' },
+            { value: 'Coral Roulette', label: 'Coral Roulette' },
             { value: 'Golden Roulette', label: 'Golden Roulette' },
             { value: 'Aviator', label: 'Aviator' }
         ];
@@ -116,6 +117,16 @@ function setupHistoryRoutes(db) {
                     let currentPage = 1;
                     let totalPages = 1;
                     let isFetching = false;
+
+                    function normalizeGameLabel(rawGame) {
+                        const raw = String(rawGame || '').trim();
+                        const key = raw.toLowerCase().replace(/[\\s_-]+/g, '');
+                        if (key === 'coralroulette' || key === 'coral') return 'Coral Roulette';
+                        if (key === 'beachroulette' || key === 'beach') return 'Beach Roulette';
+                        if (key === 'goldenroulette' || key === 'golden') return 'Golden Roulette';
+                        if (key === 'aviator') return 'Aviator';
+                        return raw || 'Game';
+                    }
 
                     function getWinnerBadgeHTML(row) {
                         const gameName = String(row.game || '').toLowerCase();
@@ -220,7 +231,7 @@ function setupHistoryRoutes(db) {
 
                         tbody.innerHTML = pageRows.map((row, idx) => {
                             const rowBg = idx % 2 === 1 ? 'bg-gray-100' : 'bg-white';
-                            const gameLabel = row.game || document.getElementById('resultGameSelect').value || 'Game';
+                            const gameLabel = normalizeGameLabel(row.game || document.getElementById('resultGameSelect').value);
                             return '<tr class="' + rowBg + '">' +
                                 '<td class="p-2.5 font-mono text-gray-800">' + row.roundId + '</td>' +
                                 '<td class="p-2.5 text-gray-700 font-semibold">' + gameLabel + '</td>' +
@@ -244,12 +255,12 @@ function setupHistoryRoutes(db) {
                         if (!payload) return;
                         const rid = String(payload.roundId || '').trim();
                         if (!rid) return;
-                        const selectedGame = document.getElementById('resultGameSelect').value;
-                        const itemGame = String(payload.game || 'Beach Roulette');
-                        if (selectedGame !== 'ALL' && selectedGame.toLowerCase() !== itemGame.toLowerCase()) {
+                        const selectedGame = normalizeGameLabel(document.getElementById('resultGameSelect').value);
+                        const itemGame = normalizeGameLabel(payload.game || payload.gameKey || 'Beach Roulette');
+                        if (document.getElementById('resultGameSelect').value !== 'ALL' && selectedGame.toLowerCase() !== itemGame.toLowerCase()) {
                             return;
                         }
-                        const exists = allResults.some(r => String(r.roundId) === rid && String(r.game || '') === itemGame);
+                        const exists = allResults.some(r => String(r.roundId) === rid && normalizeGameLabel(r.game) === itemGame);
                         if (!exists) {
                             allResults.unshift({
                                 roundId: rid,
