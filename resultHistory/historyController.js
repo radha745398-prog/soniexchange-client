@@ -55,8 +55,24 @@ function normalizeQueryDate(rawDate) {
     return s;
 }
 
+function normalizeGameName(rawGame) {
+    const raw = String(rawGame || '').trim();
+    if (!raw) return 'Beach Roulette';
+
+    const key = raw.toLowerCase().replace(/[\s_-]+/g, '');
+    if (key === 'aviator') return 'Aviator';
+    if (key === 'coralroulette' || key === 'coral') return 'Coral Roulette';
+    if (key === 'beachroulette' || key === 'beach') return 'Beach Roulette';
+    if (key === 'goldenroulette' || key === 'golden') return 'Golden Roulette';
+    return raw;
+}
+
+function toSafeGameKey(gameName) {
+    return normalizeGameName(gameName).replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Game';
+}
+
 function isAviatorGame(gameName) {
-    return String(gameName || '').trim().toLowerCase() === 'aviator';
+    return normalizeGameName(gameName).toLowerCase() === 'aviator';
 }
 
 function isExpiredAviatorItem(item, nowMs = Date.now()) {
@@ -84,10 +100,11 @@ function writeLocalResultsList(list) {
 function normalizeResultItem(raw, fallbackId = '') {
     if (!raw || typeof raw !== 'object') return null;
     const roundId = String(raw.roundId ?? raw.round_id ?? '').trim();
-    const game = String(raw.game || 'Beach Roulette').trim() || 'Beach Roulette';
+    const game = normalizeGameName(raw.game || raw.gameName || raw.gameKey || 'Beach Roulette');
+    const gameKey = toSafeGameKey(game);
     const timestamp = Number(raw.timestamp || Date.parse(raw.createdAt || '') || Date.now());
     const date = normalizeQueryDate(raw.date || getTodayDateStr(timestamp));
-    const id = String(raw.id || fallbackId || `${game}_${date}_${roundId}`).trim();
+    const id = String(raw.id || fallbackId || `${gameKey}_${date}_${roundId}`).trim();
 
     if (!roundId && !id) return null;
 
@@ -169,17 +186,17 @@ function saveLocalResult(record) {
             for (const item of existing) {
                 const norm = normalizeResultItem(item);
                 if (norm && !isExpiredAviatorItem(norm, nowMs)) {
-                    map.set(norm.id || `${norm.game}_${norm.date}_${norm.roundId}`, norm);
+                    map.set(norm.id || `${toSafeGameKey(norm.game)}_${norm.date}_${norm.roundId}`, norm);
                 }
             }
             const incoming = normalizeResultItem(record);
             if (incoming && !isExpiredAviatorItem(incoming, nowMs)) {
-                map.set(incoming.id || `${incoming.game}_${incoming.date}_${incoming.roundId}`, incoming);
+                map.set(incoming.id || `${toSafeGameKey(incoming.game)}_${incoming.date}_${incoming.roundId}`, incoming);
             }
             const merged = Array.from(map.values()).sort((a, b) => {
                 const tsDiff = Number(b.timestamp || 0) - Number(a.timestamp || 0);
                 if (tsDiff !== 0) return tsDiff;
-                return Number(b.roundId || 0) - Number(a.roundId || 0);
+                return String(b.roundId || '').localeCompare(String(a.roundId || ''));
             });
             writeLocalResultsList(merged);
         })
@@ -191,9 +208,19 @@ function saveLocalResult(record) {
 
 async function recordRoundResult(req, res, db) {
     try {
-        const { roundId, winner, multiplier, game = 'Beach Roulette', date, timestamp: bodyTs } = req.body || {};
+        const {
+            roundId,
+            winner,
+            multiplier,
+            game = 'Beach Roulette',
+            gameKey,
+            date,
+            timestamp: bodyTs
+        } = req.body || {};
+
         const cleanRoundId = String(roundId || '').trim();
-        const cleanGame = String(game || 'Beach Roulette').trim() || 'Beach Roulette';
+        const cleanGame = normalizeGameName(game || gameKey || 'Beach Roulette');
+        const safeGameKey = toSafeGameKey(cleanGame);
         const timestamp = Number.isFinite(Number(bodyTs)) && Number(bodyTs) > 0 ? Number(bodyTs) : Date.now();
         const resultDate = normalizeQueryDate(date || getTodayDateStr(timestamp));
 
@@ -229,7 +256,7 @@ async function recordRoundResult(req, res, db) {
             }
             const cleanWinnerNum = Math.trunc(winnerNum);
             const formattedWinner = String(cleanWinnerNum).padStart(2, '0');
-            const docId = `${cleanGame}_${resultDate}_${cleanRoundId}`;
+            const docId = `${safeGameKey}_${resultDate}_${cleanRoundId}`;
             record = {
                 id: docId,
                 roundId: cleanRoundId,
@@ -266,7 +293,9 @@ async function getRoundResults(req, res, db) {
         await pruneExpiredAviatorRecords(db, Date.now());
 
         const selectedDate = normalizeQueryDate(req.query.date);
-        const selectedGame = String(req.query.game || 'ALL').trim();
+        const rawGameQuery = String(req.query.game || 'ALL').trim();
+        const isAllGames = !rawGameQuery || rawGameQuery.toUpperCase() === 'ALL';
+        const selectedGame = isAllGames ? 'ALL' : normalizeGameName(rawGameQuery);
         const searchTerm = String(req.query.q || req.query.search || req.query.roundId || '').trim().toLowerCase();
 
         const mergedByKey = new Map();
@@ -275,9 +304,9 @@ async function getRoundResults(req, res, db) {
             const norm = normalizeResultItem(d);
             if (!norm) return;
             const dateMatch = norm.date === selectedDate;
-            const gameMatch = selectedGame === 'ALL' || !selectedGame || norm.game.toLowerCase() === selectedGame.toLowerCase();
+            const gameMatch = selectedGame === 'ALL' || norm.game.toLowerCase() === selectedGame.toLowerCase();
             if (dateMatch && gameMatch) {
-                mergedByKey.set(norm.id || `${norm.game}_${norm.date}_${norm.roundId}`, norm);
+                mergedByKey.set(norm.id || `${toSafeGameKey(norm.game)}_${norm.date}_${norm.roundId}`, norm);
             }
         });
 
@@ -286,9 +315,9 @@ async function getRoundResults(req, res, db) {
             snap.forEach((docSnap) => {
                 const norm = normalizeResultItem(docSnap.data() || {}, docSnap.id);
                 if (!norm || isExpiredAviatorItem(norm, Date.now())) return;
-                const gameMatch = selectedGame === 'ALL' || !selectedGame || norm.game.toLowerCase() === selectedGame.toLowerCase();
+                const gameMatch = selectedGame === 'ALL' || norm.game.toLowerCase() === selectedGame.toLowerCase();
                 if (gameMatch) {
-                    mergedByKey.set(norm.id || `${norm.game}_${norm.date}_${norm.roundId}`, norm);
+                    mergedByKey.set(norm.id || `${toSafeGameKey(norm.game)}_${norm.date}_${norm.roundId}`, norm);
                 }
             });
         }
@@ -301,14 +330,15 @@ async function getRoundResults(req, res, db) {
                 const win = String(item.winner || '').toLowerCase();
                 const winNum = String(item.winnerNumber ?? '').toLowerCase();
                 const mult = String(item.multiplier ?? '').toLowerCase();
-                return rid.includes(searchTerm) || win.includes(searchTerm) || winNum.includes(searchTerm) || mult.includes(searchTerm);
+                const gameStr = String(item.game || '').toLowerCase();
+                return rid.includes(searchTerm) || win.includes(searchTerm) || winNum.includes(searchTerm) || mult.includes(searchTerm) || gameStr.includes(searchTerm);
             });
         }
 
         list.sort((a, b) => {
             const tsDiff = Number(b.timestamp || 0) - Number(a.timestamp || 0);
             if (tsDiff !== 0) return tsDiff;
-            return Number(b.roundId || 0) - Number(a.roundId || 0);
+            return String(b.roundId || '').localeCompare(String(a.roundId || ''));
         });
 
         return res.json({ success: true, date: selectedDate, results: list });
@@ -321,6 +351,8 @@ async function getRoundResults(req, res, db) {
 module.exports = {
     getTodayDateStr,
     normalizeQueryDate,
+    normalizeGameName,
+    toSafeGameKey,
     loadLocalResults,
     saveLocalResult,
     pruneExpiredAviatorRecords,
