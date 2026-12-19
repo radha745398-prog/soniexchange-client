@@ -6,6 +6,8 @@ const path = require('path');
 const app = express();
 
 const MAIN_SERVER_BASE = 'https://soniexchange-1.onrender.com';
+const AVIATOR_MAX_CRASH = 4.0;
+
 const { MASTER_ADMIN_KEY, CACHE_TTL } = require('./config/sportbexConfig');
 const { sbGet } = require('./services/sportbexClient');
 const { fetchSeriesListRaw } = require('./services/getSeries');
@@ -1157,7 +1159,7 @@ async function loadMatchData(matchId) {
 }
 
 // ---------------------------------------------------------------------------
-// AVIATOR SMOOTH & CONTROLLED CRASH ENGINE (NO PLAYER WIN / STEADY SPEED)
+// AVIATOR SMOOTH & CONTROLLED CRASH ENGINE (CAPPED AT 4.00x, LOW PAYOUT CURVE)
 // ---------------------------------------------------------------------------
 const AVIATOR_LIVE_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
 const AVIATOR_LIVE_WAIT_MS = 5000;
@@ -1199,12 +1201,13 @@ function computeControlledCrashPoint(roundIdx, realStakeTotal) {
     const r1 = pseudoRandom01(roundIdx * 17 + 5);
     const r2 = pseudoRandom01(roundIdx * 31 + 11);
     const mix = (r1 * 0.6) + (r2 * 0.4);
+    const skewed = Math.pow(mix, 2.4);
 
     if (realStakeTotal > 0) {
-        return +(1.02 + mix * 0.33).toFixed(2);
+        return +Math.min(1.65, Math.max(1.02, 1.02 + skewed * 0.63)).toFixed(2);
     }
 
-    return +(2.50 + mix * 9.50).toFixed(2);
+    return +Math.min(AVIATOR_MAX_CRASH, Math.max(1.05, 1.05 + skewed * (AVIATOR_MAX_CRASH - 1.05))).toFixed(2);
 }
 
 function getAviatorRoundSnapshot(wallMs = Date.now()) {
@@ -1237,19 +1240,20 @@ function getAviatorRoundSnapshot(wallMs = Date.now()) {
         if (phase !== 'WAITING') plan.locked = true;
     }
 
+    const cappedCrash = Math.min(AVIATOR_MAX_CRASH, Number(plan.crashPoint) || 1.05);
     const flightProgress = phase === 'FLYING'
         ? Math.min(1, Math.max(0, (safeNow - flightStartMs) / AVIATOR_LIVE_FLIGHT_MS))
         : (phase === 'CRASHED' ? 1 : 0);
 
     const currentMultiplier = phase === 'FLYING'
-        ? +(1 + (plan.crashPoint - 1) * flightProgress).toFixed(2)
-        : (phase === 'CRASHED' ? plan.crashPoint : 1.00);
+        ? +Math.min(cappedCrash, 1 + (cappedCrash - 1) * flightProgress).toFixed(2)
+        : (phase === 'CRASHED' ? cappedCrash : 1.00);
 
     return {
         now: safeNow,
         roundId: roundIdx,
         phase,
-        crashPoint: plan.crashPoint,
+        crashPoint: cappedCrash,
         currentMultiplier,
         flightProgress: +flightProgress.toFixed(4),
         realStakeTotal: plan.realStakeTotal,
@@ -1708,7 +1712,7 @@ function startBackgroundRouletteSettler() {
 }
 
 // ---------------------------------------------------------------------------
-// 24/7 BACKGROUND AVIATOR AUTO-SETTLER (5-DAY ROLLING HISTORY)
+// 24/7 BACKGROUND AVIATOR AUTO-SETTLER (5-DAY ROLLING HISTORY, CAPPED AT 4.00x)
 // ---------------------------------------------------------------------------
 const AVIATOR_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
 const AVIATOR_WAIT_MS = 5000;
@@ -1720,15 +1724,14 @@ function getAviatorCrashPoint(roundIdx) {
     const n = Math.max(1, Number(roundIdx) || 1);
     const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
     const r = x - Math.floor(x);
-    if (r < 0.05) {
-        return +(1.00 + r * 0.8).toFixed(2);
-    }
-    const raw = 0.97 / (1 - r * 0.96);
-    return +Math.min(25.00, Math.max(1.05, raw)).toFixed(2);
+    const skewed = Math.pow(r, 2.4);
+    const crash = 1.05 + skewed * (AVIATOR_MAX_CRASH - 1.05);
+    return +Math.min(AVIATOR_MAX_CRASH, Math.max(1.05, crash)).toFixed(2);
 }
 
 function getAviatorFlightMs(crashPt) {
-    const c = -Math.log(Math.max(1.0, Number(crashPt) || 1.0));
+    const clampedCrash = Math.min(AVIATOR_MAX_CRASH, Math.max(1.0, Number(crashPt) || 1.0));
+    const c = -Math.log(clampedCrash);
     if (c <= 0) return 0;
     const a = 0.012;
     const b = 0.085;
