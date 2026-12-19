@@ -150,7 +150,7 @@
         </div>
         <div class="bg-[#222630] border border-gray-700/60 rounded-xl p-3 flex items-center gap-3">
           <div class="w-24 h-16 rounded-lg bg-[#12151d] border border-gray-700 flex flex-col items-center justify-center shrink-0 px-2">
-            <span class="font-mono-num font-black text-xs text-emerald-400">5.36x</span>
+            <span class="font-mono-num font-black text-xs text-emerald-400">3.95x</span>
             <span class="mt-1 px-2 py-1 rounded bg-amber-600 text-[10px] font-black text-white">CASH OUT</span>
           </div>
           <div>
@@ -202,7 +202,7 @@
             <span class="rule-arrow text-gray-400">⌄</span>
           </button>
           <div id="acc-desc" class="hidden px-3.5 pb-3 text-xs text-gray-300 leading-relaxed">
-            Aviator is a fast-paced crash game featuring a plane taking off. Players place virtual point bets before the round starts. Once the round begins, the multiplier increases from 1.00x as the plane flies away. Cash out before the plane flies away to lock in your win.
+            Aviator is a fast-paced crash game featuring a plane taking off. Players place virtual point bets before the round starts. Once the round begins, the multiplier increases from 1.00x (capped at 4.00x) as the plane flies away. Cash out before the plane flies away to lock in your win.
           </div>
         </div>
 
@@ -343,7 +343,7 @@
   <!-- Toast Notification Container -->
   <div id="toast-container" class="fixed top-16 right-3 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
 
-  <!-- 1. TOP HEADER (VIDEO STYLE + BALANCE + EXP + MENU) -->
+  <!-- 1. TOP HEADER -->
   <header class="bg-[#12141a] border-b border-gray-800/90 px-2.5 sm:px-5 py-2 flex items-center justify-between gap-1.5 sticky top-0 z-40">
     <div class="flex items-center gap-2 min-w-0">
       <span class="font-black italic tracking-tight text-lg sm:text-2xl text-rose-500 leading-none">Aviator</span>
@@ -385,7 +385,7 @@
   <!-- MAIN WORKSPACE -->
   <main class="flex-1 max-w-[1440px] w-full mx-auto p-2 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
 
-    <!-- LEFT / LOWER FEED: ALL BETS / MY BETS / TOP WINS -->
+    <!-- LEFT / LOWER FEED -->
     <aside class="lg:col-span-4 order-2 lg:order-1 bg-[#141720] border border-gray-800/90 rounded-2xl flex flex-col overflow-hidden h-[420px] lg:h-[calc(100vh-124px)]">
       <div class="p-2 bg-[#191d28] border-b border-gray-800">
         <div class="grid grid-cols-3 bg-[#0e1016] p-1 rounded-xl gap-1">
@@ -424,7 +424,6 @@
         <canvas id="aviator-canvas" class="block w-full h-full"></canvas>
 
         <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-4 text-center">
-          <!-- WAITING OVERLAY (MATCHES VIDEO RED PLANE + SINCE 2017) -->
           <div id="overlay-waiting" class="flex flex-col items-center max-w-xs w-full">
             <div class="w-16 h-16 mb-2 rounded-full bg-rose-600/15 border border-rose-500/40 flex items-center justify-center animate-pulse-slow">
               <svg class="w-9 h-9 text-rose-500 transform -rotate-12" fill="currentColor" viewBox="0 0 24 24">
@@ -444,14 +443,12 @@
             </div>
           </div>
 
-          <!-- FLYING OVERLAY -->
           <div id="overlay-flying" class="hidden flex-col items-center">
             <div id="live-multiplier" class="font-mono-num font-black text-5xl sm:text-7xl lg:text-8xl text-white tracking-tight glow-white">
               1.00x
             </div>
           </div>
 
-          <!-- CRASHED OVERLAY -->
           <div id="overlay-crashed" class="hidden flex-col items-center">
             <div class="text-base sm:text-xl font-black tracking-wider uppercase text-rose-500 mb-1 animate-bounce">
               FLEW AWAY!
@@ -463,7 +460,7 @@
         </div>
       </div>
 
-      <!-- DUAL BET CONTROL PANELS (VIDEO LAYOUT: STEPPER + CHIPS + BIG GREEN BET + AUTOPLAY / AUTO CASH OUT) -->
+      <!-- DUAL BET CONTROL PANELS -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
 
         <!-- PANEL 1 -->
@@ -506,7 +503,7 @@
                 <span>Auto Cash Out</span>
               </label>
               <div class="flex items-center bg-[#0f1218] border border-gray-700 rounded-lg px-1.5 py-0.5">
-                <input type="number" id="auto-target-0" value="2.00" step="0.10" min="1.01" max="1000"
+                <input type="number" id="auto-target-0" value="2.00" step="0.10" min="1.01" max="4.00"
                   class="w-14 bg-transparent text-right font-mono-num text-xs font-bold text-white outline-none" />
                 <span class="text-[11px] font-bold text-gray-400 ml-0.5">x</span>
               </div>
@@ -554,7 +551,7 @@
                 <span>Auto Cash Out</span>
               </label>
               <div class="flex items-center bg-[#0f1218] border border-gray-700 rounded-lg px-1.5 py-0.5">
-                <input type="number" id="auto-target-1" value="3.00" step="0.10" min="1.01" max="1000"
+                <input type="number" id="auto-target-1" value="3.00" step="0.10" min="1.01" max="4.00"
                   class="w-14 bg-transparent text-right font-mono-num text-xs font-bold text-white outline-none" />
                 <span class="text-[11px] font-bold text-gray-400 ml-0.5">x</span>
               </div>
@@ -564,7 +561,7 @@
 
       </div>
 
-      <!-- STICKY ROUND SUMMARY BAR (MATCHES VIDEO: Total Bets & Total Win) -->
+      <!-- STICKY ROUND SUMMARY BAR -->
       <div class="bg-[#161922] border border-gray-800/90 rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs">
         <div>
           <div class="text-[11px] text-gray-400">Total Bets</div>
@@ -580,22 +577,25 @@
   </main>
 
   <script>
-    /**
-     * AVIATOR VIRTUAL POINTS CRASH GAME (VIDEO STUDIO UI + REAL-BET CRASH SYNC + 5-DAY LOGS)
-     */
-
     const API_BASE = (typeof window.SONI_WALLET_API_BASE === 'string' && window.SONI_WALLET_API_BASE.trim())
       ? window.SONI_WALLET_API_BASE.trim().replace(/\/+$/, '')
       : (window.location.origin && window.location.origin.startsWith('http')
         ? window.location.origin
         : 'https://soniexchange-1.onrender.com');
 
+    const AVIATOR_MAX_CRASH = 4.00;
     const AVIATOR_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
     const AVIATOR_WAIT_MS = 5000;
     const AVIATOR_FLIGHT_WINDOW_MS = 6500;
     const AVIATOR_CRASH_SHOW_MS = 2500;
     const AVIATOR_CYCLE_MS = AVIATOR_WAIT_MS + AVIATOR_FLIGHT_WINDOW_MS + AVIATOR_CRASH_SHOW_MS;
     const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
+
+    function clampCrash(val) {
+      const n = Number(val);
+      if (!Number.isFinite(n) || n < 1.0) return 1.00;
+      return +Math.min(AVIATOR_MAX_CRASH, n).toFixed(2);
+    }
 
     function getRealPlayerName() {
       const params = new URLSearchParams(window.location.search);
@@ -675,12 +675,10 @@
       const n = Math.max(1, Number(roundIdx) || 1);
       const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
       const r = x - Math.floor(x);
-      return +(5.0 + r * 15.0).toFixed(2);
+      const skewed = Math.pow(r, 2.4);
+      return clampCrash(1.05 + skewed * (AVIATOR_MAX_CRASH - 1.05));
     }
 
-    // ==========================================
-    // 1. WEB AUDIO API SOUND SYNTHESIZER
-    // ==========================================
     class SoundEngine {
       constructor() {
         this.enabled = true;
@@ -693,52 +691,38 @@
       init() {
         if (!this.ctx) {
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (AudioCtx) {
-            this.ctx = new AudioCtx();
-          }
+          if (AudioCtx) this.ctx = new AudioCtx();
         }
-        if (this.ctx && this.ctx.state === 'suspended') {
-          this.ctx.resume();
-        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
       }
 
       setEnabled(val) {
         this.enabled = Boolean(val);
-        if (!this.enabled) {
-          this.stopEngine();
-        }
+        if (!this.enabled) this.stopEngine();
         return this.enabled;
       }
 
-      toggle() {
-        return this.setEnabled(!this.enabled);
-      }
+      toggle() { return this.setEnabled(!this.enabled); }
 
       startEngine() {
         if (!this.enabled) return;
         this.init();
         if (!this.ctx) return;
-
         this.stopEngine();
         try {
           const now = this.ctx.currentTime;
           this.engineOsc = this.ctx.createOscillator();
           this.engineGain = this.ctx.createGain();
-
           this.engineOsc.type = 'sawtooth';
           this.engineOsc.frequency.setValueAtTime(65, now);
-
           const filter = this.ctx.createBiquadFilter();
           filter.type = 'lowpass';
           filter.frequency.setValueAtTime(220, now);
-
           this.engineGain.gain.setValueAtTime(0.001, now);
           this.engineGain.gain.exponentialRampToValueAtTime(0.04, now + 0.4);
-
           this.engineOsc.connect(filter);
           filter.connect(this.engineGain);
           this.engineGain.connect(this.ctx.destination);
-
           this.engineOsc.start(now);
         } catch (e) {}
       }
@@ -753,16 +737,11 @@
 
       stopEngine() {
         if (this.engineOsc) {
-          try {
-            this.engineOsc.stop();
-            this.engineOsc.disconnect();
-          } catch (e) {}
+          try { this.engineOsc.stop(); this.engineOsc.disconnect(); } catch (e) {}
           this.engineOsc = null;
         }
         if (this.engineGain) {
-          try {
-            this.engineGain.disconnect();
-          } catch (e) {}
+          try { this.engineGain.disconnect(); } catch (e) {}
           this.engineGain = null;
         }
       }
@@ -793,8 +772,7 @@
         if (!this.ctx) return;
         try {
           const now = this.ctx.currentTime;
-          const notes = [587.33, 880, 1174.66];
-          notes.forEach((freq, idx) => {
+          [587.33, 880, 1174.66].forEach((freq, idx) => {
             const osc = this.ctx.createOscillator();
             const gain = this.ctx.createGain();
             osc.type = 'sine';
@@ -833,9 +811,6 @@
 
     const sound = new SoundEngine();
 
-    // ==========================================
-    // 2. GAME STATE & DYNAMIC NAME GENERATOR
-    // ==========================================
     const STATE = {
       playerName: getRealPlayerName(),
       balance: getInitialPoints(),
@@ -843,7 +818,7 @@
       roundId: -1,
       phase: 'WAITING',
       multiplier: 1.00,
-      crashPoint: 8.50,
+      crashPoint: 2.50,
       waitDuration: AVIATOR_WAIT_MS,
       flightDurationMs: AVIATOR_FLIGHT_WINDOW_MS,
       cycleStartMs: 0,
@@ -857,26 +832,8 @@
       simulatedPlayers: [],
       serverCrashByRound: new Map(),
       panels: [
-        {
-          id: 0,
-          amount: 50,
-          status: 'IDLE',
-          autoplay: false,
-          autoCashout: false,
-          autoTarget: 2.00,
-          cashedOutAt: null,
-          winAmount: 0
-        },
-        {
-          id: 1,
-          amount: 50,
-          status: 'IDLE',
-          autoplay: false,
-          autoCashout: false,
-          autoTarget: 3.00,
-          cashedOutAt: null,
-          winAmount: 0
-        }
+        { id: 0, amount: 50, status: 'IDLE', autoplay: false, autoCashout: false, autoTarget: 2.00, cashedOutAt: null, winAmount: 0 },
+        { id: 1, amount: 50, status: 'IDLE', autoplay: false, autoCashout: false, autoTarget: 3.00, cashedOutAt: null, winAmount: 0 }
       ],
       particles: [],
       serverClockOffsetMs: 0,
@@ -889,26 +846,19 @@
       'Varun', 'Yash', 'Sahil', 'Tushar', 'Ishaan', 'Manav', 'Deepak', 'Rahul',
       'Sneha', 'Kunal', 'Pratik', 'Saurabh', 'Aditya', 'Ankit', 'Akash', 'Ramesh'
     ];
-
-    const NAME_TAILS = [
-      '07', '11', '21', '45', '77', '88', '99', '101', '786', '_k', '_s', '_r', '_vip'
-    ];
+    const NAME_TAILS = ['07', '11', '21', '45', '77', '88', '99', '101', '786', '_k', '_s', '_r', '_vip'];
 
     function generateDynamicPlayerNames(count) {
       const used = new Set([STATE.playerName.toLowerCase()]);
       const names = [];
       let safety = 0;
-
       while (names.length < count && safety < count * 5) {
         safety++;
         const fn = FIRST_NAMES[Math.floor(Math.random() * FIRST_NAMES.length)];
         const style = Math.floor(Math.random() * 3);
         let candidate = fn;
-        if (style === 1) {
-          candidate = `${fn}${NAME_TAILS[Math.floor(Math.random() * NAME_TAILS.length)]}`;
-        } else if (style === 2) {
-          candidate = `${fn}${Math.floor(10 + Math.random() * 89)}`;
-        }
+        if (style === 1) candidate = `${fn}${NAME_TAILS[Math.floor(Math.random() * NAME_TAILS.length)]}`;
+        else if (style === 2) candidate = `${fn}${Math.floor(10 + Math.random() * 89)}`;
         const key = candidate.toLowerCase();
         if (!used.has(key)) {
           used.add(key);
@@ -918,9 +868,6 @@
       return names;
     }
 
-    // ==========================================
-    // 3. DOM ELEMENT REFERENCES
-    // ==========================================
     const canvas = document.getElementById('aviator-canvas');
     const ctx = canvas.getContext('2d');
     const stageContainer = document.getElementById('stage-container');
@@ -957,9 +904,6 @@
     const bottomTotalWin = document.getElementById('bottom-total-win');
     const colHeader1 = document.getElementById('col-header-1');
 
-    // ==========================================
-    // 4. UTILITY, CLOCK & 5-DAY ROLLING HISTORY
-    // ==========================================
     function nowWallMs() {
       return Date.now() + STATE.serverClockOffsetMs;
     }
@@ -994,8 +938,7 @@
         const data = await res.json();
         const sNow = Number(data && (data.now ?? data.serverNowMs ?? data.timestamp));
         if (Number.isFinite(sNow) && sNow > 1700000000000) {
-          const est = sNow + (t1 - t0) * 0.5;
-          STATE.serverClockOffsetMs = est - Date.now();
+          STATE.serverClockOffsetMs = (sNow + (t1 - t0) * 0.5) - Date.now();
           STATE.hasServerClock = true;
         }
       } catch (_) {}
@@ -1007,7 +950,7 @@
         if (!res.ok) return;
         const data = await res.json();
         if (data && data.roundId && typeof data.crashPoint === 'number' && Number.isFinite(data.crashPoint)) {
-          STATE.serverCrashByRound.set(String(data.roundId), Number(data.crashPoint));
+          STATE.serverCrashByRound.set(String(data.roundId), clampCrash(data.crashPoint));
           if (typeof data.now === 'number' && data.now > 1700000000000) {
             STATE.serverClockOffsetMs = data.now - Date.now();
           }
@@ -1026,7 +969,7 @@
         })
       }).then((r) => r.ok ? r.json() : null).then((data) => {
         if (data && data.roundId && typeof data.crashPoint === 'number') {
-          STATE.serverCrashByRound.set(String(data.roundId), Number(data.crashPoint));
+          STATE.serverCrashByRound.set(String(data.roundId), clampCrash(data.crashPoint));
         }
       }).catch(() => {});
     }
@@ -1036,10 +979,7 @@
       try {
         const raw = localStorage.getItem('soni_aviator_5d_history_v1');
         const list = raw ? JSON.parse(raw) : [];
-        const kept = (Array.isArray(list) ? list : []).filter((item) => {
-          const ts = Number(item && item.timestamp) || 0;
-          return ts >= cutoff;
-        });
+        const kept = (Array.isArray(list) ? list : []).filter((item) => (Number(item && item.timestamp) || 0) >= cutoff);
         localStorage.setItem('soni_aviator_5d_history_v1', JSON.stringify(kept));
         return kept;
       } catch (_) {
@@ -1049,7 +989,7 @@
 
     function saveAviatorRoundTo5DayStore(roundIdx, crashMult, ts = Date.now()) {
       const rid = String(roundIdx);
-      const mult = Number(crashMult);
+      const mult = clampCrash(crashMult);
       if (!Number.isFinite(mult) || mult < 1) return;
 
       if (!STATE.recordedRoundSet.has(rid)) {
@@ -1065,12 +1005,7 @@
         const list = raw ? JSON.parse(raw) : [];
         const filtered = (Array.isArray(list) ? list : []).filter((x) => (Number(x.timestamp) || 0) >= cutoff);
         if (!filtered.some((x) => String(x.roundId) === rid)) {
-          filtered.unshift({
-            roundId: rid,
-            multiplier: mult,
-            date: getIstDateStr(ts),
-            timestamp: ts
-          });
+          filtered.unshift({ roundId: rid, multiplier: mult, date: getIstDateStr(ts), timestamp: ts });
         }
         localStorage.setItem('soni_aviator_5d_history_v1', JSON.stringify(filtered.slice(0, 2000)));
       } catch (_) {}
@@ -1095,7 +1030,7 @@
       if (localKept.length > 0 && STATE.history.length === 0) {
         STATE.history = localKept.slice(0, 30).map((x) => ({
           roundId: String(x.roundId),
-          multiplier: Number(x.multiplier) || 1.0,
+          multiplier: clampCrash(x.multiplier),
           timestamp: Number(x.timestamp) || Date.now()
         }));
         STATE.history.forEach((h) => STATE.recordedRoundSet.add(String(h.roundId)));
@@ -1112,16 +1047,14 @@
           const parsed = rows
             .map((r) => {
               const rid = String(r.roundId || r.round_id || '').trim();
-              const mult = Number(r.multiplier ?? r.winnerNumber ?? parseFloat(String(r.winner || '').replace('x', '')));
+              const mult = clampCrash(r.multiplier ?? r.winnerNumber ?? parseFloat(String(r.winner || '').replace('x', '')));
               const ts = Number(r.timestamp) || Date.now();
               return Number.isFinite(mult) && mult >= 1 ? { roundId: rid, multiplier: mult, timestamp: ts } : null;
             })
             .filter(Boolean);
           if (parsed.length > 0) {
             STATE.history = parsed.slice(0, 30);
-            STATE.history.forEach((h) => {
-              if (h.roundId) STATE.recordedRoundSet.add(String(h.roundId));
-            });
+            STATE.history.forEach((h) => { if (h.roundId) STATE.recordedRoundSet.add(String(h.roundId)); });
             renderHistoryBar();
           }
         }
@@ -1143,11 +1076,7 @@
       toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border shadow-xl text-xs font-semibold backdrop-blur-md transition-all duration-300 transform translate-x-4 opacity-0 ${colors[type] || colors.info}`;
       toast.textContent = message;
       container.appendChild(toast);
-
-      requestAnimationFrame(() => {
-        toast.classList.remove('translate-x-4', 'opacity-0');
-      });
-
+      requestAnimationFrame(() => toast.classList.remove('translate-x-4', 'opacity-0'));
       setTimeout(() => {
         toast.classList.add('translate-x-4', 'opacity-0');
         setTimeout(() => toast.remove(), 300);
@@ -1155,17 +1084,11 @@
     }
 
     function updateBalanceUI(newBal, newExp) {
-      if (typeof newBal === 'number' && Number.isFinite(newBal) && newBal >= 0) {
-        STATE.balance = Math.floor(newBal);
-      }
-      if (typeof newExp === 'number' && Number.isFinite(newExp) && newExp >= 0) {
-        STATE.exposure = Math.floor(newExp);
-      }
+      if (typeof newBal === 'number' && Number.isFinite(newBal) && newBal >= 0) STATE.balance = Math.floor(newBal);
+      if (typeof newExp === 'number' && Number.isFinite(newExp) && newExp >= 0) STATE.exposure = Math.floor(newExp);
       STATE.balance = persistPoints(STATE.balance);
       balanceDisplay.textContent = formatPTS(STATE.balance);
-      if (exposureDisplay) {
-        exposureDisplay.textContent = formatPTS(STATE.exposure);
-      }
+      if (exposureDisplay) exposureDisplay.textContent = formatPTS(STATE.exposure);
     }
 
     async function forceClearExposureOnRoundEnd(lostStakeTotal, metaObj) {
@@ -1180,10 +1103,7 @@
           meta: metaObj || { game: 'AVIATOR' }
         });
         if (res && typeof res.balance === 'number') {
-          updateBalanceUI(
-            res.balance,
-            typeof res.exposure === 'number' ? res.exposure : 0
-          );
+          updateBalanceUI(res.balance, typeof res.exposure === 'number' ? res.exposure : 0);
           return;
         }
       }
@@ -1197,12 +1117,7 @@
 
       if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === 'function') {
         const w = await window.SoniWallet.refreshFromServer(STATE.playerName);
-        if (w) {
-          updateBalanceUI(
-            typeof w.balance === 'number' ? w.balance : STATE.balance,
-            typeof w.exposure === 'number' ? w.exposure : 0
-          );
-        }
+        if (w) updateBalanceUI(typeof w.balance === 'number' ? w.balance : STATE.balance, typeof w.exposure === 'number' ? w.exposure : 0);
       } else {
         updateBalanceUI(STATE.balance, 0);
       }
@@ -1211,52 +1126,31 @@
     function renderHistoryBar() {
       historyBar.innerHTML = '';
       STATE.history.slice(0, 22).forEach((item) => {
-        const val = typeof item === 'object' ? Number(item.multiplier) : Number(item);
-        if (!Number.isFinite(val)) return;
+        const val = clampCrash(typeof item === 'object' ? item.multiplier : item);
         const badge = document.createElement('span');
         let colorClass = 'bg-sky-500/15 text-sky-400 border-sky-500/30';
-        if (val >= 10.0) {
-          colorClass = 'bg-pink-500/20 text-pink-300 border-pink-500/40';
-        } else if (val >= 2.0) {
-          colorClass = 'bg-purple-500/20 text-purple-300 border-purple-500/40';
-        }
+        if (val >= 3.0) colorClass = 'bg-pink-500/20 text-pink-300 border-pink-500/40';
+        else if (val >= 2.0) colorClass = 'bg-purple-500/20 text-purple-300 border-purple-500/40';
         badge.className = `shrink-0 px-2.5 py-0.5 rounded-full border font-mono-num text-xs font-extrabold ${colorClass}`;
         badge.textContent = `${val.toFixed(2)}x`;
         historyBar.appendChild(badge);
       });
     }
 
-    // ==========================================
-    // 5. ROUND PLAYERS & SIDEBAR FEED (DUMMY PLAYERS)
-    // ==========================================
     function generateRoundPlayers(seedRound = STATE.roundId) {
       const totalCount = 700 + (Math.abs(seedRound * 37) % 151);
       const dynamicNames = generateDynamicPlayerNames(totalCount);
       const betPresets = [50, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000];
-
       STATE.simulatedPlayers = dynamicNames.map((name, idx) => {
         const bet = betPresets[(seedRound + idx * 7) % betPresets.length];
-        const target = +(1.15 + ((Math.sin(seedRound * 19 + idx * 3.1) + 1) * 0.5) * 9.5).toFixed(2);
-        return {
-          name,
-          maskedName: maskPlayerName(name),
-          bet,
-          target,
-          cashedOut: false,
-          cashoutMult: null,
-          win: 0,
-          isRealPlayer: false
-        };
+        const target = +(1.15 + ((Math.sin(seedRound * 19 + idx * 3.1) + 1) * 0.5) * 2.5).toFixed(2);
+        return { name, maskedName: maskPlayerName(name), bet, target, cashedOut: false, cashoutMult: null, win: 0, isRealPlayer: false };
       });
     }
 
     function updateBottomSummary(totalBetsCount, cashedCount, totalWinPts) {
-      if (bottomTotalBets) {
-        bottomTotalBets.textContent = `${cashedCount}/${totalBetsCount}`;
-      }
-      if (bottomTotalWin) {
-        bottomTotalWin.textContent = formatPTS(totalWinPts);
-      }
+      if (bottomTotalBets) bottomTotalBets.textContent = `${cashedCount}/${totalBetsCount}`;
+      if (bottomTotalWin) bottomTotalWin.textContent = formatPTS(totalWinPts);
     }
 
     function renderSidebar() {
@@ -1287,116 +1181,47 @@
       if (STATE.activeTab === 'ALL') {
         colHeader1.textContent = 'Player';
         document.getElementById('all-bets-summary').classList.remove('hidden');
-
         const sorted = [...allEntries].sort((a, b) => {
           if (a.isRealPlayer !== b.isRealPlayer) return a.isRealPlayer ? -1 : 1;
           if (a.cashedOut !== b.cashedOut) return a.cashedOut ? -1 : 1;
           return b.bet - a.bet;
         });
-
         sidebarFeed.innerHTML = sorted.slice(0, 120).map((item) => {
-          const rowBg = item.cashedOut
-            ? 'bg-emerald-500/12 border border-emerald-500/30'
-            : 'bg-[#181c27]/60 border border-transparent';
-
+          const rowBg = item.cashedOut ? 'bg-emerald-500/12 border border-emerald-500/30' : 'bg-[#181c27]/60 border border-transparent';
           const multBadge = item.cashedOut
             ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono-num text-[11px] font-bold">${item.cashoutMult.toFixed(2)}x</span>`
             : `<span class="text-gray-600 text-[11px]">—</span>`;
-
           const winText = item.cashedOut
             ? `<span class="text-emerald-400 font-mono-num font-bold text-xs">+${formatPTS(item.win)}</span>`
             : `<span class="text-gray-500 font-mono-num text-xs">0</span>`;
-
           const displayLabel = item.isRealPlayer ? item.name : item.maskedName;
           const initials = String(item.name || 'PL').replace(/[^a-zA-Z0-9]/g, '').slice(0, 2).toUpperCase() || 'PL';
-
-          return `
-            <div class="grid grid-cols-12 items-center px-2.5 py-1.5 rounded-xl text-xs ${rowBg}">
-              <div class="col-span-5 flex items-center gap-1.5 truncate">
-                <span class="w-5 h-5 rounded-full bg-gray-700 text-gray-200 text-[10px] font-bold flex items-center justify-center shrink-0">
-                  ${initials}
-                </span>
-                <span class="truncate font-semibold text-gray-200">${displayLabel}</span>
-              </div>
-              <div class="col-span-3 text-right font-mono-num text-gray-300">${formatPTS(item.bet)}</div>
-              <div class="col-span-2 text-center">${multBadge}</div>
-              <div class="col-span-2 text-right">${winText}</div>
-            </div>
-          `;
+          return `<div class="grid grid-cols-12 items-center px-2.5 py-1.5 rounded-xl text-xs ${rowBg}"><div class="col-span-5 flex items-center gap-1.5 truncate"><span class="w-5 h-5 rounded-full bg-gray-700 text-gray-200 text-[10px] font-bold flex items-center justify-center shrink-0">${initials}</span><span class="truncate font-semibold text-gray-200">${displayLabel}</span></div><div class="col-span-3 text-right font-mono-num text-gray-300">${formatPTS(item.bet)}</div><div class="col-span-2 text-center">${multBadge}</div><div class="col-span-2 text-right">${winText}</div></div>`;
         }).join('');
       } else if (STATE.activeTab === 'MY') {
         colHeader1.textContent = 'Round / Panel';
         document.getElementById('all-bets-summary').classList.add('hidden');
-
         if (STATE.myBets.length === 0) {
-          sidebarFeed.innerHTML = `
-            <div class="h-full flex flex-col items-center justify-center text-center p-6 text-gray-500">
-              <p class="text-xs font-semibold">No virtual bets recorded yet.</p>
-              <p class="text-[11px] mt-1">Place a bet using Panel 1 or Panel 2 to track your results!</p>
-            </div>
-          `;
+          sidebarFeed.innerHTML = `<div class="h-full flex flex-col items-center justify-center text-center p-6 text-gray-500"><p class="text-xs font-semibold">No virtual bets recorded yet.</p><p class="text-[11px] mt-1">Place a bet using Panel 1 or Panel 2 to track your results!</p></div>`;
           return;
         }
-
         sidebarFeed.innerHTML = STATE.myBets.map((entry) => {
           const won = entry.win > 0;
-          const rowBg = won
-            ? 'bg-emerald-500/10 border border-emerald-500/25'
-            : 'bg-rose-500/5 border border-rose-500/15';
-
-          return `
-            <div class="grid grid-cols-12 items-center px-2.5 py-2 rounded-xl text-xs ${rowBg}">
-              <div class="col-span-5 flex flex-col">
-                <span class="font-bold text-gray-200">#${entry.roundId || STATE.roundId} • ${entry.time}</span>
-                <span class="text-[10px] text-gray-400">Panel ${entry.panel} • Crash ${entry.crashAt.toFixed(2)}x</span>
-              </div>
-              <div class="col-span-3 text-right font-mono-num text-gray-300">${formatPTS(entry.bet)}</div>
-              <div class="col-span-2 text-center">
-                ${won
-                  ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono-num text-[11px] font-bold">${entry.cashoutAt.toFixed(2)}x</span>`
-                  : `<span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400 font-mono-num text-[11px] font-bold">LOST</span>`
-                }
-              </div>
-              <div class="col-span-2 text-right font-mono-num font-bold ${won ? 'text-emerald-400' : 'text-rose-400'}">
-                ${won ? '+' + formatPTS(entry.win) : '-' + formatPTS(entry.bet)}
-              </div>
-            </div>
-          `;
+          const rowBg = won ? 'bg-emerald-500/10 border border-emerald-500/25' : 'bg-rose-500/5 border border-rose-500/15';
+          return `<div class="grid grid-cols-12 items-center px-2.5 py-2 rounded-xl text-xs ${rowBg}"><div class="col-span-5 flex flex-col"><span class="font-bold text-gray-200">#${entry.roundId || STATE.roundId} • ${entry.time}</span><span class="text-[10px] text-gray-400">Panel ${entry.panel} • Crash ${entry.crashAt.toFixed(2)}x</span></div><div class="col-span-3 text-right font-mono-num text-gray-300">${formatPTS(entry.bet)}</div><div class="col-span-2 text-center">${won ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono-num text-[11px] font-bold">${entry.cashoutAt.toFixed(2)}x</span>` : `<span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400 font-mono-num text-[11px] font-bold">LOST</span>`}</div><div class="col-span-2 text-right font-mono-num font-bold ${won ? 'text-emerald-400' : 'text-rose-400'}">${won ? '+' + formatPTS(entry.win) : '-' + formatPTS(entry.bet)}</div></div>`;
         }).join('');
       } else {
         colHeader1.textContent = 'Top Winner';
         document.getElementById('all-bets-summary').classList.add('hidden');
-
-        const topList = [...allEntries]
-          .filter((x) => x.cashedOut && x.win > 0)
-          .sort((a, b) => (b.cashoutMult || 0) - (a.cashoutMult || 0))
-          .slice(0, 25);
-
+        const topList = [...allEntries].filter((x) => x.cashedOut && x.win > 0).sort((a, b) => (b.cashoutMult || 0) - (a.cashoutMult || 0)).slice(0, 25);
         if (topList.length === 0) {
-          sidebarFeed.innerHTML = `
-            <div class="h-full flex flex-col items-center justify-center text-center p-6 text-gray-500">
-              <p class="text-xs font-semibold">Waiting for cashouts in this round...</p>
-            </div>
-          `;
+          sidebarFeed.innerHTML = `<div class="h-full flex flex-col items-center justify-center text-center p-6 text-gray-500"><p class="text-xs font-semibold">Waiting for cashouts in this round...</p></div>`;
           return;
         }
-
-        sidebarFeed.innerHTML = topList.map((item) => `
-          <div class="grid grid-cols-12 items-center px-2.5 py-1.5 rounded-xl text-xs bg-amber-500/10 border border-amber-500/25">
-            <div class="col-span-5 truncate font-semibold text-amber-200">${item.maskedName}</div>
-            <div class="col-span-3 text-right font-mono-num text-gray-300">${formatPTS(item.bet)}</div>
-            <div class="col-span-2 text-center">
-              <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono-num text-[11px] font-bold">${item.cashoutMult.toFixed(2)}x</span>
-            </div>
-            <div class="col-span-2 text-right font-mono-num font-bold text-emerald-400">+${formatPTS(item.win)}</div>
-          </div>
-        `).join('');
+        sidebarFeed.innerHTML = topList.map((item) => `<div class="grid grid-cols-12 items-center px-2.5 py-1.5 rounded-xl text-xs bg-amber-500/10 border border-amber-500/25"><div class="col-span-5 truncate font-semibold text-amber-200">${item.maskedName}</div><div class="col-span-3 text-right font-mono-num text-gray-300">${formatPTS(item.bet)}</div><div class="col-span-2 text-center"><span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono-num text-[11px] font-bold">${item.cashoutMult.toFixed(2)}x</span></div><div class="col-span-2 text-right font-mono-num font-bold text-emerald-400">+${formatPTS(item.win)}</div></div>`).join('');
       }
     }
 
-    // ==========================================
-    // 6. BETTING PANELS + AUTOPLAY + AUTO CASHOUT
-    // ==========================================
     function syncPanelInput(panelIndex) {
       const inputEl = document.getElementById(`bet-input-${panelIndex}`);
       let val = parseInt(inputEl.value, 10);
@@ -1413,20 +1238,13 @@
         const title = document.getElementById(`action-title-${p.id}`);
         const sub = document.getElementById(`action-sub-${p.id}`);
         const inputEl = document.getElementById(`bet-input-${p.id}`);
-
         btn.className = 'w-full h-full min-h-[78px] rounded-2xl font-extrabold flex flex-col items-center justify-center px-2 py-2 transition cursor-pointer select-none';
         btn.disabled = false;
-
         if (p.status === 'IDLE') {
           inputEl.disabled = false;
           btn.classList.add('btn-green', 'text-white');
-          if (STATE.phase === 'WAITING') {
-            title.textContent = `BET ${formatPTS(p.amount)} PTS`;
-            sub.textContent = 'Place Bet';
-          } else {
-            title.textContent = `BET ${formatPTS(p.amount)} PTS`;
-            sub.textContent = 'Next Round';
-          }
+          title.textContent = `BET ${formatPTS(p.amount)} PTS`;
+          sub.textContent = STATE.phase === 'WAITING' ? 'Place Bet' : 'Next Round';
         } else if (p.status === 'QUEUED') {
           inputEl.disabled = true;
           btn.classList.add('btn-cancel');
@@ -1473,47 +1291,36 @@
       renderSidebar();
       sound.playBetClick();
       notifyServerRealBet(stake);
-      if (!isAuto) {
-        showToast(`${STATE.playerName}: ${formatPTS(stake)} PTS placed`, 'info');
-      }
+      if (!isAuto) showToast(`${STATE.playerName}: ${formatPTS(stake)} PTS placed`, 'info');
 
       if (window.SoniWallet && typeof window.SoniWallet.bet === 'function') {
-        window.SoniWallet.bet(stake, {
-          game: 'AVIATOR',
-          roundId: String(STATE.roundId),
-          panel: panelIndex + 1
-        }).then((res) => {
-          if (res && res.ok === false) {
-            STATE.balance += stake;
-            STATE.exposure = Math.max(0, STATE.exposure - stake);
-            p.status = 'IDLE';
-            updateBalanceUI();
-            updatePanelButtonsUI();
-            renderSidebar();
-            showToast(res.message || 'Bet rejected by server', 'error');
-          } else if (res && typeof res.balance === 'number') {
-            updateBalanceUI(
-              res.balance,
-              typeof res.exposure === 'number' ? res.exposure : STATE.exposure
-            );
-          }
-        }).catch(() => {});
+        window.SoniWallet.bet(stake, { game: 'AVIATOR', roundId: String(STATE.roundId), panel: panelIndex + 1 })
+          .then((res) => {
+            if (res && res.ok === false) {
+              STATE.balance += stake;
+              STATE.exposure = Math.max(0, STATE.exposure - stake);
+              p.status = 'IDLE';
+              updateBalanceUI();
+              updatePanelButtonsUI();
+              renderSidebar();
+              showToast(res.message || 'Bet rejected by server', 'error');
+            } else if (res && typeof res.balance === 'number') {
+              updateBalanceUI(res.balance, typeof res.exposure === 'number' ? res.exposure : STATE.exposure);
+            }
+          }).catch(() => {});
       }
       return true;
     }
 
     function runAutoplayForWaiting() {
       STATE.panels.forEach((p) => {
-        if (p.autoplay && p.status === 'IDLE') {
-          placeRealStake(p.id, true);
-        }
+        if (p.autoplay && p.status === 'IDLE') placeRealStake(p.id, true);
       });
     }
 
     function handlePanelAction(panelIndex) {
       sound.init();
       const p = STATE.panels[panelIndex];
-
       if (p.status === 'IDLE') {
         placeRealStake(panelIndex, false);
       } else if (p.status === 'QUEUED') {
@@ -1528,18 +1335,12 @@
         showToast(`Bet cancelled (+${formatPTS(refund)} PTS refunded)`, 'info');
 
         if (window.SoniWallet && typeof window.SoniWallet.win === 'function') {
-          window.SoniWallet.win(refund, refund, {
-            game: 'AVIATOR_CANCEL',
-            roundId: String(STATE.roundId),
-            panel: panelIndex + 1
-          }).then((res) => {
-            if (res && typeof res.balance === 'number') {
-              updateBalanceUI(
-                res.balance,
-                typeof res.exposure === 'number' ? res.exposure : STATE.exposure
-              );
-            }
-          }).catch(() => {});
+          window.SoniWallet.win(refund, refund, { game: 'AVIATOR_CANCEL', roundId: String(STATE.roundId), panel: panelIndex + 1 })
+            .then((res) => {
+              if (res && typeof res.balance === 'number') {
+                updateBalanceUI(res.balance, typeof res.exposure === 'number' ? res.exposure : STATE.exposure);
+              }
+            }).catch(() => {});
         }
       } else if (p.status === 'ACTIVE' && STATE.phase === 'FLYING') {
         executeCashout(panelIndex);
@@ -1549,15 +1350,12 @@
     function executeCashout(panelIndex) {
       const p = STATE.panels[panelIndex];
       if (p.status !== 'ACTIVE' || STATE.phase !== 'FLYING') return;
-
-      const mult = STATE.multiplier;
+      const mult = Math.min(AVIATOR_MAX_CRASH, STATE.multiplier);
       const winPts = Math.floor(p.amount * mult);
       const stake = p.amount;
-
       p.status = 'CASHED_OUT';
       p.cashedOutAt = mult;
       p.winAmount = winPts;
-
       STATE.balance += winPts;
       STATE.exposure = Math.max(0, STATE.exposure - stake);
       updateBalanceUI();
@@ -1573,31 +1371,20 @@
         crashAt: STATE.crashPoint,
         win: winPts
       });
-
       showToast(`${STATE.playerName} cashed out @ ${mult.toFixed(2)}x (+${formatPTS(winPts)} PTS)`, 'success');
       updatePanelButtonsUI();
       renderSidebar();
 
       if (window.SoniWallet && typeof window.SoniWallet.win === 'function') {
-        window.SoniWallet.win(winPts, stake, {
-          game: 'AVIATOR',
-          roundId: String(STATE.roundId),
-          panel: panelIndex + 1,
-          multiplier: mult
-        }).then((res) => {
-          if (res && typeof res.balance === 'number') {
-            updateBalanceUI(
-              res.balance,
-              typeof res.exposure === 'number' ? res.exposure : STATE.exposure
-            );
-          }
-        }).catch(() => {});
+        window.SoniWallet.win(winPts, stake, { game: 'AVIATOR', roundId: String(STATE.roundId), panel: panelIndex + 1, multiplier: mult })
+          .then((res) => {
+            if (res && typeof res.balance === 'number') {
+              updateBalanceUI(res.balance, typeof res.exposure === 'number' ? res.exposure : STATE.exposure);
+            }
+          }).catch(() => {});
       }
     }
 
-    // ==========================================
-    // 7. ROUND ENGINE (SERVER CRASH POINT SYNC)
-    // ==========================================
     function locateGlobalRound(wallMs) {
       const elapsedSinceEpoch = Math.max(0, wallMs - AVIATOR_EPOCH_MS);
       const roundIdx = Math.floor(elapsedSinceEpoch / AVIATOR_CYCLE_MS) + 1;
@@ -1608,26 +1395,14 @@
 
       const mappedCrash = STATE.serverCrashByRound.get(String(roundIdx));
       const crashPt = typeof mappedCrash === 'number' && Number.isFinite(mappedCrash)
-        ? mappedCrash
+        ? clampCrash(mappedCrash)
         : getDeterministicCrashPoint(roundIdx);
 
       let phase = 'WAITING';
-      if (wallMs >= flightStartMs && wallMs < crashAtMs) {
-        phase = 'FLYING';
-      } else if (wallMs >= crashAtMs) {
-        phase = 'CRASHED';
-      }
+      if (wallMs >= flightStartMs && wallMs < crashAtMs) phase = 'FLYING';
+      else if (wallMs >= crashAtMs) phase = 'CRASHED';
 
-      return {
-        roundId: roundIdx,
-        phase,
-        crashPoint: crashPt,
-        cycleStartMs,
-        flightStartMs,
-        flightDurationMs: AVIATOR_FLIGHT_WINDOW_MS,
-        crashAtMs,
-        cycleEndMs
-      };
+      return { roundId: roundIdx, phase, crashPoint: crashPt, cycleStartMs, flightStartMs, flightDurationMs: AVIATOR_FLIGHT_WINDOW_MS, crashAtMs, cycleEndMs };
     }
 
     function applyGlobalRoundState(info, wallMs) {
@@ -1639,9 +1414,8 @@
           STATE.settledRoundId = STATE.roundId;
           saveAviatorRoundTo5DayStore(STATE.roundId, STATE.crashPoint, wallMs);
         }
-
         STATE.roundId = info.roundId;
-        STATE.crashPoint = info.crashPoint;
+        STATE.crashPoint = clampCrash(info.crashPoint);
         STATE.cycleStartMs = info.cycleStartMs;
         STATE.flightStartMs = info.flightStartMs;
         STATE.flightDurationMs = info.flightDurationMs;
@@ -1654,14 +1428,13 @@
       } else if (STATE.phase === 'WAITING' && info.phase === 'WAITING') {
         const latestCrash = STATE.serverCrashByRound.get(String(info.roundId));
         if (typeof latestCrash === 'number' && Number.isFinite(latestCrash)) {
-          STATE.crashPoint = latestCrash;
-          info.crashPoint = latestCrash;
+          STATE.crashPoint = clampCrash(latestCrash);
+          info.crashPoint = STATE.crashPoint;
         }
       }
 
       if (phaseChanged) {
         STATE.phase = info.phase;
-
         if (info.phase === 'WAITING') {
           overlayWaiting.classList.remove('hidden');
           overlayFlying.classList.add('hidden');
@@ -1673,14 +1446,10 @@
         } else if (info.phase === 'FLYING') {
           const lockedCrash = STATE.serverCrashByRound.get(String(info.roundId));
           if (typeof lockedCrash === 'number' && Number.isFinite(lockedCrash)) {
-            STATE.crashPoint = lockedCrash;
-            info.crashPoint = lockedCrash;
+            STATE.crashPoint = clampCrash(lockedCrash);
+            info.crashPoint = STATE.crashPoint;
           }
-          STATE.panels.forEach((p) => {
-            if (p.status === 'QUEUED') {
-              p.status = 'ACTIVE';
-            }
-          });
+          STATE.panels.forEach((p) => { if (p.status === 'QUEUED') p.status = 'ACTIVE'; });
           overlayWaiting.classList.add('hidden');
           overlayFlying.classList.remove('hidden');
           overlayCrashed.classList.add('hidden');
@@ -1688,12 +1457,13 @@
           updatePanelButtonsUI();
           renderSidebar();
         } else if (info.phase === 'CRASHED') {
-          STATE.multiplier = info.crashPoint;
+          const cappedCrash = clampCrash(info.crashPoint);
+          STATE.multiplier = cappedCrash;
           sound.playCrash();
 
           if (STATE.settledRoundId !== info.roundId) {
             STATE.settledRoundId = info.roundId;
-            saveAviatorRoundTo5DayStore(info.roundId, info.crashPoint, wallMs);
+            saveAviatorRoundTo5DayStore(info.roundId, cappedCrash, wallMs);
           }
 
           const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -1703,15 +1473,7 @@
             if (p.status === 'ACTIVE') {
               const lostStake = p.amount;
               totalLostStake += lostStake;
-              STATE.myBets.unshift({
-                roundId: info.roundId,
-                time: nowStr,
-                panel: p.id + 1,
-                bet: lostStake,
-                cashoutAt: null,
-                crashAt: info.crashPoint,
-                win: 0
-              });
+              STATE.myBets.unshift({ roundId: info.roundId, time: nowStr, panel: p.id + 1, bet: lostStake, cashoutAt: null, crashAt: cappedCrash, win: 0 });
               p.status = 'IDLE';
             } else if (p.status === 'CASHED_OUT') {
               p.status = 'IDLE';
@@ -1719,19 +1481,13 @@
           });
 
           if (totalLostStake > 0 || STATE.exposure > 0) {
-            forceClearExposureOnRoundEnd(totalLostStake, {
-              game: 'AVIATOR',
-              roundId: String(info.roundId),
-              crashAt: info.crashPoint,
-              releaseAll: true
-            });
+            forceClearExposureOnRoundEnd(totalLostStake, { game: 'AVIATOR', roundId: String(info.roundId), crashAt: cappedCrash, releaseAll: true });
           }
 
           overlayWaiting.classList.add('hidden');
           overlayFlying.classList.add('hidden');
           overlayCrashed.classList.remove('hidden');
-          crashMultiplierEl.textContent = `${info.crashPoint.toFixed(2)}x`;
-
+          crashMultiplierEl.textContent = `${cappedCrash.toFixed(2)}x`;
           updatePanelButtonsUI();
           renderSidebar();
         }
@@ -1743,15 +1499,16 @@
         waitingProgressBar.style.width = `${pct}%`;
         waitingSecondsText.textContent = `Starting in ${(remaining / 1000).toFixed(1)}s`;
       } else if (info.phase === 'FLYING') {
+        const cappedCrash = clampCrash(info.crashPoint);
         const progress = Math.min(1, Math.max(0, (wallMs - info.flightStartMs) / AVIATOR_FLIGHT_WINDOW_MS));
         const eased = Math.pow(progress, 1.35);
-        const nextMult = 1.0 + (info.crashPoint - 1.0) * eased;
-        STATE.multiplier = +Math.min(info.crashPoint, nextMult).toFixed(2);
+        const nextMult = 1.0 + (cappedCrash - 1.0) * eased;
+        STATE.multiplier = +Math.min(cappedCrash, nextMult).toFixed(2);
         liveMultiplierEl.textContent = `${STATE.multiplier.toFixed(2)}x`;
         sound.updateEnginePitch(STATE.multiplier);
 
         STATE.panels.forEach((p) => {
-          if (p.status === 'ACTIVE' && p.autoCashout && STATE.multiplier >= p.autoTarget) {
+          if (p.status === 'ACTIVE' && p.autoCashout && STATE.multiplier >= Math.min(AVIATOR_MAX_CRASH, p.autoTarget)) {
             executeCashout(p.id);
           }
         });
@@ -1763,16 +1520,12 @@
             bot.win = Math.floor(bot.bet * STATE.multiplier);
           }
         });
-
         updatePanelButtonsUI();
       } else if (info.phase === 'CRASHED') {
-        STATE.multiplier = info.crashPoint;
+        STATE.multiplier = clampCrash(info.crashPoint);
       }
     }
 
-    // ==========================================
-    // 8. CANVAS RENDERER
-    // ==========================================
     function resizeCanvas() {
       const dpr = window.devicePixelRatio || 1;
       const rect = stageContainer.getBoundingClientRect();
@@ -1784,13 +1537,9 @@
     function drawStage(now) {
       const width = stageContainer.clientWidth;
       const height = stageContainer.clientHeight;
-
       ctx.clearRect(0, 0, width, height);
 
-      const bgGrad = ctx.createRadialGradient(
-        width * 0.2, height * 0.85, 20,
-        width * 0.5, height * 0.5, Math.max(width, height)
-      );
+      const bgGrad = ctx.createRadialGradient(width * 0.2, height * 0.85, 20, width * 0.5, height * 0.5, Math.max(width, height));
       bgGrad.addColorStop(0, STATE.phase === 'FLYING' ? '#24121d' : '#161b28');
       bgGrad.addColorStop(0.55, '#10141f');
       bgGrad.addColorStop(1, '#090b10');
@@ -1871,21 +1620,18 @@
 
         const startX = padLeft;
         const startY = height - padBottom;
-
         const endX = padLeft + (width - padLeft - 64) * (0.14 + 0.76 * easeOut) + hoverX;
         const endY = (height - padBottom) - (height - padBottom - 56) * (0.12 + 0.74 * easeOut) + hoverY;
 
         if (STATE.phase === 'FLYING') {
           const cpX = startX + (endX - startX) * 0.58;
-          const cpY = startY;
-
           const areaGrad = ctx.createLinearGradient(0, endY, 0, startY);
           areaGrad.addColorStop(0, 'rgba(244, 63, 94, 0.34)');
           areaGrad.addColorStop(1, 'rgba(244, 63, 94, 0.01)');
 
           ctx.beginPath();
           ctx.moveTo(startX, startY);
-          ctx.quadraticCurveTo(cpX, cpY, endX, endY);
+          ctx.quadraticCurveTo(cpX, startY, endX, endY);
           ctx.lineTo(endX, startY);
           ctx.closePath();
           ctx.fillStyle = areaGrad;
@@ -1898,7 +1644,7 @@
           ctx.lineWidth = 4;
           ctx.beginPath();
           ctx.moveTo(startX, startY);
-          ctx.quadraticCurveTo(cpX, cpY, endX, endY);
+          ctx.quadraticCurveTo(cpX, startY, endX, endY);
           ctx.stroke();
           ctx.restore();
 
@@ -1914,7 +1660,7 @@
           }
 
           drawPlane(endX, endY, -0.28 + (sound.animationEnabled ? Math.sin(now * 0.004) * 0.04 : 0));
-        } else if (STATE.phase === 'CRASHED') {
+        } else {
           const sinceCrash = Math.max(0, (wallNow - STATE.crashAtMs) / 1000);
           const flyOffX = endX + sinceCrash * 650;
           const flyOffY = endY - sinceCrash * 380;
@@ -1985,60 +1731,30 @@
       ctx.restore();
     }
 
-    // ==========================================
-    // 9. MAIN ANIMATION LOOP & MODALS / MENU
-    // ==========================================
     let lastSidebarRender = 0;
-
     function gameLoop(now) {
       const wallNow = nowWallMs();
       const info = locateGlobalRound(wallNow);
       applyGlobalRoundState(info, wallNow);
-
       if (info.phase === 'FLYING' && now - lastSidebarRender > 260) {
         lastSidebarRender = now;
         renderSidebar();
       }
-
       drawStage(now);
       requestAnimationFrame(gameLoop);
     }
 
-    function openSideMenu() {
-      refreshUserBadge();
-      sideMenuBackdrop.classList.remove('hidden');
-      sideMenuBackdrop.classList.add('flex');
-    }
-
-    function closeSideMenu() {
-      sideMenuBackdrop.classList.add('hidden');
-      sideMenuBackdrop.classList.remove('flex');
-    }
-
-    function openRulesModal() {
-      closeSideMenu();
-      rulesModal.classList.remove('hidden');
-      rulesModal.classList.add('flex');
-    }
-
-    function closeRulesModal() {
-      rulesModal.classList.add('hidden');
-      rulesModal.classList.remove('flex');
-    }
-
+    function openSideMenu() { refreshUserBadge(); sideMenuBackdrop.classList.remove('hidden'); sideMenuBackdrop.classList.add('flex'); }
+    function closeSideMenu() { sideMenuBackdrop.classList.add('hidden'); sideMenuBackdrop.classList.remove('flex'); }
+    function openRulesModal() { closeSideMenu(); rulesModal.classList.remove('hidden'); rulesModal.classList.add('flex'); }
+    function closeRulesModal() { rulesModal.classList.add('hidden'); rulesModal.classList.remove('flex'); }
     function closeHowToPlayModal() {
-      if (document.getElementById('dont-show-again-checkbox')?.checked) {
-        localStorage.setItem('aviator_skip_howto_v1', '1');
-      }
+      if (document.getElementById('dont-show-again-checkbox')?.checked) localStorage.setItem('aviator_skip_howto_v1', '1');
       howToPlayModal.classList.add('hidden');
       howToPlayModal.classList.remove('flex');
     }
 
-    // ==========================================
-    // 10. EVENT LISTENERS & INITIALIZATION
-    // ==========================================
     window.addEventListener('resize', resizeCanvas);
-
     if (openAviatorResultsBtn) {
       openAviatorResultsBtn.addEventListener('click', () => {
         const d = getIstDateStr(nowWallMs());
@@ -2075,61 +1791,37 @@
 
     document.getElementById('open-menu-btn').addEventListener('click', openSideMenu);
     document.getElementById('close-side-menu').addEventListener('click', closeSideMenu);
-    sideMenuBackdrop.addEventListener('click', (e) => {
-      if (e.target === sideMenuBackdrop) closeSideMenu();
-    });
-
+    sideMenuBackdrop.addEventListener('click', (e) => { if (e.target === sideMenuBackdrop) closeSideMenu(); });
     document.getElementById('menu-sound-switch').addEventListener('change', (e) => {
       sound.setEnabled(e.target.checked);
       showToast(e.target.checked ? 'Sound ON' : 'Sound OFF', 'info');
     });
-
     document.getElementById('menu-music-switch').addEventListener('change', (e) => {
       showToast(e.target.checked ? 'Background music ON' : 'Background music OFF', 'info');
     });
-
     document.getElementById('menu-anim-switch').addEventListener('change', (e) => {
       sound.animationEnabled = e.target.checked;
       showToast(e.target.checked ? 'Animation ON' : 'Animation OFF', 'info');
     });
-
     document.getElementById('menu-dark-switch').addEventListener('change', (e) => {
       document.body.classList.toggle('light-theme', !e.target.checked);
       showToast(e.target.checked ? 'Dark Mode ON' : 'Light Mode ON', 'info');
     });
-
     document.getElementById('menu-rules-btn').addEventListener('click', openRulesModal);
     document.getElementById('close-rules-modal').addEventListener('click', closeRulesModal);
-    rulesModal.addEventListener('click', (e) => {
-      if (e.target === rulesModal) closeRulesModal();
-    });
-
-    document.getElementById('menu-my-bets-btn').addEventListener('click', () => {
-      closeSideMenu();
-      tabMyBets.click();
-    });
-
-    document.getElementById('menu-free-bets-btn').addEventListener('click', () => {
-      closeSideMenu();
-      showToast('No free bets active in virtual mode', 'info');
-    });
-
-    document.getElementById('menu-limits-btn').addEventListener('click', () => {
-      closeSideMenu();
-      showToast('Min Bet: 10 PTS • Max Bet: 100,000 PTS', 'info');
-    });
-
+    rulesModal.addEventListener('click', (e) => { if (e.target === rulesModal) closeRulesModal(); });
+    document.getElementById('menu-my-bets-btn').addEventListener('click', () => { closeSideMenu(); tabMyBets.click(); });
+    document.getElementById('menu-free-bets-btn').addEventListener('click', () => { closeSideMenu(); showToast('No free bets active in virtual mode', 'info'); });
+    document.getElementById('menu-limits-btn').addEventListener('click', () => { closeSideMenu(); showToast('Min Bet: 10 PTS • Max Bet: 100,000 PTS', 'info'); });
     document.querySelectorAll('.rule-acc-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const key = btn.dataset.acc;
-        const body = document.getElementById(`acc-${key}`);
+        const body = document.getElementById(`acc-${btn.dataset.acc}`);
         const arrow = btn.querySelector('.rule-arrow');
         if (!body) return;
         const hidden = body.classList.toggle('hidden');
         if (arrow) arrow.textContent = hidden ? '⌄' : '⌃';
       });
     });
-
     document.getElementById('close-how-to-play').addEventListener('click', closeHowToPlayModal);
     document.getElementById('start-how-to-play-btn').addEventListener('click', closeHowToPlayModal);
 
@@ -2146,7 +1838,6 @@
     tabAllBets.addEventListener('click', () => setActiveTabButton('ALL'));
     tabMyBets.addEventListener('click', () => setActiveTabButton('MY'));
     tabTopWins.addEventListener('click', () => setActiveTabButton('TOP'));
-
     document.getElementById('action-btn-0').addEventListener('click', () => handlePanelAction(0));
     document.getElementById('action-btn-1').addEventListener('click', () => handlePanelAction(1));
 
@@ -2156,8 +1847,7 @@
         const delta = parseInt(btn.dataset.delta, 10);
         if (STATE.panels[panelIdx].status !== 'IDLE') return;
         const inputEl = document.getElementById(`bet-input-${panelIdx}`);
-        const nextVal = Math.max(10, Math.min(100000, (parseInt(inputEl.value, 10) || 50) + delta));
-        inputEl.value = nextVal;
+        inputEl.value = Math.max(10, Math.min(100000, (parseInt(inputEl.value, 10) || 50) + delta));
         syncPanelInput(panelIdx);
         sound.playBetClick();
       });
@@ -2166,10 +1856,8 @@
     document.querySelectorAll('.preset-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
         const panelIdx = parseInt(chip.dataset.panel, 10);
-        const presetVal = parseInt(chip.dataset.preset, 10);
         if (STATE.panels[panelIdx].status !== 'IDLE') return;
-        const inputEl = document.getElementById(`bet-input-${panelIdx}`);
-        inputEl.value = presetVal;
+        document.getElementById(`bet-input-${panelIdx}`).value = parseInt(chip.dataset.preset, 10);
         syncPanelInput(panelIdx);
         sound.playBetClick();
       });
@@ -2177,24 +1865,19 @@
 
     [0, 1].forEach((idx) => {
       document.getElementById(`bet-input-${idx}`).addEventListener('change', () => syncPanelInput(idx));
-
       document.getElementById(`autoplay-toggle-${idx}`).addEventListener('change', (e) => {
         STATE.panels[idx].autoplay = e.target.checked;
         sound.playBetClick();
-        if (e.target.checked && STATE.phase === 'WAITING' && STATE.panels[idx].status === 'IDLE') {
-          placeRealStake(idx, true);
-        }
+        if (e.target.checked && STATE.phase === 'WAITING' && STATE.panels[idx].status === 'IDLE') placeRealStake(idx, true);
       });
-
       document.getElementById(`auto-toggle-${idx}`).addEventListener('change', (e) => {
         STATE.panels[idx].autoCashout = e.target.checked;
         sound.playBetClick();
       });
-
       document.getElementById(`auto-target-${idx}`).addEventListener('change', (e) => {
         let val = parseFloat(e.target.value);
         if (isNaN(val) || val < 1.01) val = 1.01;
-        if (val > 1000) val = 1000;
+        if (val > AVIATOR_MAX_CRASH) val = AVIATOR_MAX_CRASH;
         e.target.value = val.toFixed(2);
         STATE.panels[idx].autoTarget = val;
       });
@@ -2231,7 +1914,7 @@
 
       setInterval(updateLiveClock, 10000);
       setInterval(syncServerClock, 15000);
-      setInterval(fetchServerAviatorState, 1200);
+      setInterval(fetchServerAviatorState, 3500);
       requestAnimationFrame(gameLoop);
     };
   </script>
