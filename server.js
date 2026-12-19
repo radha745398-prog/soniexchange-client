@@ -1292,6 +1292,10 @@ app.get('/api/time', (req, res) => {
     res.json({ now: Date.now() });
 });
 
+app.get('/healthz', (req, res) => {
+    res.status(200).send('ok');
+});
+
 app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
@@ -1605,7 +1609,7 @@ const ROULETTE_OPEN_BET_MS = 19 * 1000;
 const ROULETTE_SPIN_MS = 20 * 1000;
 const ROULETTE_CYCLE_MS = ROULETTE_OPEN_BET_MS + ROULETTE_SPIN_MS;
 const ROULETTE_GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
-const MAX_CATCHUP_CYCLES_ON_GAP = 2200;
+const MAX_CATCHUP_CYCLES_ON_GAP = 25;
 
 const ROULETTE_SERVER_CLIP_WINNERS = [
     16, 3, 31, 17, 2, 27, 20, 31, 28, 17, 3, 0,
@@ -1718,7 +1722,7 @@ const AVIATOR_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
 const AVIATOR_WAIT_MS = 5000;
 const AVIATOR_MAX_FLIGHT_MS = 16000;
 const AVIATOR_CRASH_SHOW_MS = 3000;
-const AVIATOR_MAX_CATCHUP_ROUNDS = 400;
+const AVIATOR_MAX_CATCHUP_ROUNDS = 25;
 
 function getAviatorCrashPoint(roundIdx) {
     const n = Math.max(1, Number(roundIdx) || 1);
@@ -1848,7 +1852,9 @@ function startBackgroundAviatorSettler() {
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, '0.0.0.0', () => {
     console.log(`Client server running on port ${PORT}`);
-    startBackgroundRouletteSettler();
-    startBackgroundAviatorSettler();
-    coralModule.startSettler();
+    setTimeout(() => {
+        startBackgroundRouletteSettler();
+        startBackgroundAviatorSettler();
+        coralModule.startSettler();
+    }, 2000);
 });
