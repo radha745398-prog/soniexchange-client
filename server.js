@@ -1603,107 +1603,247 @@ app.get('/match/:id', async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// 24/7 BACKGROUND ROULETTE AUTO-SETTLER (UNLIMITED HISTORY)
+// 24/7 BEACH ROULETTE (20s COUNTDOWN -> CENTER VIDEO -> WINNER SAVE -> NEXT 20s)
 // ---------------------------------------------------------------------------
-const ROULETTE_OPEN_BET_MS = 19 * 1000;
-const ROULETTE_SPIN_MS = 20 * 1000;
-const ROULETTE_CYCLE_MS = ROULETTE_OPEN_BET_MS + ROULETTE_SPIN_MS;
-const ROULETTE_GLOBAL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
-const MAX_CATCHUP_CYCLES_ON_GAP = 25;
+const ROULETTE_BET_MS = 20 * 1000;
+const ROULETTE_DEFAULT_VIDEO_MS = 22 * 1000;
+const ROULETTE_LIVE_STATE_FILE = path.join(DATA_DIR, 'roulette-live-state.json');
 
-const ROULETTE_SERVER_CLIP_WINNERS = [
-    16, 3, 31, 17, 2, 27, 20, 31, 28, 17, 3, 0,
-    18, 25, 13, 10, 17, 2, 12, 15, 1, 23, 25
+const ROULETTE_CENTER_CLIPS = [
+    { src: '/roulette-clips/clip.01.mp4', number: 16, durationMs: 22000 },
+    { src: '/roulette-clips/clip.2.mp4', number: 3, durationMs: 22000 },
+    { src: '/roulette-clips/clip03.mp4', number: 31, durationMs: 23000 },
+    { src: '/roulette-clips/clip04.mp4', number: 17, durationMs: 23000 },
+    { src: '/roulette-clips/clip05.mp4', number: 2, durationMs: 22000 },
+    { src: '/roulette-clips/clip06.mp4', number: 27, durationMs: 23000 },
+    { src: '/roulette-clips/clip07.mp4', number: 20, durationMs: 22000 },
+    { src: '/roulette-clips/clip08.mp4', number: 31, durationMs: 24000 },
+    { src: '/roulette-clips/clip09.mp4', number: 28, durationMs: 23000 },
+    { src: '/roulette-clips/clip10.mp4', number: 17, durationMs: 20000 },
+    { src: '/roulette-clips/clip11.mp4', number: 3, durationMs: 21000 },
+    { src: '/roulette-clips/clip12.mp4', number: 0, durationMs: 22000 },
+    { src: '/roulette-clips/clip13.mp4', number: 18, durationMs: 21000 },
+    { src: '/roulette-clips/clip14.mp4', number: 25, durationMs: 22000 },
+    { src: '/roulette-clips/clip15.mp4', number: 13, durationMs: 26000 },
+    { src: '/roulette-clips/clip16.mp4', number: 10, durationMs: 21000 },
+    { src: '/roulette-clips/clip17.mp4', number: 17, durationMs: 22000 },
+    { src: '/roulette-clips/clip18.mp4', number: 2, durationMs: 22000 },
+    { src: '/roulette-clips/clip19.mp4', number: 12, durationMs: 21000 },
+    { src: '/roulette-clips/clip20.mp4', number: 15, durationMs: 24000 },
+    { src: '/roulette-clips/clip21.mp4', number: 1, durationMs: 21000 },
+    { src: '/roulette-clips/clip22.mp4', number: 23, durationMs: 22000 },
+    { src: '/roulette-clips/clip23.mp4', number: 25, durationMs: 22000 }
 ];
 
 const autoSettledCycleIds = new Set();
-let lastObservedRouletteCycle = null;
-let seededExistingRoundIds = false;
+let rouletteLock = Promise.resolve();
 let isSettlerTickRunning = false;
 
-function getCycleEndTimestampMs(cycleIdx) {
-    const cleanCycle = Math.max(0, Math.trunc(Number(cycleIdx) || 0));
-    return ROULETTE_GLOBAL_EPOCH_MS + ((cleanCycle + 1) * ROULETTE_CYCLE_MS);
+function withRouletteLock(fn) {
+    const next = rouletteLock.then(fn, fn);
+    rouletteLock = next.catch(() => {});
+    return next;
 }
 
-function getServerRouletteWinner(cycleIdx) {
-    const idx = Math.abs(Number(cycleIdx) || 0) % ROULETTE_SERVER_CLIP_WINNERS.length;
-    return ROULETTE_SERVER_CLIP_WINNERS[idx];
+function getClipForRound(roundId) {
+    const idx = Math.abs(Math.trunc(Number(roundId) || 1)) % ROULETTE_CENTER_CLIPS.length;
+    return ROULETTE_CENTER_CLIPS[idx];
 }
 
-function seedAlreadyRecordedCycles() {
-    if (seededExistingRoundIds) return;
-    seededExistingRoundIds = true;
-
+function seedRouletteHistory() {
     try {
-        const parsed = loadLocalResults();
-        parsed.forEach((item) => {
+        const list = loadLocalResults();
+        list.forEach((item) => {
             const g = String(item?.game || 'Beach Roulette').toLowerCase();
-            if (g !== 'aviator' && g !== 'coral roulette' && item && item.roundId !== undefined && item.roundId !== null) {
+            if (g !== 'aviator' && g !== 'coral roulette' && item?.roundId !== undefined) {
                 autoSettledCycleIds.add(String(item.roundId).trim());
             }
         });
     } catch (_) {}
 }
 
-async function persistServerRouletteCycle(cycleIdx) {
-    const cleanCycle = Math.max(0, Math.trunc(Number(cycleIdx) || 0));
-    const roundId = String(cleanCycle);
-    if (autoSettledCycleIds.has(roundId)) return;
-    autoSettledCycleIds.add(roundId);
+function loadRouletteState() {
+    seedRouletteHistory();
+    const now = Date.now();
+    try {
+        if (fs.existsSync(ROULETTE_LIVE_STATE_FILE)) {
+            const s = JSON.parse(fs.readFileSync(ROULETTE_LIVE_STATE_FILE, 'utf8'));
+            if (s && Number.isFinite(Number(s.roundId))) {
+                const roundId = Math.max(1, Math.trunc(Number(s.roundId)));
+                const clip = s.clipConfig || getClipForRound(roundId);
+                return {
+                    roundId,
+                    phase: s.phase === 'VIDEO_PLAYING' ? 'VIDEO_PLAYING' : 'BETTING',
+                    bettingEndsAt: Number(s.bettingEndsAt) || (now + ROULETTE_BET_MS),
+                    videoStartedAt: s.videoStartedAt ? Number(s.videoStartedAt) : null,
+                    videoEndsAt: s.videoEndsAt ? Number(s.videoEndsAt) : null,
+                    clipConfig: clip,
+                    lastWinner: s.lastWinner || null
+                };
+            }
+        }
+    } catch (_) {}
 
-    const winnerNum = getServerRouletteWinner(cleanCycle);
-    const formattedWinner = String(winnerNum).padStart(2, '0');
-    const cycleSettledMs = getCycleEndTimestampMs(cleanCycle);
-    const resultDate = getTodayDateStr(cycleSettledMs);
-    const docId = `Beach Roulette_${resultDate}_${roundId}`;
-
-    const record = {
-        id: docId,
-        roundId,
-        winner: formattedWinner,
-        winnerNumber: winnerNum,
-        game: 'Beach Roulette',
-        date: resultDate,
-        source: 'server-24x7-worker',
-        createdAt: new Date(cycleSettledMs).toISOString(),
-        timestamp: cycleSettledMs
+    let maxId = 0;
+    for (const id of autoSettledCycleIds) {
+        const n = Number(id);
+        if (Number.isInteger(n) && n > maxId) maxId = n;
+    }
+    const startRound = maxId + 1;
+    return {
+        roundId: startRound,
+        phase: 'BETTING',
+        bettingEndsAt: now + ROULETTE_BET_MS,
+        videoStartedAt: null,
+        videoEndsAt: null,
+        clipConfig: getClipForRound(startRound),
+        lastWinner: null
     };
-
-    await saveLocalResult(record);
 }
+
+function saveRouletteState(state) {
+    try {
+        if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+        fs.writeFileSync(ROULETTE_LIVE_STATE_FILE, JSON.stringify(state, null, 2), 'utf8');
+    } catch (_) {}
+}
+
+let rouletteLiveState = loadRouletteState();
+
+async function saveRoundWinnerAndStartNext(roundId, winnerNum, source, endedAtMs = Date.now()) {
+    const cleanRound = Math.max(1, Math.trunc(Number(roundId) || rouletteLiveState.roundId));
+    const ridStr = String(cleanRound);
+    const clip = rouletteLiveState.clipConfig || getClipForRound(cleanRound);
+    const winNum = Number.isInteger(Number(winnerNum)) && Number(winnerNum) >= 0 && Number(winnerNum) <= 36
+        ? Number(winnerNum)
+        : Number(clip.number);
+    const formatted = String(winNum).padStart(2, '0');
+    const settledTs = Number(endedAtMs) || Date.now();
+    const dateStr = getTodayDateStr(settledTs);
+
+    if (!autoSettledCycleIds.has(ridStr)) {
+        autoSettledCycleIds.add(ridStr);
+        await saveLocalResult({
+            id: `Beach Roulette_${dateStr}_${ridStr}`,
+            roundId: ridStr,
+            winner: formatted,
+            winnerNumber: winNum,
+            clipSrc: clip.src,
+            game: 'Beach Roulette',
+            date: dateStr,
+            source,
+            createdAt: new Date(settledTs).toISOString(),
+            timestamp: settledTs
+        });
+    }
+
+    const nextRound = cleanRound + 1;
+    const now = Date.now();
+    rouletteLiveState = {
+        roundId: nextRound,
+        phase: 'BETTING',
+        bettingEndsAt: now + ROULETTE_BET_MS,
+        videoStartedAt: null,
+        videoEndsAt: null,
+        clipConfig: getClipForRound(nextRound),
+        lastWinner: {
+            roundId: ridStr,
+            winner: formatted,
+            winnerNumber: winNum,
+            settledAt: settledTs
+        }
+    };
+    saveRouletteState(rouletteLiveState);
+    return rouletteLiveState;
+}
+
+async function advanceRouletteLoop(now = Date.now()) {
+    if (rouletteLiveState.phase === 'BETTING') {
+        if (now >= Number(rouletteLiveState.bettingEndsAt || 0)) {
+            const clip = rouletteLiveState.clipConfig || getClipForRound(rouletteLiveState.roundId);
+            const dur = Number(clip.durationMs) || ROULETTE_DEFAULT_VIDEO_MS;
+            rouletteLiveState.phase = 'VIDEO_PLAYING';
+            rouletteLiveState.videoStartedAt = now;
+            rouletteLiveState.videoEndsAt = now + dur;
+            rouletteLiveState.clipConfig = clip;
+            saveRouletteState(rouletteLiveState);
+        }
+        return;
+    }
+
+    if (rouletteLiveState.phase === 'VIDEO_PLAYING') {
+        const endAt = Number(rouletteLiveState.videoEndsAt || 0);
+        if (endAt > 0 && now >= endAt) {
+            const clip = rouletteLiveState.clipConfig || getClipForRound(rouletteLiveState.roundId);
+            await saveRoundWinnerAndStartNext(
+                rouletteLiveState.roundId,
+                clip.number,
+                'server-24x7-video-ended',
+                endAt
+            );
+        }
+    }
+}
+
+app.get('/api/roulette/state', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    const state = await withRouletteLock(async () => {
+        await advanceRouletteLoop(Date.now());
+        return { ...rouletteLiveState };
+    });
+    const remainingSec = state.phase === 'BETTING'
+        ? Math.max(0, Math.ceil((state.bettingEndsAt - Date.now()) / 1000))
+        : 0;
+    return res.json({ success: true, now: Date.now(), remainingSec, state });
+});
+
+app.post('/api/roulette/video-started', async (req, res) => {
+    const { roundId, durationMs } = req.body || {};
+    const state = await withRouletteLock(async () => {
+        const now = Date.now();
+        await advanceRouletteLoop(now);
+        if (Number(roundId) === Number(rouletteLiveState.roundId)) {
+            const dur = Math.min(180000, Math.max(5000, Number(durationMs) || rouletteLiveState.clipConfig?.durationMs || ROULETTE_DEFAULT_VIDEO_MS));
+            rouletteLiveState.phase = 'VIDEO_PLAYING';
+            if (!rouletteLiveState.videoStartedAt) rouletteLiveState.videoStartedAt = now;
+            rouletteLiveState.videoEndsAt = now + dur;
+            saveRouletteState(rouletteLiveState);
+        }
+        return { ...rouletteLiveState };
+    });
+    return res.json({ success: true, state });
+});
+
+app.post('/api/roulette/complete-round', async (req, res) => {
+    try {
+        const { roundId, winnerNumber, endedAt } = req.body || {};
+        const out = await withRouletteLock(async () => {
+            const target = Number(roundId) || rouletteLiveState.roundId;
+            if (target !== rouletteLiveState.roundId) {
+                return { duplicate: true, state: { ...rouletteLiveState } };
+            }
+            const nextState = await saveRoundWinnerAndStartNext(
+                target,
+                winnerNumber,
+                'client-video-ended',
+                endedAt || Date.now()
+            );
+            return { duplicate: false, winner: nextState.lastWinner, state: { ...nextState } };
+        });
+        return res.json({ success: true, ...out });
+    } catch (err) {
+        return res.status(500).json({ success: false, message: err.message });
+    }
+});
 
 function startBackgroundRouletteSettler() {
     const tick = async () => {
         if (isSettlerTickRunning) return;
         isSettlerTickRunning = true;
-
         try {
-            seedAlreadyRecordedCycles();
-
-            const now = Date.now();
-            const sinceEpoch = Math.max(0, now - ROULETTE_GLOBAL_EPOCH_MS);
-            const activeCycle = Math.floor(sinceEpoch / ROULETTE_CYCLE_MS);
-
-            if (lastObservedRouletteCycle === null) {
-                const startInitial = Math.max(0, activeCycle - MAX_CATCHUP_CYCLES_ON_GAP);
-                for (let c = startInitial; c < activeCycle; c++) {
-                    await persistServerRouletteCycle(c);
-                }
-                lastObservedRouletteCycle = activeCycle;
-                return;
-            }
-
-            if (activeCycle > lastObservedRouletteCycle) {
-                const startFrom = Math.max(
-                    0,
-                    Math.max(lastObservedRouletteCycle, activeCycle - MAX_CATCHUP_CYCLES_ON_GAP)
-                );
-                for (let c = startFrom; c < activeCycle; c++) {
-                    await persistServerRouletteCycle(c);
-                }
-                lastObservedRouletteCycle = activeCycle;
-            }
+            await withRouletteLock(async () => {
+                await advanceRouletteLoop(Date.now());
+            });
         } catch (err) {
             console.error('[ROULETTE_24X7] Loop error:', err.message);
         } finally {
@@ -1714,6 +1854,7 @@ function startBackgroundRouletteSettler() {
     tick();
     setInterval(tick, 1000);
 }
+
 
 // ---------------------------------------------------------------------------
 // 24/7 BACKGROUND AVIATOR AUTO-SETTLER (5-DAY ROLLING HISTORY, CAPPED AT 4.00x)
