@@ -1065,11 +1065,7 @@
       const EXP_BLOCK_MSG = (window.SoniWallet && window.SoniWallet.EXP_BLOCK_MSG)
         || "Aapke Exp laga hua hai, jab tak settle na ho jaaye tab tak nayi bet nahi lag sakti.";
 
-      // Betting countdown is strictly 20 seconds (20 -> 0).
-      // Center spin video runs until its own natural 'ended' event (not cut off at 39s).
       const BET_COUNTDOWN_SECONDS = 20;
-      const BET_COUNTDOWN_MS = BET_COUNTDOWN_SECONDS * 1000;
-
       const POPUP_SHOW_AT_SEC = 16;
       const POPUP_HIDE_AT_SEC = 19;
 
@@ -1164,7 +1160,6 @@
 
       let roundCounter = 1;
       let phase = "BETTING"; // "BETTING" | "SPINNING"
-      let bettingStartMs = Date.now();
       let spinStartMs = 0;
       let lastDisplayedCount = -1;
       let prevTens = "";
@@ -1180,6 +1175,10 @@
       let bottomCandidateIdx = 0;
       let centerCandidates = [];
       let centerCandidateIdx = 0;
+
+      let lastServerRoundSynced = 0;
+      let lastVideoStartedRound = 0;
+      let isSyncingRoulette = false;
 
       function getRoundIdString(num = roundCounter) {
         return String(Math.max(1, Math.trunc(Number(num) || 1)));
@@ -1361,30 +1360,6 @@
           saveHistoryToLocalCache(historyList, today);
           renderHistoryUi();
         }
-
-        const payload = {
-          roundId: rid,
-          winner: String(winInt).padStart(2, "0"),
-          winnerNumber: winInt,
-          game: gameName,
-          date: today,
-          timestamp: Date.now()
-        };
-
-        fetch(`${WALLET_API_BASE}/api/results/record`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        })
-          .then((res) => res.json())
-          .then((data) => {
-            if (!data || !data.success) {
-              console.warn("[RESULT_HISTORY] Record response not ok:", data);
-            }
-          })
-          .catch((err) => {
-            console.error("[RESULT_HISTORY] Failed to save round result:", err);
-          });
       }
 
       function safePlay(videoEl) {
@@ -1490,19 +1465,6 @@
           centerSpinVideo.load();
         }
         safePlay(centerSpinVideo);
-      }
-
-      function startCenterVideoUntilEnd(rNum) {
-        if (!centerSpinVideo) return;
-        if (centerVideoStatus) {
-          centerVideoStatus.textContent = "";
-          centerVideoStatus.classList.remove("visible");
-        }
-        centerCandidates = getCenterCandidateConfigs(rNum);
-        centerCandidateIdx = 0;
-        centerSpinVideo.loop = false;
-        centerSpinVideo.muted = true;
-        applyCenterCandidateAtIndex(0);
       }
 
       function betCoversNumber(betKey, num) {
@@ -1702,91 +1664,172 @@
         saveRoundResultToHistory(roundIdValue, winNum, "Beach Roulette");
       }
 
-      function startBettingCountdown(nextRoundNum = roundCounter) {
-        roundCounter = nextRoundNum;
-        phase = "BETTING";
-        bettingStartMs = Date.now();
-        lastDisplayedCount = -1;
-        setOutcomeRevealActive(false, activeSpinWinningNumber, true);
-
-        if (bettingMain) bettingMain.classList.remove("board-locked");
-        if (centerSpinOverlay) centerSpinOverlay.classList.remove("active");
-        if (centerSpinVideo && !centerSpinVideo.paused) {
-          centerSpinVideo.pause();
-        }
-        if (belowBoardVideoRow) belowBoardVideoRow.classList.remove("hidden-by-center");
-
-        startBottomVideo(roundCounter);
-        renderCountdown(BET_COUNTDOWN_SECONDS);
-        updateUI();
+      async function notifyServerVideoStarted(rNum, durMs) {
+        const rid = Number(rNum) || roundCounter;
+        if (lastVideoStartedRound === rid) return;
+        lastVideoStartedRound = rid;
+        try {
+          await fetch(`${WALLET_API_BASE}/api/roulette/video-started`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ roundId: rid, durationMs: durMs || 22000 })
+          });
+        } catch (_) {}
       }
 
-      function startSpinVideoPhase() {
+      async function notifyServerRoundComplete(rNum, winNum) {
+        const rid = Number(rNum) || roundCounter;
+        try {
+          const res = await fetch(`${WALLET_API_BASE}/api/roulette/complete-round`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              roundId: rid,
+              winnerNumber: Number(winNum),
+              endedAt: Date.now()
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.state) {
+              applyServerRouletteState(data.state, BET_COUNTDOWN_SECONDS);
+            }
+          }
+        } catch (_) {}
+      }
+
+      function applyServerRouletteState(srvState, remainingSec = 0) {
+        if (!srvState || !Number.isFinite(Number(srvState.roundId))) return;
+        const srvRound = Math.max(1, Math.trunc(Number(srvState.roundId)));
+        const srvPhase = srvState.phase === "VIDEO_PLAYING" ? "SPINNING" : "BETTING";
+        const srvClip = srvState.clipConfig || CENTER_CLIP_CONFIGS[srvRound % CENTER_CLIP_CONFIGS.length];
+
+        if (srvState.lastWinner && Number.isFinite(Number(srvState.lastWinner.winnerNumber))) {
+          const winInt = Math.trunc(Number(srvState.lastWinner.winnerNumber));
+          const winRid = String(srvState.lastWinner.roundId || "");
+          if (winRid && !recordedRoundIds.has(winRid)) {
+            recordedRoundIds.add(winRid);
+            historyList.unshift(winInt);
+            if (historyList.length > 14) historyList.pop();
+            saveHistoryToLocalCache(historyList, getLocalDateIsoStr());
+            renderHistoryUi();
+          }
+        }
+
+        if (srvPhase === "BETTING") {
+          const roundChanged = srvRound !== roundCounter || phase !== "BETTING";
+          roundCounter = srvRound;
+          phase = "BETTING";
+          lastVideoStartedRound = 0;
+          setOutcomeRevealActive(false, activeSpinWinningNumber, roundChanged);
+
+          if (bettingMain) bettingMain.classList.remove("board-locked");
+          if (centerSpinOverlay) centerSpinOverlay.classList.remove("active");
+          if (centerSpinVideo && !centerSpinVideo.paused) centerSpinVideo.pause();
+          if (belowBoardVideoRow) belowBoardVideoRow.classList.remove("hidden-by-center");
+
+          if (roundChanged || lastServerRoundSynced !== srvRound) {
+            lastServerRoundSynced = srvRound;
+            startBottomVideo(roundCounter);
+          }
+
+          const rem = Math.max(0, Math.min(BET_COUNTDOWN_SECONDS, Number(remainingSec) || 0));
+          if (rem !== lastDisplayedCount) {
+            lastDisplayedCount = rem;
+            renderCountdown(rem);
+          }
+          updateUI();
+          return;
+        }
+
+        const enteredSpin = phase !== "SPINNING" || srvRound !== roundCounter;
+        roundCounter = srvRound;
         phase = "SPINNING";
-        spinStartMs = Date.now();
-        setOutcomeRevealActive(false, activeSpinWinningNumber, true);
         renderCountdown(0);
 
-        if (totalStake() > 0) {
-          lastBets = Object.fromEntries(
-            Object.entries(activeBets).map(([k, v]) => [k, { amount: Number(v?.amount ?? v) || 0, side: v?.side || betSide }])
-          );
-          lockedRoundBets = Object.fromEntries(
-            Object.entries(activeBets).map(([k, v]) => [k, { amount: Number(v?.amount ?? v) || 0, side: v?.side || betSide }])
-          );
-        } else {
-          lockedRoundBets = {};
+        if (enteredSpin) {
+          lastServerRoundSynced = srvRound;
+          if (totalStake() > 0) {
+            lastBets = Object.fromEntries(
+              Object.entries(activeBets).map(([k, v]) => [k, { amount: Number(v?.amount ?? v) || 0, side: v?.side || betSide }])
+            );
+            lockedRoundBets = Object.fromEntries(
+              Object.entries(activeBets).map(([k, v]) => [k, { amount: Number(v?.amount ?? v) || 0, side: v?.side || betSide }])
+            );
+          } else {
+            lockedRoundBets = {};
+          }
+          activeBets = {};
+          betStack = [];
+
+          if (rouletteLiveVideo && !rouletteLiveVideo.paused) rouletteLiveVideo.pause();
+          if (belowBoardVideoRow) belowBoardVideoRow.classList.add("hidden-by-center");
+          if (bettingMain) bettingMain.classList.add("board-locked");
+          if (centerSpinOverlay) centerSpinOverlay.classList.add("active");
+
+          activeClipConfig = {
+            src: srvClip.src || `${ROULETTE_CLIPS_DIR}/clip.01.mp4`,
+            number: Number.isInteger(Number(srvClip.number)) ? Number(srvClip.number) : 16,
+            durationMs: Number(srvClip.durationMs) || 22000,
+            showAt: Number.isFinite(srvClip.showAt) ? srvClip.showAt : POPUP_SHOW_AT_SEC,
+            hideAt: Number.isFinite(srvClip.hideAt) ? srvClip.hideAt : POPUP_HIDE_AT_SEC
+          };
+          activeSpinWinningNumber = activeClipConfig.number;
+          spinStartMs = Date.now();
+          updateUI();
+
+          const url = encodeURI(activeClipConfig.src);
+          if (centerSpinVideo) {
+            centerSpinVideo.loop = false;
+            centerSpinVideo.muted = true;
+            centerSpinVideo.currentTime = 0;
+            if (centerSpinVideo.getAttribute("src") !== url) {
+              centerSpinVideo.src = url;
+              centerSpinVideo.load();
+            }
+            safePlay(centerSpinVideo);
+          }
+          notifyServerVideoStarted(roundCounter, activeClipConfig.durationMs);
         }
-        activeBets = {};
-        betStack = [];
+      }
 
-        if (rouletteLiveVideo && !rouletteLiveVideo.paused) rouletteLiveVideo.pause();
-        if (belowBoardVideoRow) belowBoardVideoRow.classList.add("hidden-by-center");
-        if (bettingMain) bettingMain.classList.add("board-locked");
-        if (centerSpinOverlay) centerSpinOverlay.classList.add("active");
-
-        updateUI();
-        startCenterVideoUntilEnd(roundCounter);
+      async function syncRouletteStateFromServer() {
+        if (isSyncingRoulette) return;
+        isSyncingRoulette = true;
+        try {
+          const res = await fetch(`${WALLET_API_BASE}/api/roulette/state?t=${Date.now()}`, { cache: "no-store" });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data && data.success && data.state) {
+            applyServerRouletteState(data.state, data.remainingSec);
+          }
+        } catch (_) {
+        } finally {
+          isSyncingRoulette = false;
+        }
       }
 
       function onCenterVideoComplete() {
         if (phase !== "SPINNING") return;
         const finishedRound = roundCounter;
-        setOutcomeRevealActive(false, activeSpinWinningNumber, true);
+        const winNum = activeSpinWinningNumber;
+        setOutcomeRevealActive(false, winNum, true);
         settleRoundResult(finishedRound);
-        startBettingCountdown(finishedRound + 1);
+        notifyServerRoundComplete(finishedRound, winNum).then(() => {
+          hydrateHistoryFromBackend();
+        });
       }
 
       function tickLoop() {
-        const now = Date.now();
-
-        if (phase === "BETTING") {
-          const elapsedMs = Math.max(0, now - bettingStartMs);
-          if (elapsedMs >= BET_COUNTDOWN_MS) {
-            startSpinVideoPhase();
-          } else {
-            const remainingSec = Math.max(0, Math.ceil((BET_COUNTDOWN_MS - elapsedMs) / 1000));
-            if (remainingSec !== lastDisplayedCount) {
-              lastDisplayedCount = remainingSec;
-              renderCountdown(remainingSec);
-            }
-          }
-        } else if (phase === "SPINNING") {
+        if (phase === "SPINNING") {
           const videoSec = (centerSpinVideo && Number.isFinite(centerSpinVideo.currentTime) && centerSpinVideo.currentTime > 0)
             ? centerSpinVideo.currentTime
-            : Math.max(0, (now - spinStartMs) / 1000);
+            : Math.max(0, (Date.now() - spinStartMs) / 1000);
 
           const showAtSec = Number.isFinite(activeClipConfig?.showAt) ? activeClipConfig.showAt : POPUP_SHOW_AT_SEC;
           const hideAtSec = Number.isFinite(activeClipConfig?.hideAt) ? activeClipConfig.hideAt : POPUP_HIDE_AT_SEC;
-          const shouldShowWinner = videoSec >= showAtSec && videoSec <= hideAtSec;
-
-          setOutcomeRevealActive(shouldShowWinner, activeSpinWinningNumber, false);
-
-          if (videoSec > hideAtSec && settledRoundForCounter !== roundCounter) {
-            settleRoundResult(roundCounter);
-          }
+          setOutcomeRevealActive(videoSec >= showAtSec && videoSec <= hideAtSec, activeSpinWinningNumber, false);
         }
-
         requestAnimationFrame(tickLoop);
       }
 
@@ -2126,6 +2169,7 @@
         if (document.visibilityState === "visible") {
           lastDisplayedCount = -1;
           lastOutcomeRevealState = null;
+          syncRouletteStateFromServer();
           hydrateHistoryFromBackend();
           if (phase === "BETTING") safePlay(rouletteLiveVideo);
           else if (phase === "SPINNING") safePlay(centerSpinVideo);
@@ -2138,6 +2182,7 @@
       window.addEventListener("pageshow", () => {
         lastDisplayedCount = -1;
         lastOutcomeRevealState = null;
+        syncRouletteStateFromServer();
         hydrateHistoryFromBackend();
         if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === "function") {
           window.SoniWallet.refreshFromServer(username).then(() => updateUI());
@@ -2152,7 +2197,8 @@
       buildGrid();
       renderHistoryUi();
       hydrateHistoryFromBackend();
-      startBettingCountdown(roundCounter);
+      syncRouletteStateFromServer();
+      setInterval(syncRouletteStateFromServer, 1500);
       if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === "function") {
         window.SoniWallet.refreshFromServer(username).then(() => updateUI());
       }
