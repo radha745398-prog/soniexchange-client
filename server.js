@@ -3,6 +3,7 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const admin = require('firebase-admin');
 const app = express();
 
 const MAIN_SERVER_BASE = 'https://soniexchange-1.onrender.com';
@@ -26,12 +27,13 @@ const { fetchSeriesMatchesRaw, normalizeUpcomingMatchCard } = require('./service
 const { renderDashboardPage } = require('./clientViews/dashboardView');
 const { renderMatchDetailPage } = require('./clientViews/matchDetailView');
 const setupHistoryRoutes = require('./resultHistory/historyRoutes');
+const historyController = require('./resultHistory/historyController');
 const {
     getTodayDateStr,
     loadLocalResults,
     saveLocalResult,
     pruneExpiredAviatorRecords
-} = require('./resultHistory/historyController');
+} = historyController;
 const { createCoralRouletteModule } = require('./games/coralRoulette');
 
 app.use((req, res, next) => {
@@ -65,6 +67,41 @@ const EXP_BLOCK_MSG = 'Aapke Exp laga hua hai, jab tak settle na ho jaaye tab ta
 
 let firestoreDb = null;
 
+function initFirestoreAdmin() {
+    if (firestoreDb) return firestoreDb;
+    try {
+        let serviceAccount = null;
+        const envJson = String(process.env.FIREBASE_SERVICE_ACCOUNT || '').trim();
+        const secretPath = '/etc/secrets/serviceAccountKey.json';
+
+        if (envJson) {
+            serviceAccount = JSON.parse(envJson);
+        } else if (fs.existsSync(secretPath)) {
+            serviceAccount = JSON.parse(fs.readFileSync(secretPath, 'utf8'));
+        }
+
+        if (!serviceAccount) {
+            console.warn('[FIRESTORE] Credentials missing (set FIREBASE_SERVICE_ACCOUNT or Secret File)');
+            return null;
+        }
+
+        if (!admin.apps.length) {
+            admin.initializeApp({
+                credential: admin.credential.cert(serviceAccount)
+            });
+        }
+
+        firestoreDb = admin.firestore();
+        historyController.setFirestoreDb(firestoreDb);
+        console.log('[FIRESTORE] Connected:', serviceAccount.project_id || 'default');
+        return firestoreDb;
+    } catch (err) {
+        console.error('[FIRESTORE] Init error:', err.message);
+        return null;
+    }
+}
+
+firestoreDb = initFirestoreAdmin();
 app.use('/', setupHistoryRoutes(firestoreDb));
 
 function loadLocalWallets() {
@@ -1734,7 +1771,7 @@ async function saveRoundWinnerAndStartNext(roundId, winnerNum, source, endedAtMs
             source,
             createdAt: new Date(settledTs).toISOString(),
             timestamp: settledTs
-        });
+        }, firestoreDb);
     }
 
     const nextRound = cleanRound + 1;
@@ -1855,7 +1892,6 @@ function startBackgroundRouletteSettler() {
     setInterval(tick, 1000);
 }
 
-
 // ---------------------------------------------------------------------------
 // 24/7 BACKGROUND AVIATOR AUTO-SETTLER (5-DAY ROLLING HISTORY, CAPPED AT 4.00x)
 // ---------------------------------------------------------------------------
@@ -1945,7 +1981,7 @@ async function persistServerAviatorRound(roundIdx, settledTs) {
         source: 'server-24x7-aviator',
         createdAt: new Date(ts).toISOString(),
         timestamp: ts
-    });
+    }, firestoreDb);
 }
 
 function startBackgroundAviatorSettler() {
@@ -1993,6 +2029,9 @@ function startBackgroundAviatorSettler() {
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, '0.0.0.0', () => {
     console.log(`Client server running on port ${PORT}`);
+    if (firestoreDb) {
+        historyController.setFirestoreDb(firestoreDb);
+    }
     setTimeout(() => {
         startBackgroundRouletteSettler();
         startBackgroundAviatorSettler();
