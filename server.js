@@ -3,8 +3,15 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
-const admin = require('firebase-admin');
+const crypto = require('crypto');
 const app = express();
+
+let admin = null;
+try {
+    admin = require('firebase-admin');
+} catch (_) {
+    admin = null;
+}
 
 const MAIN_SERVER_BASE = 'https://soniexchange-1.onrender.com';
 const AVIATOR_MAX_CRASH = 4.0;
@@ -65,6 +72,226 @@ const DATA_DIR = path.join(__dirname, 'data');
 const WALLET_FILE_PATH = path.join(DATA_DIR, 'wallets.json');
 const EXP_BLOCK_MSG = 'Aapke Exp laga hua hai, jab tak settle na ho jaaye tab tak nayi bet nahi lag sakti.';
 
+function base64UrlEncode(input) {
+    const buf = Buffer.isBuffer(input) ? input : Buffer.from(String(input), 'utf8');
+    return buf.toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+}
+
+function encodeFirestoreValue(val) {
+    if (val === null || val === undefined) return { nullValue: null };
+    if (typeof val === 'boolean') return { booleanValue: val };
+    if (typeof val === 'number') {
+        if (Number.isInteger(val)) return { integerValue: String(val) };
+        return { doubleValue: val };
+    }
+    if (typeof val === 'string') return { stringValue: val };
+    if (Array.isArray(val)) {
+        return { arrayValue: { values: val.map(encodeFirestoreValue) } };
+    }
+    if (typeof val === 'object') {
+        const fields = {};
+        for (const [k, v] of Object.entries(val)) {
+            if (v !== undefined) fields[k] = encodeFirestoreValue(v);
+        }
+        return { mapValue: { fields } };
+    }
+    return { stringValue: String(val) };
+}
+
+function decodeFirestoreValue(val) {
+    if (!val || typeof val !== 'object') return null;
+    if ('nullValue' in val) return null;
+    if ('booleanValue' in val) return val.booleanValue;
+    if ('integerValue' in val) return Number(val.integerValue);
+    if ('doubleValue' in val) return Number(val.doubleValue);
+    if ('stringValue' in val) return val.stringValue;
+    if ('timestampValue' in val) return val.timestampValue;
+    if ('arrayValue' in val) {
+        const arr = Array.isArray(val.arrayValue?.values) ? val.arrayValue.values : [];
+        return arr.map(decodeFirestoreValue);
+    }
+    if ('mapValue' in val) {
+        const out = {};
+        const fields = val.mapValue?.fields || {};
+        for (const [k, v] of Object.entries(fields)) {
+            out[k] = decodeFirestoreValue(v);
+        }
+        return out;
+    }
+    return null;
+}
+
+function createFirestoreRestDb(serviceAccount) {
+    const projectId = String(serviceAccount.project_id || '').trim();
+    const clientEmail = String(serviceAccount.client_email || '').trim();
+    const privateKey = String(serviceAccount.private_key || '').replace(/\\n/g, '\n');
+
+    let cachedToken = null;
+    let tokenExpiresAt = 0;
+
+    async function getAccessToken() {
+        const nowSec = Math.floor(Date.now() / 1000);
+        if (cachedToken && nowSec < tokenExpiresAt - 60) return cachedToken;
+
+        const header = base64UrlEncode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+        const claim = base64UrlEncode(JSON.stringify({
+            iss: clientEmail,
+            scope: 'https://www.googleapis.com/auth/datastore',
+            aud: 'https://oauth2.googleapis.com/token',
+            iat: nowSec,
+            exp: nowSec + 3600
+        }));
+        const signingInput = `${header}.${claim}`;
+        const signer = crypto.createSign('RSA-SHA256');
+        signer.update(signingInput);
+        signer.end();
+        const sig = base64UrlEncode(signer.sign(privateKey));
+        const jwt = `${signingInput}.${sig}`;
+
+        const resp = await fetch('https://oauth2.googleapis.com/token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({
+                grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+                assertion: jwt
+            }).toString()
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.access_token) {
+            throw new Error(data.error_description || data.error || 'OAuth token failed');
+        }
+        cachedToken = data.access_token;
+        tokenExpiresAt = nowSec + (Number(data.expires_in) || 3600);
+        return cachedToken;
+    }
+
+    const baseDocUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents`;
+
+    function makeDocSnap(docId, fields) {
+        const data = {};
+        for (const [k, v] of Object.entries(fields || {})) {
+            data[k] = decodeFirestoreValue(v);
+        }
+        return {
+            id: docId,
+            exists: true,
+            data: () => data
+        };
+    }
+
+    return {
+        __isRestFallback: true,
+        collection(colName) {
+            const colPath = `${baseDocUrl}/${encodeURIComponent(colName)}`;
+            return {
+                doc(docId) {
+                    const cleanId = String(docId || '').trim();
+                    const docUrl = `${colPath}/${encodeURIComponent(cleanId)}`;
+                    return {
+                        async set(obj, opts = {}) {
+                            const token = await getAccessToken();
+                            const fields = {};
+                            for (const [k, v] of Object.entries(obj || {})) {
+                                if (v !== undefined) fields[k] = encodeFirestoreValue(v);
+                            }
+                            const maskParams = opts.merge
+                                ? '?' + Object.keys(fields).map(k => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join('&')
+                                : '';
+                            const resp = await fetch(`${docUrl}${maskParams}`, {
+                                method: 'PATCH',
+                                headers: {
+                                    Authorization: `Bearer ${token}`,
+                                    'Content-Type': 'application/json'
+                                },
+                                body: JSON.stringify({ fields })
+                            });
+                            if (!resp.ok) {
+                                const txt = await resp.text();
+                                throw new Error(`Firestore REST set failed (${resp.status}): ${txt}`);
+                            }
+                        },
+                        async get() {
+                            const token = await getAccessToken();
+                            const resp = await fetch(docUrl, {
+                                headers: { Authorization: `Bearer ${token}` }
+                            });
+                            if (resp.status === 404) {
+                                return { id: cleanId, exists: false, data: () => ({}) };
+                            }
+                            if (!resp.ok) {
+                                const txt = await resp.text();
+                                throw new Error(`Firestore REST get failed (${resp.status}): ${txt}`);
+                            }
+                            const json = await resp.json();
+                            return makeDocSnap(cleanId, json.fields || {});
+                        },
+                        async delete() {
+                            const token = await getAccessToken();
+                            const resp = await fetch(docUrl, {
+                                method: 'DELETE',
+                                headers: { Authorization: `Bearer ${token}` }
+                            });
+                            if (!resp.ok && resp.status !== 404) {
+                                const txt = await resp.text();
+                                throw new Error(`Firestore REST delete failed (${resp.status}): ${txt}`);
+                            }
+                        }
+                    };
+                },
+                where(field, op, value) {
+                    const queryObj = {
+                        structuredQuery: {
+                            from: [{ collectionId: colName }],
+                            where: {
+                                fieldFilter: {
+                                    field: { fieldPath: field },
+                                    op: op === '==' ? 'EQUAL' : 'EQUAL',
+                                    value: encodeFirestoreValue(value)
+                                }
+                            }
+                        }
+                    };
+                    const api = {
+                        limit(n) {
+                            queryObj.structuredQuery.limit = Number(n) || 50;
+                            return api;
+                        },
+                        async get() {
+                            const token = await getAccessToken();
+                            const resp = await fetch(`${baseDocUrl}:runQuery`, {
+                                method: 'POST',
+                                headers: {
+                                    Authorization: `Bearer ${token}`,
+                                    'Content-Type': 'application/json'
+                                },
+                                body: JSON.stringify(queryObj)
+                            });
+                            if (!resp.ok) {
+                                const txt = await resp.text();
+                                throw new Error(`Firestore REST query failed (${resp.status}): ${txt}`);
+                            }
+                            const rows = await resp.json();
+                            const snaps = [];
+                            for (const row of (Array.isArray(rows) ? rows : [])) {
+                                if (!row.document) continue;
+                                const parts = String(row.document.name || '').split('/');
+                                const docId = parts[parts.length - 1] || '';
+                                snaps.push(makeDocSnap(docId, row.document.fields || {}));
+                            }
+                            return {
+                                empty: snaps.length === 0,
+                                size: snaps.length,
+                                forEach(fn) { snaps.forEach(fn); }
+                            };
+                        }
+                    };
+                    return api;
+                }
+            };
+        }
+    };
+}
+
 let firestoreDb = null;
 
 function initFirestoreAdmin() {
@@ -89,28 +316,25 @@ function initFirestoreAdmin() {
             ? admin
             : (admin && admin.default && typeof admin.default.initializeApp === 'function' ? admin.default : null);
 
-        if (!adminSdk) {
-            console.warn('[FIRESTORE] firebase-admin SDK export not available');
-            return null;
+        if (adminSdk && Array.isArray(adminSdk.apps) && typeof adminSdk.firestore === 'function') {
+            if (adminSdk.apps.length === 0) {
+                adminSdk.initializeApp({
+                    credential: adminSdk.credential.cert(serviceAccount)
+                });
+            }
+            firestoreDb = adminSdk.firestore();
+            if (historyController && typeof historyController.setFirestoreDb === 'function') {
+                historyController.setFirestoreDb(firestoreDb);
+            }
+            console.log('[FIRESTORE] Connected (SDK):', serviceAccount.project_id || 'default');
+            return firestoreDb;
         }
 
-        const hasApps = Array.isArray(adminSdk.apps) && adminSdk.apps.length > 0;
-        if (!hasApps) {
-            adminSdk.initializeApp({
-                credential: adminSdk.credential.cert(serviceAccount)
-            });
-        }
-
-        if (typeof adminSdk.firestore !== 'function') {
-            console.warn('[FIRESTORE] firestore() method not available');
-            return null;
-        }
-
-        firestoreDb = adminSdk.firestore();
+        firestoreDb = createFirestoreRestDb(serviceAccount);
         if (historyController && typeof historyController.setFirestoreDb === 'function') {
             historyController.setFirestoreDb(firestoreDb);
         }
-        console.log('[FIRESTORE] Connected:', serviceAccount.project_id || 'default');
+        console.log('[FIRESTORE] Connected (REST):', serviceAccount.project_id || 'default');
         return firestoreDb;
     } catch (err) {
         console.error('[FIRESTORE] Init error:', err.message);
