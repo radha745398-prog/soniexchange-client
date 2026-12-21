@@ -8,6 +8,13 @@ const AVIATOR_RETENTION_DAYS = 5;
 const AVIATOR_RETENTION_MS = AVIATOR_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
 let writeQueue = Promise.resolve();
+let activeFirestoreDb = null;
+
+function setFirestoreDb(db) {
+    if (db && typeof db.collection === 'function') {
+        activeFirestoreDb = db;
+    }
+}
 
 function formatDateInTimeZone(dateObj, timeZone = IST_TIMEZONE) {
     const parts = new Intl.DateTimeFormat('en-CA', {
@@ -145,6 +152,7 @@ function normalizeResultItem(raw, fallbackId = '') {
 }
 
 async function pruneExpiredAviatorRecords(db, nowMs = Date.now()) {
+    const targetDb = (db && typeof db.collection === 'function') ? db : activeFirestoreDb;
     const existing = loadLocalResults();
     const keptLocal = [];
     const expiredIds = [];
@@ -168,18 +176,18 @@ async function pruneExpiredAviatorRecords(db, nowMs = Date.now()) {
         await writeQueue;
     }
 
-    if (db && typeof db.collection === 'function' && expiredIds.length > 0) {
+    if (targetDb && typeof targetDb.collection === 'function' && expiredIds.length > 0) {
         for (const docId of expiredIds) {
             try {
-                await db.collection('roundResults').doc(docId).delete();
+                await targetDb.collection('roundResults').doc(docId).delete();
             } catch (_) {}
         }
     }
 }
 
-function saveLocalResult(record) {
+function saveLocalResult(record, db = activeFirestoreDb) {
     writeQueue = writeQueue
-        .then(() => {
+        .then(async () => {
             const nowMs = Date.now();
             const existing = loadLocalResults();
             const map = new Map();
@@ -191,7 +199,17 @@ function saveLocalResult(record) {
             }
             const incoming = normalizeResultItem(record);
             if (incoming && !isExpiredAviatorItem(incoming, nowMs)) {
-                map.set(incoming.id || `${toSafeGameKey(incoming.game)}_${incoming.date}_${incoming.roundId}`, incoming);
+                const key = incoming.id || `${toSafeGameKey(incoming.game)}_${incoming.date}_${incoming.roundId}`;
+                map.set(key, incoming);
+
+                const targetDb = (db && typeof db.collection === 'function') ? db : activeFirestoreDb;
+                if (targetDb && typeof targetDb.collection === 'function') {
+                    try {
+                        await targetDb.collection('roundResults').doc(incoming.id).set(incoming, { merge: true });
+                    } catch (err) {
+                        console.error('[SAVE_FIRESTORE_RESULT_ERR]', err.message);
+                    }
+                }
             }
             const merged = Array.from(map.values()).sort((a, b) => {
                 const tsDiff = Number(b.timestamp || 0) - Number(a.timestamp || 0);
@@ -208,6 +226,7 @@ function saveLocalResult(record) {
 
 async function recordRoundResult(req, res, db) {
     try {
+        const targetDb = (db && typeof db.collection === 'function') ? db : activeFirestoreDb;
         const {
             roundId,
             winner,
@@ -269,13 +288,13 @@ async function recordRoundResult(req, res, db) {
             };
         }
 
-        await saveLocalResult(record);
+        await saveLocalResult(record, targetDb);
 
-        if (db && typeof db.collection === 'function') {
-            await db.collection('roundResults').doc(record.id).set(record, { merge: true });
+        if (targetDb && typeof targetDb.collection === 'function') {
+            await targetDb.collection('roundResults').doc(record.id).set(record, { merge: true });
         }
 
-        await pruneExpiredAviatorRecords(db, timestamp);
+        await pruneExpiredAviatorRecords(targetDb, timestamp);
 
         return res.json({
             success: true,
@@ -290,7 +309,8 @@ async function recordRoundResult(req, res, db) {
 
 async function getRoundResults(req, res, db) {
     try {
-        await pruneExpiredAviatorRecords(db, Date.now());
+        const targetDb = (db && typeof db.collection === 'function') ? db : activeFirestoreDb;
+        await pruneExpiredAviatorRecords(targetDb, Date.now());
 
         const selectedDate = normalizeQueryDate(req.query.date);
         const rawGameQuery = String(req.query.game || 'ALL').trim();
@@ -310,8 +330,8 @@ async function getRoundResults(req, res, db) {
             }
         });
 
-        if (db && typeof db.collection === 'function') {
-            const snap = await db.collection('roundResults').where('date', '==', selectedDate).get();
+        if (targetDb && typeof targetDb.collection === 'function') {
+            const snap = await targetDb.collection('roundResults').where('date', '==', selectedDate).get();
             snap.forEach((docSnap) => {
                 const norm = normalizeResultItem(docSnap.data() || {}, docSnap.id);
                 if (!norm || isExpiredAviatorItem(norm, Date.now())) return;
@@ -348,7 +368,58 @@ async function getRoundResults(req, res, db) {
     }
 }
 
+async function getRoundResultsByRoundId(req, res, db = activeFirestoreDb) {
+    try {
+        const targetDb = (db && typeof db.collection === 'function') ? db : activeFirestoreDb;
+        const roundId = String(req.params.roundId || req.query.roundId || '').trim();
+        if (!roundId) {
+            return res.status(400).json({ success: false, error: 'roundId is required' });
+        }
+
+        const gameFilter = req.query.game ? normalizeGameName(req.query.game) : null;
+        const dateFilter = req.query.date ? normalizeQueryDate(req.query.date) : null;
+        const matches = new Map();
+
+        if (targetDb && typeof targetDb.collection === 'function') {
+            if (dateFilter && gameFilter) {
+                const docId = `${toSafeGameKey(gameFilter)}_${dateFilter}_${roundId}`;
+                const snap = await targetDb.collection('roundResults').doc(docId).get();
+                if (snap.exists) {
+                    const norm = normalizeResultItem(snap.data() || {}, snap.id);
+                    if (norm) matches.set(norm.id, norm);
+                }
+            }
+
+            if (matches.size === 0) {
+                const snap = await targetDb.collection('roundResults').where('roundId', '==', roundId).limit(50).get();
+                snap.forEach((docSnap) => {
+                    const norm = normalizeResultItem(docSnap.data() || {}, docSnap.id);
+                    if (!norm) return;
+                    if (gameFilter && norm.game.toLowerCase() !== gameFilter.toLowerCase()) return;
+                    if (dateFilter && norm.date !== dateFilter) return;
+                    matches.set(norm.id, norm);
+                });
+            }
+        }
+
+        loadLocalResults().forEach((raw) => {
+            const norm = normalizeResultItem(raw);
+            if (!norm || norm.roundId !== roundId) return;
+            if (gameFilter && norm.game.toLowerCase() !== gameFilter.toLowerCase()) return;
+            if (dateFilter && norm.date !== dateFilter) return;
+            if (!matches.has(norm.id)) matches.set(norm.id, norm);
+        });
+
+        const results = Array.from(matches.values()).sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
+        return res.json({ success: true, roundId, results });
+    } catch (err) {
+        console.error('Lookup roundId error:', err);
+        return res.status(500).json({ success: false, error: err.message });
+    }
+}
+
 module.exports = {
+    setFirestoreDb,
     getTodayDateStr,
     normalizeQueryDate,
     normalizeGameName,
@@ -357,5 +428,6 @@ module.exports = {
     saveLocalResult,
     pruneExpiredAviatorRecords,
     recordRoundResult,
-    getRoundResults
+    getRoundResults,
+    getRoundResultsByRoundId
 };
