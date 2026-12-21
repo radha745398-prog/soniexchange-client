@@ -85,14 +85,31 @@ function initFirestoreAdmin() {
             return null;
         }
 
-        if (!admin.apps.length) {
-            admin.initializeApp({
-                credential: admin.credential.cert(serviceAccount)
+        const adminSdk = (admin && typeof admin.initializeApp === 'function')
+            ? admin
+            : (admin && admin.default && typeof admin.default.initializeApp === 'function' ? admin.default : null);
+
+        if (!adminSdk) {
+            console.warn('[FIRESTORE] firebase-admin SDK export not available');
+            return null;
+        }
+
+        const hasApps = Array.isArray(adminSdk.apps) && adminSdk.apps.length > 0;
+        if (!hasApps) {
+            adminSdk.initializeApp({
+                credential: adminSdk.credential.cert(serviceAccount)
             });
         }
 
-        firestoreDb = admin.firestore();
-        historyController.setFirestoreDb(firestoreDb);
+        if (typeof adminSdk.firestore !== 'function') {
+            console.warn('[FIRESTORE] firestore() method not available');
+            return null;
+        }
+
+        firestoreDb = adminSdk.firestore();
+        if (historyController && typeof historyController.setFirestoreDb === 'function') {
+            historyController.setFirestoreDb(firestoreDb);
+        }
         console.log('[FIRESTORE] Connected:', serviceAccount.project_id || 'default');
         return firestoreDb;
     } catch (err) {
@@ -2029,7 +2046,7 @@ function startBackgroundAviatorSettler() {
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, '0.0.0.0', () => {
     console.log(`Client server running on port ${PORT}`);
-    if (firestoreDb) {
+    if (firestoreDb && historyController && typeof historyController.setFirestoreDb === 'function') {
         historyController.setFirestoreDb(firestoreDb);
     }
     setTimeout(() => {
