@@ -3,17 +3,24 @@ const path = require('path');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const RESULTS_BACKUP_FILE = path.join(DATA_DIR, 'roundResults.json');
+const PENDING_SYNC_FILE = path.join(DATA_DIR, 'pending-firestore-sync.json');
 const IST_TIMEZONE = 'Asia/Kolkata';
 const AVIATOR_RETENTION_DAYS = 5;
 const AVIATOR_RETENTION_MS = AVIATOR_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
-const READ_CACHE_TTL_MS = 8000;
-const FIRESTORE_429_COOLDOWN_MS = 10 * 60 * 1000;
+const READ_CACHE_TTL_MS = 60000;
+const FIRESTORE_429_COOLDOWN_MS = 15 * 60 * 1000;
+const BATCH_SYNC_INTERVAL_MS = 4 * 60 * 1000;
+const BATCH_SYNC_MAX_ITEMS = 15;
 
 let writeQueue = Promise.resolve();
 let activeFirestoreDb = null;
 let firestoreQuotaBlockedUntil = 0;
+let startupRestoreDone = false;
+let batchSyncTimer = null;
+let isFlushingSync = false;
 
+const pendingSyncMap = new Map();
 const resultsCache = new Map();
 const roundLookupCache = new Map();
 
@@ -21,6 +28,10 @@ function setFirestoreDb(db) {
     if (db && typeof db.collection === 'function') {
         activeFirestoreDb = db;
     }
+}
+
+function getFirestoreDbForPrune() {
+    return canUseFirestore() ? activeFirestoreDb : null;
 }
 
 function isFirestoreQuotaError(err) {
@@ -130,6 +141,28 @@ function writeLocalResultsList(list) {
     fs.renameSync(tmpFile, RESULTS_BACKUP_FILE);
 }
 
+function loadPendingSyncFromDisk() {
+    try {
+        if (!fs.existsSync(PENDING_SYNC_FILE)) return;
+        const parsed = JSON.parse(fs.readFileSync(PENDING_SYNC_FILE, 'utf8') || '[]');
+        if (!Array.isArray(parsed)) return;
+        for (const raw of parsed) {
+            const norm = normalizeResultItem(raw);
+            if (norm && norm.id) pendingSyncMap.set(norm.id, norm);
+        }
+    } catch (_) {}
+}
+
+function savePendingSyncToDisk() {
+    try {
+        if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+        const list = Array.from(pendingSyncMap.values()).slice(-500);
+        const tmpFile = `${PENDING_SYNC_FILE}.tmp`;
+        fs.writeFileSync(tmpFile, JSON.stringify(list, null, 2), 'utf8');
+        fs.renameSync(tmpFile, PENDING_SYNC_FILE);
+    } catch (_) {}
+}
+
 function normalizeResultItem(raw, fallbackId = '') {
     if (!raw || typeof raw !== 'object') return null;
     const roundId = String(raw.roundId ?? raw.round_id ?? '').trim();
@@ -177,6 +210,107 @@ function normalizeResultItem(raw, fallbackId = '') {
     };
 }
 
+function queueFirestoreSync(record) {
+    const norm = normalizeResultItem(record);
+    if (!norm || !norm.id || isExpiredAviatorItem(norm, Date.now())) return;
+    pendingSyncMap.set(norm.id, norm);
+    savePendingSyncToDisk();
+
+    if (pendingSyncMap.size >= BATCH_SYNC_MAX_ITEMS) {
+        flushPendingFirestoreSync(activeFirestoreDb).catch(() => {});
+    }
+}
+
+async function flushPendingFirestoreSync(db = activeFirestoreDb) {
+    if (isFlushingSync) return { synced: 0, remaining: pendingSyncMap.size };
+    const targetDb = (db && typeof db.collection === 'function') ? db : activeFirestoreDb;
+    if (!targetDb || !canUseFirestore()) {
+        return { synced: 0, remaining: pendingSyncMap.size };
+    }
+
+    if (pendingSyncMap.size === 0) {
+        loadPendingSyncFromDisk();
+    }
+    if (pendingSyncMap.size === 0) {
+        return { synced: 0, remaining: 0 };
+    }
+
+    isFlushingSync = true;
+    let syncedCount = 0;
+
+    try {
+        const batch = Array.from(pendingSyncMap.values()).slice(0, 50);
+        for (const item of batch) {
+            try {
+                await targetDb.collection('roundResults').doc(item.id).set(item, { merge: true });
+                pendingSyncMap.delete(item.id);
+                syncedCount += 1;
+            } catch (err) {
+                if (isFirestoreQuotaError(err)) {
+                    markFirestoreQuotaBlocked();
+                    break;
+                }
+                console.warn('[BATCH_SYNC_ITEM_ERR]', err.message);
+                break;
+            }
+        }
+        savePendingSyncToDisk();
+    } finally {
+        isFlushingSync = false;
+    }
+
+    return { synced: syncedCount, remaining: pendingSyncMap.size };
+}
+
+function startBatchSyncScheduler(db = activeFirestoreDb) {
+    if (db && typeof db.collection === 'function') {
+        activeFirestoreDb = db;
+    }
+    loadPendingSyncFromDisk();
+    if (batchSyncTimer) clearInterval(batchSyncTimer);
+    batchSyncTimer = setInterval(() => {
+        flushPendingFirestoreSync(activeFirestoreDb).catch(() => {});
+    }, BATCH_SYNC_INTERVAL_MS);
+}
+
+async function restoreLocalResultsFromFirestoreOnce(db = activeFirestoreDb) {
+    if (startupRestoreDone) return { restored: 0, skipped: true };
+    startupRestoreDone = true;
+
+    const targetDb = (db && typeof db.collection === 'function') ? db : activeFirestoreDb;
+    const existing = loadLocalResults();
+    if (existing.length > 0) {
+        return { restored: 0, existingCount: existing.length };
+    }
+    if (!targetDb || !canUseFirestore()) {
+        return { restored: 0, firestoreUnavailable: true };
+    }
+
+    try {
+        const todayStr = getTodayDateStr(Date.now());
+        const snap = await targetDb.collection('roundResults').where('date', '==', todayStr).get();
+        const restoredMap = new Map();
+        snap.forEach((docSnap) => {
+            const norm = normalizeResultItem(docSnap.data() || {}, docSnap.id);
+            if (norm && !isExpiredAviatorItem(norm, Date.now())) {
+                restoredMap.set(norm.id, norm);
+            }
+        });
+        const list = Array.from(restoredMap.values()).sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
+        if (list.length > 0) {
+            writeLocalResultsList(list);
+            resultsCache.clear();
+            roundLookupCache.clear();
+        }
+        return { restored: list.length };
+    } catch (err) {
+        if (isFirestoreQuotaError(err)) {
+            markFirestoreQuotaBlocked();
+        }
+        return { restored: 0, error: err.message };
+    }
+}
+
 async function pruneExpiredAviatorRecords(db, nowMs = Date.now()) {
     const targetDb = (db && typeof db.collection === 'function') ? db : activeFirestoreDb;
     const existing = loadLocalResults();
@@ -203,7 +337,7 @@ async function pruneExpiredAviatorRecords(db, nowMs = Date.now()) {
     }
 
     if (targetDb && canUseFirestore() && expiredIds.length > 0) {
-        for (const docId of expiredIds) {
+        for (const docId of expiredIds.slice(0, 25)) {
             try {
                 await targetDb.collection('roundResults').doc(docId).delete();
             } catch (err) {
@@ -216,7 +350,7 @@ async function pruneExpiredAviatorRecords(db, nowMs = Date.now()) {
     }
 }
 
-function saveLocalResult(record, db = activeFirestoreDb) {
+function saveLocalResult(record, db = null) {
     writeQueue = writeQueue
         .then(async () => {
             const nowMs = Date.now();
@@ -233,17 +367,13 @@ function saveLocalResult(record, db = activeFirestoreDb) {
                 const key = incoming.id || `${toSafeGameKey(incoming.game)}_${incoming.date}_${incoming.roundId}`;
                 map.set(key, incoming);
 
-                const targetDb = (db && typeof db.collection === 'function') ? db : activeFirestoreDb;
-                if (targetDb && canUseFirestore()) {
-                    try {
-                        await targetDb.collection('roundResults').doc(incoming.id).set(incoming, { merge: true });
-                    } catch (err) {
-                        if (isFirestoreQuotaError(err)) {
-                            markFirestoreQuotaBlocked();
-                        } else {
-                            console.error('[SAVE_FIRESTORE_RESULT_ERR]', err.message);
-                        }
-                    }
+                // Queue for batched Firestore sync instead of writing every round directly
+                pendingSyncMap.set(key, incoming);
+                savePendingSyncToDisk();
+
+                const targetDb = (db && typeof db.collection === 'function') ? db : null;
+                if (targetDb && canUseFirestore() && pendingSyncMap.size >= BATCH_SYNC_MAX_ITEMS) {
+                    await flushPendingFirestoreSync(targetDb);
                 }
             }
             const merged = Array.from(map.values()).sort((a, b) => {
@@ -263,7 +393,6 @@ function saveLocalResult(record, db = activeFirestoreDb) {
 
 async function recordRoundResult(req, res, db) {
     try {
-        const targetDb = (db && typeof db.collection === 'function') ? db : activeFirestoreDb;
         const {
             roundId,
             winner,
@@ -325,7 +454,7 @@ async function recordRoundResult(req, res, db) {
             };
         }
 
-        await saveLocalResult(record, targetDb);
+        await saveLocalResult(record, null);
 
         return res.json({
             success: true,
@@ -340,7 +469,6 @@ async function recordRoundResult(req, res, db) {
 
 async function getRoundResults(req, res, db) {
     try {
-        const targetDb = (db && typeof db.collection === 'function') ? db : activeFirestoreDb;
         const selectedDate = normalizeQueryDate(req.query.date);
         const rawGameQuery = String(req.query.game || 'ALL').trim();
         const isAllGames = !rawGameQuery || rawGameQuery.toUpperCase() === 'ALL';
@@ -365,26 +493,6 @@ async function getRoundResults(req, res, db) {
             }
         });
 
-        if (targetDb && canUseFirestore()) {
-            try {
-                const snap = await targetDb.collection('roundResults').where('date', '==', selectedDate).get();
-                snap.forEach((docSnap) => {
-                    const norm = normalizeResultItem(docSnap.data() || {}, docSnap.id);
-                    if (!norm || isExpiredAviatorItem(norm, Date.now())) return;
-                    const gameMatch = selectedGame === 'ALL' || norm.game.toLowerCase() === selectedGame.toLowerCase();
-                    if (gameMatch) {
-                        mergedByKey.set(norm.id || `${toSafeGameKey(norm.game)}_${norm.date}_${norm.roundId}`, norm);
-                    }
-                });
-            } catch (err) {
-                if (isFirestoreQuotaError(err)) {
-                    markFirestoreQuotaBlocked();
-                } else {
-                    console.warn('[FIRESTORE_READ_FALLBACK]', err.message);
-                }
-            }
-        }
-
         let list = Array.from(mergedByKey.values());
 
         if (searchTerm) {
@@ -408,6 +516,7 @@ async function getRoundResults(req, res, db) {
             success: true,
             date: selectedDate,
             firestoreActive: canUseFirestore(),
+            pendingSyncCount: pendingSyncMap.size,
             results: list
         };
         resultsCache.set(cacheKey, { at: Date.now(), payload });
@@ -421,7 +530,6 @@ async function getRoundResults(req, res, db) {
 
 async function getRoundResultsByRoundId(req, res, db = activeFirestoreDb) {
     try {
-        const targetDb = (db && typeof db.collection === 'function') ? db : activeFirestoreDb;
         const roundId = String(req.params.roundId || req.query.roundId || '').trim();
         if (!roundId) {
             return res.status(400).json({ success: false, error: 'roundId is required' });
@@ -445,41 +553,12 @@ async function getRoundResultsByRoundId(req, res, db = activeFirestoreDb) {
             matches.set(norm.id, norm);
         });
 
-        if (targetDb && canUseFirestore()) {
-            try {
-                if (dateFilter && gameFilter) {
-                    const docId = `${toSafeGameKey(gameFilter)}_${dateFilter}_${roundId}`;
-                    const snap = await targetDb.collection('roundResults').doc(docId).get();
-                    if (snap.exists) {
-                        const norm = normalizeResultItem(snap.data() || {}, snap.id);
-                        if (norm) matches.set(norm.id, norm);
-                    }
-                }
-
-                if (matches.size === 0) {
-                    const snap = await targetDb.collection('roundResults').where('roundId', '==', roundId).limit(50).get();
-                    snap.forEach((docSnap) => {
-                        const norm = normalizeResultItem(docSnap.data() || {}, docSnap.id);
-                        if (!norm) return;
-                        if (gameFilter && norm.game.toLowerCase() !== gameFilter.toLowerCase()) return;
-                        if (dateFilter && norm.date !== dateFilter) return;
-                        matches.set(norm.id, norm);
-                    });
-                }
-            } catch (err) {
-                if (isFirestoreQuotaError(err)) {
-                    markFirestoreQuotaBlocked();
-                } else {
-                    console.warn('[FIRESTORE_LOOKUP_FALLBACK]', err.message);
-                }
-            }
-        }
-
         const results = Array.from(matches.values()).sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
         const payload = {
             success: true,
             roundId,
             firestoreActive: canUseFirestore(),
+            pendingSyncCount: pendingSyncMap.size,
             results
         };
         roundLookupCache.set(cacheKey, { at: Date.now(), payload });
@@ -493,12 +572,17 @@ async function getRoundResultsByRoundId(req, res, db = activeFirestoreDb) {
 
 module.exports = {
     setFirestoreDb,
+    getFirestoreDbForPrune,
     getTodayDateStr,
     normalizeQueryDate,
     normalizeGameName,
     toSafeGameKey,
     loadLocalResults,
     saveLocalResult,
+    queueFirestoreSync,
+    flushPendingFirestoreSync,
+    startBatchSyncScheduler,
+    restoreLocalResultsFromFirestoreOnce,
     pruneExpiredAviatorRecords,
     recordRoundResult,
     getRoundResults,
