@@ -943,9 +943,9 @@
       </div>
 
       <div class="left-column-wrap">
-        <div class="tula-flip-row" id="tulaFlipRow" title="Betting Time (20s to 00s)">
-          <span class="tula-flap-tile" id="flapTens">2</span>
-          <span class="tula-flap-tile" id="flapOnes">0</span>
+        <div class="tula-flip-row" id="tulaFlipRow" title="Betting Time (16s to 00s)">
+          <span class="tula-flap-tile" id="flapTens">1</span>
+          <span class="tula-flap-tile" id="flapOnes">6</span>
         </div>
 
         <div class="left-zones">
@@ -1037,12 +1037,13 @@
     </footer>
   </div>
 
-  <script src="./bottom-clips.js"></script>
-  <script src="./coral-clips.js"></script>
+  <script src="./bottom-clips.js?v=2"></script>
+  <script src="./coral-clips.js?v=2"></script>
   <script>
     (function () {
       const GAME_NAME = "Coral Roulette";
       const GAME_SLUG = "coral-roulette";
+      const ASSET_VER = "2";
       const WALLET_API_BASE = (typeof window.SONI_WALLET_API_BASE === "string" && window.SONI_WALLET_API_BASE.trim())
         ? window.SONI_WALLET_API_BASE.trim().replace(/\/+$/, "")
         : (window.location.origin && window.location.origin.startsWith("http")
@@ -1055,11 +1056,18 @@
       const EXP_BLOCK_MSG = (window.SoniWallet && window.SoniWallet.EXP_BLOCK_MSG)
         || "Aapke Exp laga hua hai, jab tak settle na ho jaaye tab tak nayi bet nahi lag sakti.";
 
-      const BET_COUNTDOWN_SECONDS = 20;
+      // Global clock sync for Coral Roulette (all devices derive same round & phase)
+      const SYNC_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0);
+      const BET_COUNTDOWN_SECONDS = 16;
       const BET_COUNTDOWN_MS = BET_COUNTDOWN_SECONDS * 1000;
+      const SPIN_PHASE_MS = 16000; // matches 15s-16s clip window; adjust if your center clips differ
+      const CYCLE_MS = BET_COUNTDOWN_MS + SPIN_PHASE_MS;
+      const BOTTOM_VIDEO_DURATION_SEC = 15; // screen0001.mp4 exact length
 
-      const POPUP_SHOW_AT_SEC = 16;
-      const POPUP_HIDE_AT_SEC = 19;
+      const POPUP_SHOW_AT_SEC = 13;
+      const POPUP_HIDE_AT_SEC = 15.5;
+
+      let serverClockOffsetMs = 0;
 
       const bottomApi = window.BottomClips || null;
       const rouletteApi = window.CoralClips || window.RouletteClips || null;
@@ -1070,29 +1078,11 @@
       const ROULETTE_CLIPS_40 = (rouletteApi && Array.isArray(rouletteApi.ROULETTE_CLIPS_40)) ? rouletteApi.ROULETTE_CLIPS_40 : [];
 
       const CENTER_CLIP_CONFIGS = [
-        { src: `${ROULETTE_CLIPS_DIR}/clip.01.mp4`, number: 16, showAt: 16, hideAt: 19 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip.2.mp4`, number: 3, showAt: 16, hideAt: 19 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip03.mp4`, number: 31, showAt: 17, hideAt: 20 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip04.mp4`, number: 17, showAt: 16, hideAt: 20 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip05.mp4`, number: 2, showAt: 16, hideAt: 19 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip06.mp4`, number: 27, showAt: 16, hideAt: 20 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip07.mp4`, number: 20, showAt: 15, hideAt: 19 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip08.mp4`, number: 31, showAt: 17, hideAt: 21 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip09.mp4`, number: 28, showAt: 16, hideAt: 20 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip10.mp4`, number: 17, showAt: 14, hideAt: 17 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip11.mp4`, number: 3, showAt: 15, hideAt: 18 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip12.mp4`, number: 0, showAt: 16, hideAt: 19 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip13.mp4`, number: 18, showAt: 15, hideAt: 18 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip14.mp4`, number: 25, showAt: 15, hideAt: 19 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip15.mp4`, number: 13, showAt: 19, hideAt: 23 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip16.mp4`, number: 10, showAt: 15, hideAt: 18 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip17.mp4`, number: 17, showAt: 16, hideAt: 19 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip18.mp4`, number: 2, showAt: 15, hideAt: 19 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip19.mp4`, number: 12, showAt: 15, hideAt: 18 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip20.mp4`, number: 15, showAt: 18, hideAt: 21 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip21.mp4`, number: 1, showAt: 14, hideAt: 18 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip22.mp4`, number: 23, showAt: 16, hideAt: 19 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip23.mp4`, number: 25, showAt: 16, hideAt: 19 }
+        { src: `${ROULETTE_CLIPS_DIR}/clip.01.mp4`, number: 16, showAt: 13, hideAt: 15.5 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip.2.mp4`, number: 3, showAt: 13, hideAt: 15.5 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip03.mp4`, number: 31, showAt: 13, hideAt: 15.5 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip04.mp4`, number: 17, showAt: 13, hideAt: 15.5 },
+        { src: `${ROULETTE_CLIPS_DIR}/clip05.mp4`, number: 2, showAt: 13, hideAt: 15.5 }
       ];
 
       const LOCK_SVG_HTML = '<svg class="lock-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4V7z"/></svg>';
@@ -1152,8 +1142,6 @@
 
       let roundCounter = 1;
       let phase = "BETTING";
-      let bettingStartMs = Date.now();
-      let spinStartMs = 0;
       let lastDisplayedCount = -1;
       let prevTens = "";
       let prevOnes = "";
@@ -1169,8 +1157,62 @@
       let centerCandidates = [];
       let centerCandidateIdx = 0;
 
+      function getSyncedNowMs() {
+        return Date.now() + serverClockOffsetMs;
+      }
+
+      async function syncServerClockOffset() {
+        const endpoints = [
+          `${WALLET_API_BASE}/api/time`,
+          `${WALLET_API_BASE}/api/health`,
+          window.location.href
+        ];
+        for (const url of endpoints) {
+          try {
+            const t0 = Date.now();
+            const res = await fetch(url, { method: "HEAD", cache: "no-store" });
+            const t1 = Date.now();
+            const dateHeader = res.headers.get("date");
+            if (dateHeader) {
+              const serverMs = Date.parse(dateHeader);
+              if (Number.isFinite(serverMs)) {
+                const midClientMs = (t0 + t1) / 2;
+                serverClockOffsetMs = serverMs - midClientMs;
+                return;
+              }
+            }
+          } catch (_) {}
+        }
+      }
+
+      function computeGlobalRoundState(nowMs = getSyncedNowMs()) {
+        const sinceEpoch = Math.max(0, nowMs - SYNC_EPOCH_MS);
+        const roundIndex = Math.floor(sinceEpoch / CYCLE_MS) + 1;
+        const posInCycle = sinceEpoch % CYCLE_MS;
+        if (posInCycle < BET_COUNTDOWN_MS) {
+          return {
+            roundIndex,
+            phase: "BETTING",
+            elapsedMs: posInCycle,
+            remainingMs: BET_COUNTDOWN_MS - posInCycle
+          };
+        }
+        return {
+          roundIndex,
+          phase: "SPINNING",
+          elapsedMs: posInCycle - BET_COUNTDOWN_MS,
+          remainingMs: CYCLE_MS - posInCycle
+        };
+      }
+
+      function withVersion(url) {
+        if (!url) return "";
+        const sep = url.includes("?") ? "&" : "?";
+        return `${url}${sep}v=${ASSET_VER}`;
+      }
+
       function getRoundIdString(num = roundCounter) {
-        return String(Math.max(1, Math.trunc(Number(num) || 1)));
+        return `CR-${Math.max(1, Math.trunc(Number(num) || 1))}`;
       }
 
       function pullWalletSnapshot() {
@@ -1183,7 +1225,7 @@
         if (typeof e === "number" && Number.isFinite(e)) exposure = e;
       }
 
-      function getLocalDateIsoStr(ms = Date.now()) {
+      function getLocalDateIsoStr(ms = getSyncedNowMs()) {
         const parts = new Intl.DateTimeFormat("en-CA", {
           timeZone: "Asia/Kolkata",
           year: "numeric",
@@ -1301,27 +1343,15 @@
                 ? data.data
                 : [];
             if (rows.length > 0) {
-              let maxNumericRound = roundCounter;
               const parsedNums = rows
                 .map((r) => {
                   const rid = String(r.roundId || r.round_id || "").trim();
-                  if (rid) {
-                    recordedRoundIds.add(rid);
-                    const numRid = Number(rid);
-                    if (Number.isInteger(numRid) && numRid >= maxNumericRound) {
-                      maxNumericRound = numRid + 1;
-                    }
-                  }
+                  if (rid) recordedRoundIds.add(rid);
                   const val = r.winnerNumber !== undefined ? Number(r.winnerNumber) : Number(r.winner);
                   return Number.isFinite(val) ? Math.trunc(val) : NaN;
                 })
                 .filter((n) => Number.isInteger(n) && n >= 0 && n <= 36)
                 .slice(0, 14);
-
-              if (phase === "BETTING" && maxNumericRound > roundCounter) {
-                roundCounter = maxNumericRound;
-                updateUI();
-              }
 
               if (parsedNums.length > 0) {
                 historyList = parsedNums;
@@ -1354,23 +1384,14 @@
           winnerNumber: winInt,
           game: gameName,
           date: today,
-          timestamp: Date.now()
+          timestamp: getSyncedNowMs()
         };
 
         fetch(`${WALLET_API_BASE}/api/results/record`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
-        })
-          .then((res) => res.json())
-          .then((data) => {
-            if (!data || !data.success) {
-              console.warn("[RESULT_HISTORY] Record response not ok:", data);
-            }
-          })
-          .catch((err) => {
-            console.error("[RESULT_HISTORY] Failed to save round result:", err);
-          });
+        }).catch(() => {});
       }
 
       function safePlay(videoEl) {
@@ -1385,7 +1406,7 @@
 
       function resolveClip(item, dir) {
         if (!item) return "";
-        const s = String(item).trim();
+        const s = typeof item === "string" ? item.trim() : String(item.file || "").trim();
         if (!s) return "";
         return (s.startsWith(".") || s.startsWith("/") || s.startsWith("http")) ? s : `${dir}/${s}`;
       }
@@ -1401,7 +1422,7 @@
           list.push(resolveClip(BOTTOM_CLIPS[Math.abs(rNum) % BOTTOM_CLIPS.length], BOTTOM_CLIPS_DIR));
           list.push(resolveClip(BOTTOM_CLIPS[0], BOTTOM_CLIPS_DIR));
         }
-        list.push(`${BOTTOM_CLIPS_DIR}/screen0001.mp4`, `${BOTTOM_CLIPS_DIR}/clip.01.mp4`, `${BOTTOM_CLIPS_DIR}/clip1.mp4`, `${BOTTOM_CLIPS_DIR}/1.mp4`, `${BOTTOM_CLIPS_DIR}/0.mp4`);
+        list.push(`${BOTTOM_CLIPS_DIR}/screen0001.mp4`);
         return uniqueList(list);
       }
 
@@ -1416,22 +1437,6 @@
           const extraNum = extraSrc.includes("clip.2.mp4") ? 3 : 16;
           list.push({ src: extraSrc, number: extraNum, showAt: POPUP_SHOW_AT_SEC, hideAt: POPUP_HIDE_AT_SEC });
         }
-        if (rouletteApi && typeof rouletteApi.getRouletteClipSrc === "function") {
-          list.push({
-            src: rouletteApi.getRouletteClipSrc(primary.number, rNum),
-            number: primary.number,
-            showAt: primary.showAt ?? POPUP_SHOW_AT_SEC,
-            hideAt: primary.hideAt ?? POPUP_HIDE_AT_SEC
-          });
-        }
-        if (rouletteApi && rouletteApi.ROULETTE_FALLBACK_CLIP) {
-          list.push({
-            src: rouletteApi.ROULETTE_FALLBACK_CLIP,
-            number: primary.number,
-            showAt: primary.showAt ?? POPUP_SHOW_AT_SEC,
-            hideAt: primary.hideAt ?? POPUP_HIDE_AT_SEC
-          });
-        }
 
         const seen = new Set();
         return list.filter((item) => {
@@ -1441,34 +1446,44 @@
         });
       }
 
-      function startBottomVideo(rNum) {
+      function syncBottomVideo(rNum, elapsedMs) {
         if (!rouletteLiveVideo) return;
         bottomCandidates = getBottomCandidates(rNum);
         bottomCandidateIdx = 0;
-        const url = encodeURI(bottomCandidates[0] || `${BOTTOM_CLIPS_DIR}/screen0001.mp4`);
+        const url = withVersion(encodeURI(bottomCandidates[0] || `${BOTTOM_CLIPS_DIR}/screen0001.mp4`));
         rouletteLiveVideo.loop = true;
         rouletteLiveVideo.muted = true;
+        rouletteLiveVideo.playbackRate = BOTTOM_VIDEO_DURATION_SEC / BET_COUNTDOWN_SECONDS; // 15 / 16
+
         if (rouletteLiveVideo.getAttribute("src") !== url) {
           rouletteLiveVideo.src = url;
           rouletteLiveVideo.load();
         }
+
+        const targetTime = ((elapsedMs / 1000) * rouletteLiveVideo.playbackRate) % BOTTOM_VIDEO_DURATION_SEC;
+        if (rouletteLiveVideo.readyState >= 1 && Math.abs(rouletteLiveVideo.currentTime - targetTime) > 0.35) {
+          try { rouletteLiveVideo.currentTime = targetTime; } catch (_) {}
+        }
         safePlay(rouletteLiveVideo);
       }
 
-      function applyCenterCandidateAtIndex(idx) {
+      function applyCenterCandidateAtIndex(idx, elapsedMs = 0) {
         const cfg = centerCandidates[idx] || CENTER_CLIP_CONFIGS[0];
         activeClipConfig = cfg;
         activeSpinWinningNumber = cfg.number;
-        const url = encodeURI(cfg.src);
-        centerSpinVideo.currentTime = 0;
+        const url = withVersion(encodeURI(cfg.src));
         if (centerSpinVideo.getAttribute("src") !== url) {
           centerSpinVideo.src = url;
           centerSpinVideo.load();
         }
+        const targetTime = Math.max(0, elapsedMs / 1000);
+        if (centerSpinVideo.readyState >= 1 && Math.abs(centerSpinVideo.currentTime - targetTime) > 0.35) {
+          try { centerSpinVideo.currentTime = targetTime; } catch (_) {}
+        }
         safePlay(centerSpinVideo);
       }
 
-      function startCenterVideoUntilEnd(rNum) {
+      function syncCenterVideo(rNum, elapsedMs) {
         if (!centerSpinVideo) return;
         if (centerVideoStatus) {
           centerVideoStatus.textContent = "";
@@ -1478,7 +1493,7 @@
         centerCandidateIdx = 0;
         centerSpinVideo.loop = false;
         centerSpinVideo.muted = true;
-        applyCenterCandidateAtIndex(0);
+        applyCenterCandidateAtIndex(0, elapsedMs);
       }
 
       function betCoversNumber(betKey, num) {
@@ -1532,7 +1547,7 @@
       }
 
       function renderCountdown(sec) {
-        const clamped = Math.max(0, Math.min(20, Number(sec) || 0));
+        const clamped = Math.max(0, Math.min(BET_COUNTDOWN_SECONDS, Number(sec) || 0));
         const str = String(clamped).padStart(2, "0");
         const t = str[0];
         const o = str[1];
@@ -1652,10 +1667,9 @@
         saveRoundResultToHistory(roundIdValue, winNum, GAME_NAME);
       }
 
-      function startBettingCountdown(nextRoundNum = roundCounter) {
+      function enterBettingPhase(nextRoundNum, elapsedMs) {
         roundCounter = nextRoundNum;
         phase = "BETTING";
-        bettingStartMs = Date.now();
         lastDisplayedCount = -1;
         setOutcomeRevealActive(false, activeSpinWinningNumber, true);
 
@@ -1664,14 +1678,14 @@
         if (centerSpinVideo && !centerSpinVideo.paused) centerSpinVideo.pause();
         if (belowBoardVideoRow) belowBoardVideoRow.classList.remove("hidden-by-center");
 
-        startBottomVideo(roundCounter);
-        renderCountdown(BET_COUNTDOWN_SECONDS);
+        syncBottomVideo(roundCounter, elapsedMs);
+        renderCountdown(Math.max(0, Math.ceil((BET_COUNTDOWN_MS - elapsedMs) / 1000)));
         updateUI();
       }
 
-      function startSpinVideoPhase() {
+      function enterSpinningPhase(nextRoundNum, elapsedMs) {
+        roundCounter = nextRoundNum;
         phase = "SPINNING";
-        spinStartMs = Date.now();
         setOutcomeRevealActive(false, activeSpinWinningNumber, true);
         renderCountdown(0);
 
@@ -1690,38 +1704,38 @@
         if (centerSpinOverlay) centerSpinOverlay.classList.add("active");
 
         updateUI();
-        startCenterVideoUntilEnd(roundCounter);
-      }
-
-      function onCenterVideoComplete() {
-        if (phase !== "SPINNING") return;
-        const finishedRound = roundCounter;
-        setOutcomeRevealActive(false, activeSpinWinningNumber, true);
-        settleRoundResult(finishedRound);
-        startBettingCountdown(finishedRound + 1);
+        syncCenterVideo(roundCounter, elapsedMs);
       }
 
       function tickLoop() {
-        const now = Date.now();
-        if (phase === "BETTING") {
-          const elapsedMs = Math.max(0, now - bettingStartMs);
-          if (elapsedMs >= BET_COUNTDOWN_MS) startSpinVideoPhase();
-          else {
-            const remainingSec = Math.max(0, Math.ceil((BET_COUNTDOWN_MS - elapsedMs) / 1000));
-            if (remainingSec !== lastDisplayedCount) {
-              lastDisplayedCount = remainingSec;
-              renderCountdown(remainingSec);
-            }
+        const state = computeGlobalRoundState(getSyncedNowMs());
+
+        if (state.roundIndex !== roundCounter && phase === "SPINNING" && settledRoundForCounter !== roundCounter) {
+          settleRoundResult(roundCounter);
+        }
+
+        if (state.phase === "BETTING") {
+          if (phase !== "BETTING" || state.roundIndex !== roundCounter) {
+            enterBettingPhase(state.roundIndex, state.elapsedMs);
           }
-        } else if (phase === "SPINNING") {
-          const videoSec = (centerSpinVideo && Number.isFinite(centerSpinVideo.currentTime) && centerSpinVideo.currentTime > 0)
-            ? centerSpinVideo.currentTime
-            : Math.max(0, (now - spinStartMs) / 1000);
+          const remainingSec = Math.max(0, Math.ceil(state.remainingMs / 1000));
+          if (remainingSec !== lastDisplayedCount) {
+            lastDisplayedCount = remainingSec;
+            renderCountdown(remainingSec);
+          }
+        } else {
+          if (phase !== "SPINNING" || state.roundIndex !== roundCounter) {
+            enterSpinningPhase(state.roundIndex, state.elapsedMs);
+          }
+          const videoSec = state.elapsedMs / 1000;
           const showAtSec = Number.isFinite(activeClipConfig?.showAt) ? activeClipConfig.showAt : POPUP_SHOW_AT_SEC;
           const hideAtSec = Number.isFinite(activeClipConfig?.hideAt) ? activeClipConfig.hideAt : POPUP_HIDE_AT_SEC;
           setOutcomeRevealActive(videoSec >= showAtSec && videoSec <= hideAtSec, activeSpinWinningNumber, false);
-          if (videoSec > hideAtSec && settledRoundForCounter !== roundCounter) settleRoundResult(roundCounter);
+          if (videoSec > hideAtSec && settledRoundForCounter !== roundCounter) {
+            settleRoundResult(roundCounter);
+          }
         }
+
         requestAnimationFrame(tickLoop);
       }
 
@@ -1734,11 +1748,11 @@
           if (phase !== "BETTING") return;
           if (bottomCandidateIdx + 1 < bottomCandidates.length) {
             bottomCandidateIdx += 1;
-            rouletteLiveVideo.src = encodeURI(bottomCandidates[bottomCandidateIdx]);
+            rouletteLiveVideo.src = withVersion(encodeURI(bottomCandidates[bottomCandidateIdx]));
             rouletteLiveVideo.load();
             safePlay(rouletteLiveVideo);
           } else if (bottomVideoStatus) {
-            bottomVideoStatus.textContent = `Bottom video missing: ${bottomCandidates[0] || "./bottom-clip/screen0001.mp4"}`;
+            bottomVideoStatus.textContent = `Bottom video missing: ${bottomCandidates[0] || `${BOTTOM_CLIPS_DIR}/screen0001.mp4`}`;
             bottomVideoStatus.classList.add("visible");
           }
         });
@@ -1750,19 +1764,16 @@
           if (centerVideoStatus) { centerVideoStatus.textContent = ""; centerVideoStatus.classList.remove("visible"); }
           safePlay(centerSpinVideo);
         });
-        centerSpinVideo.addEventListener("ended", () => onCenterVideoComplete());
         centerSpinVideo.addEventListener("error", () => {
           if (phase !== "SPINNING") return;
           if (centerCandidateIdx + 1 < centerCandidates.length) {
             centerCandidateIdx += 1;
-            applyCenterCandidateAtIndex(centerCandidateIdx);
-          } else {
-            if (centerVideoStatus) {
-              const missingSrc = (centerCandidates[0] && centerCandidates[0].src) || `${ROULETTE_CLIPS_DIR}/clip.2.mp4`;
-              centerVideoStatus.textContent = `Center video missing: ${missingSrc}`;
-              centerVideoStatus.classList.add("visible");
-            }
-            setTimeout(() => { if (phase === "SPINNING") onCenterVideoComplete(); }, 3000);
+            const st = computeGlobalRoundState(getSyncedNowMs());
+            applyCenterCandidateAtIndex(centerCandidateIdx, st.elapsedMs);
+          } else if (centerVideoStatus) {
+            const missingSrc = (centerCandidates[0] && centerCandidates[0].src) || `${ROULETTE_CLIPS_DIR}/clip.2.mp4`;
+            centerVideoStatus.textContent = `Center video missing: ${missingSrc}`;
+            centerVideoStatus.classList.add("visible");
           }
         });
       }
@@ -1993,6 +2004,7 @@
         if (document.visibilityState === "visible") {
           lastDisplayedCount = -1;
           lastOutcomeRevealState = null;
+          syncServerClockOffset();
           hydrateHistoryFromBackend();
           if (phase === "BETTING") safePlay(rouletteLiveVideo);
           else if (phase === "SPINNING") safePlay(centerSpinVideo);
@@ -2005,6 +2017,7 @@
       window.addEventListener("pageshow", () => {
         lastDisplayedCount = -1;
         lastOutcomeRevealState = null;
+        syncServerClockOffset();
         hydrateHistoryFromBackend();
         if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === "function") {
           window.SoniWallet.refreshFromServer(username).then(() => updateUI());
@@ -2019,11 +2032,15 @@
       buildGrid();
       renderHistoryUi();
       hydrateHistoryFromBackend();
-      startBettingCountdown(roundCounter);
+      syncServerClockOffset().finally(() => {
+        const st = computeGlobalRoundState(getSyncedNowMs());
+        if (st.phase === "BETTING") enterBettingPhase(st.roundIndex, st.elapsedMs);
+        else enterSpinningPhase(st.roundIndex, st.elapsedMs);
+        requestAnimationFrame(tickLoop);
+      });
       if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === "function") {
         window.SoniWallet.refreshFromServer(username).then(() => updateUI());
       }
-      requestAnimationFrame(tickLoop);
     })();
   </script>
 </body>
