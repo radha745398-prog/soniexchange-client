@@ -343,6 +343,20 @@ function initFirestoreAdmin() {
 }
 
 firestoreDb = initFirestoreAdmin();
+
+// Local-first helper: write locally immediately, queue Firestore sync for batch flush
+async function saveLocalFirstResult(record) {
+    try {
+        if (historyController && typeof historyController.queueFirestoreSync === 'function') {
+            historyController.queueFirestoreSync(record);
+        }
+        return await saveLocalResult(record, null);
+    } catch (err) {
+        console.error('[LOCAL_FIRST_SAVE] Err:', err.message);
+        return record;
+    }
+}
+
 app.use('/', setupHistoryRoutes(firestoreDb));
 
 function loadLocalWallets() {
@@ -607,7 +621,7 @@ function injectDashboardWalletSync(htmlStr, username) {
 const coralModule = createCoralRouletteModule({
     rootDir: __dirname,
     loadLocalResults,
-    saveLocalResult,
+    saveLocalResult: saveLocalFirstResult,
     getTodayDateStr,
     sendGameHtmlWithWallet,
     getExposureForRound: async (roundId) => {
@@ -2001,7 +2015,7 @@ async function saveRoundWinnerAndStartNext(roundId, winnerNum, source, endedAtMs
 
     if (!autoSettledCycleIds.has(ridStr)) {
         autoSettledCycleIds.add(ridStr);
-        await saveLocalResult({
+        await saveLocalFirstResult({
             id: `Beach Roulette_${dateStr}_${ridStr}`,
             roundId: ridStr,
             winner: formatted,
@@ -2012,7 +2026,7 @@ async function saveRoundWinnerAndStartNext(roundId, winnerNum, source, endedAtMs
             source,
             createdAt: new Date(settledTs).toISOString(),
             timestamp: settledTs
-        }, firestoreDb);
+        });
     }
 
     const nextRound = cleanRound + 1;
@@ -2211,7 +2225,7 @@ async function persistServerAviatorRound(roundIdx, settledTs) {
     const resultDate = getTodayDateStr(ts);
     const docId = `Aviator_${resultDate}_${rid}`;
 
-    await saveLocalResult({
+    await saveLocalFirstResult({
         id: docId,
         roundId: rid,
         winner: `${mult.toFixed(2)}x`,
@@ -2222,7 +2236,7 @@ async function persistServerAviatorRound(roundIdx, settledTs) {
         source: 'server-24x7-aviator',
         createdAt: new Date(ts).toISOString(),
         timestamp: ts
-    }, firestoreDb);
+    });
 }
 
 function startBackgroundAviatorSettler() {
@@ -2263,8 +2277,11 @@ function startBackgroundAviatorSettler() {
     tick();
     setInterval(tick, 1000);
     setInterval(() => {
-        pruneExpiredAviatorRecords(firestoreDb, Date.now()).catch(() => {});
-    }, 10 * 60 * 1000);
+        const pruneDb = (historyController && typeof historyController.getFirestoreDbForPrune === 'function')
+            ? historyController.getFirestoreDbForPrune()
+            : null;
+        pruneExpiredAviatorRecords(pruneDb, Date.now()).catch(() => {});
+    }, 6 * 60 * 60 * 1000);
 }
 
 const PORT = process.env.PORT || 3000;
@@ -2273,9 +2290,16 @@ app.listen(PORT, '0.0.0.0', () => {
     if (firestoreDb && historyController && typeof historyController.setFirestoreDb === 'function') {
         historyController.setFirestoreDb(firestoreDb);
     }
-    setTimeout(() => {
+    setTimeout(async () => {
+        if (historyController && typeof historyController.restoreLocalResultsFromFirestoreOnce === 'function') {
+            await historyController.restoreLocalResultsFromFirestoreOnce(firestoreDb).catch(() => {});
+        }
+        rouletteLiveState = loadRouletteState();
         startBackgroundRouletteSettler();
         startBackgroundAviatorSettler();
         coralModule.startSettler();
+        if (historyController && typeof historyController.startBatchSyncScheduler === 'function') {
+            historyController.startBatchSyncScheduler(firestoreDb);
+        }
     }, 2000);
 });
