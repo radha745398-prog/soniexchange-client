@@ -1056,13 +1056,12 @@
       const EXP_BLOCK_MSG = (window.SoniWallet && window.SoniWallet.EXP_BLOCK_MSG)
         || "Aapke Exp laga hua hai, jab tak settle na ho jaaye tab tak nayi bet nahi lag sakti.";
 
-      // Global clock sync for Coral Roulette (all devices derive same round & phase)
       const SYNC_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0);
       const BET_COUNTDOWN_SECONDS = 16;
       const BET_COUNTDOWN_MS = BET_COUNTDOWN_SECONDS * 1000;
-      const SPIN_PHASE_MS = 16000; // matches 15s-16s clip window; adjust if your center clips differ
+      const SPIN_PHASE_MS = 16000;
       const CYCLE_MS = BET_COUNTDOWN_MS + SPIN_PHASE_MS;
-      const BOTTOM_VIDEO_DURATION_SEC = 15; // screen0001.mp4 exact length
+      const BOTTOM_VIDEO_DURATION_SEC = 15;
 
       const POPUP_SHOW_AT_SEC = 13;
       const POPUP_HIDE_AT_SEC = 15.5;
@@ -1082,7 +1081,7 @@
         { src: `${ROULETTE_CLIPS_DIR}/clip.02.mp4`, number: 28, showAt: 9, hideAt: 12 },
         { src: `${ROULETTE_CLIPS_DIR}/clip.03.mp4`, number: 35, showAt: 10, hideAt: 14 },
         { src: `${ROULETTE_CLIPS_DIR}/clip.04.mp4`, number: 23, showAt: 7, hideAt: 10 },
-        { src: `${ROULETTE_CLIPS_DIR}/clip.05.mp4`, number: 14, showAt: 8, hideAt: 11 }
+        { src: `${ROULETTE_CLIPS_DIR}/clip.05.mp4`, number: 14, showAt: 8, hideAt: 11 },
         { src: `${ROULETTE_CLIPS_DIR}/clip.06.mp4`, number: 36, showAt: 7, hideAt: 11 }
       ];
 
@@ -1148,7 +1147,7 @@
       let prevOnes = "";
       let settledRoundForCounter = -1;
       let activeClipConfig = CENTER_CLIP_CONFIGS[0];
-      let activeSpinWinningNumber = 16;
+      let activeSpinWinningNumber = 29;
       let lastOutcomeRevealState = null;
       let lastOutcomeRevealNumber = null;
       let toastTimerId = null;
@@ -1428,19 +1427,14 @@
       }
 
       function getCenterCandidateConfigs(rNum) {
-        const idx = Math.abs(rNum) % CENTER_CLIP_CONFIGS.length;
-        const primary = CENTER_CLIP_CONFIGS[idx];
-        const secondary = CENTER_CLIP_CONFIGS[(idx + 1) % CENTER_CLIP_CONFIGS.length];
-        const list = [primary, secondary];
-
-        if (ROULETTE_CLIPS_40.length > 0) {
-          const extraSrc = resolveClip(ROULETTE_CLIPS_40[Math.abs(rNum) % ROULETTE_CLIPS_40.length], ROULETTE_CLIPS_DIR);
-          const extraNum = extraSrc.includes("clip.2.mp4") ? 3 : 16;
-          list.push({ src: extraSrc, number: extraNum, showAt: POPUP_SHOW_AT_SEC, hideAt: POPUP_HIDE_AT_SEC });
+        const pool = CENTER_CLIP_CONFIGS;
+        const idx = Math.abs(Number(rNum) || 0) % pool.length;
+        const ordered = [];
+        for (let i = 0; i < pool.length; i++) {
+          ordered.push(pool[(idx + i) % pool.length]);
         }
-
         const seen = new Set();
-        return list.filter((item) => {
+        return ordered.filter((item) => {
           if (!item || !item.src || seen.has(item.src)) return false;
           seen.add(item.src);
           return true;
@@ -1454,7 +1448,7 @@
         const url = withVersion(encodeURI(bottomCandidates[0] || `${BOTTOM_CLIPS_DIR}/screen0001.mp4`));
         rouletteLiveVideo.loop = true;
         rouletteLiveVideo.muted = true;
-        rouletteLiveVideo.playbackRate = BOTTOM_VIDEO_DURATION_SEC / BET_COUNTDOWN_SECONDS; // 15 / 16
+        rouletteLiveVideo.playbackRate = BOTTOM_VIDEO_DURATION_SEC / BET_COUNTDOWN_SECONDS;
 
         if (rouletteLiveVideo.getAttribute("src") !== url) {
           rouletteLiveVideo.src = url;
@@ -1772,7 +1766,7 @@
             const st = computeGlobalRoundState(getSyncedNowMs());
             applyCenterCandidateAtIndex(centerCandidateIdx, st.elapsedMs);
           } else if (centerVideoStatus) {
-            const missingSrc = (centerCandidates[0] && centerCandidates[0].src) || `${ROULETTE_CLIPS_DIR}/clip.2.mp4`;
+            const missingSrc = (centerCandidates[0] && centerCandidates[0].src) || `${ROULETTE_CLIPS_DIR}/clip.01.mp4`;
             centerVideoStatus.textContent = `Center video missing: ${missingSrc}`;
             centerVideoStatus.classList.add("visible");
           }
