@@ -1945,6 +1945,7 @@ function getClipForRound(roundId) {
 function seedRouletteHistory() {
     try {
         const list = loadLocalResults();
+        if (!Array.isArray(list)) return;
         list.forEach((item) => {
             const g = String(item?.game || 'Beach Roulette').toLowerCase();
             if (g !== 'aviator' && g !== 'coral roulette' && item?.roundId !== undefined) {
@@ -1997,7 +1998,9 @@ function saveRouletteState(state) {
     try {
         if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
         fs.writeFileSync(ROULETTE_LIVE_STATE_FILE, JSON.stringify(state, null, 2), 'utf8');
-    } catch (_) {}
+    } catch (err) {
+        console.error('[ROULETTE_STATE_SAVE] Err:', err.message);
+    }
 }
 
 let rouletteLiveState = loadRouletteState();
@@ -2206,6 +2209,7 @@ let isAviatorTickRunning = false;
 function seedAlreadyRecordedAviatorRounds() {
     try {
         const parsed = loadLocalResults();
+        if (!Array.isArray(parsed)) return;
         parsed.forEach((item) => {
             if (String(item?.game || '').toLowerCase() === 'aviator' && item.roundId !== undefined) {
                 settledAviatorRoundIds.add(String(item.roundId).trim());
@@ -2291,9 +2295,11 @@ app.listen(PORT, '0.0.0.0', () => {
         historyController.setFirestoreDb(firestoreDb);
     }
     setTimeout(async () => {
-        if (historyController && typeof historyController.restoreLocalResultsFromFirestoreOnce === 'function') {
-            await historyController.restoreLocalResultsFromFirestoreOnce(firestoreDb).catch(() => {});
-        }
+        try {
+            if (historyController && typeof historyController.restoreLocalResultsFromFirestoreOnce === 'function') {
+                await historyController.restoreLocalResultsFromFirestoreOnce(firestoreDb).catch(() => {});
+            }
+        } catch (_) {}
         rouletteLiveState = loadRouletteState();
         startBackgroundRouletteSettler();
         startBackgroundAviatorSettler();
