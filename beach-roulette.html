@@ -1157,6 +1157,7 @@
       let lastBets = {};
       let historyList = [];
       let recordedRoundIds = new Set();
+      let activeHistoryDate = "";
 
       let roundCounter = 1;
       let phase = "BETTING"; // "BETTING" | "SPINNING"
@@ -1181,6 +1182,7 @@
       let lastServerRoundSynced = 0;
       let lastVideoStartedRound = 0;
       let isSyncingRoulette = false;
+      let isBetMutating = false;
 
       function syncedNowMs() {
         return Date.now() + serverClockOffsetMs;
@@ -1212,6 +1214,14 @@
           if (p.type !== "literal") map[p.type] = p.value;
         }
         return `${map.year}-${map.month}-${map.day}`;
+      }
+
+      function ensureDateBucket(dateStr) {
+        if (activeHistoryDate && activeHistoryDate !== dateStr) {
+          recordedRoundIds.clear();
+          historyList = [];
+        }
+        activeHistoryDate = dateStr;
       }
 
       function getLocalHistoryStorageKey(dateStr = getLocalDateIsoStr()) {
@@ -1298,6 +1308,8 @@
 
       async function hydrateHistoryFromBackend() {
         const today = getLocalDateIsoStr();
+        ensureDateBucket(today);
+
         const cached = loadHistoryFromLocalCache(today);
         if (cached.length > 0 && historyList.length === 0) {
           historyList = cached.slice(0, 14);
@@ -1320,27 +1332,15 @@
                 ? data.data
                 : [];
             if (rows.length > 0) {
-              let maxNumericRound = roundCounter;
               const parsedNums = rows
                 .map((r) => {
                   const rid = String(r.roundId || r.round_id || "").trim();
-                  if (rid) {
-                    recordedRoundIds.add(rid);
-                    const numRid = Number(rid);
-                    if (Number.isInteger(numRid) && numRid >= maxNumericRound) {
-                      maxNumericRound = numRid + 1;
-                    }
-                  }
+                  if (rid) recordedRoundIds.add(rid);
                   const val = r.winnerNumber !== undefined ? Number(r.winnerNumber) : Number(r.winner);
                   return Number.isFinite(val) ? Math.trunc(val) : NaN;
                 })
                 .filter((n) => Number.isInteger(n) && n >= 0 && n <= 36)
                 .slice(0, 14);
-
-              if (phase === "BETTING" && maxNumericRound > roundCounter) {
-                roundCounter = maxNumericRound;
-                updateUI();
-              }
 
               if (parsedNums.length > 0) {
                 historyList = parsedNums;
@@ -1359,6 +1359,8 @@
         if (!rid || !Number.isFinite(winInt)) return;
 
         const today = getLocalDateIsoStr();
+        ensureDateBucket(today);
+
         if (!recordedRoundIds.has(rid)) {
           recordedRoundIds.add(rid);
           historyList.unshift(winInt);
@@ -1590,10 +1592,13 @@
         const hasCurrentBets = totalStake() > 0;
         const hasRepeatBets = Object.keys(lastBets).length > 0;
         if (clearBtn) {
-          clearBtn.classList.toggle("disabled-ctrl", !hasCurrentBets);
+          clearBtn.classList.toggle("disabled-ctrl", !hasCurrentBets || isBetMutating);
         }
         if (rebetBtn) {
-          rebetBtn.classList.toggle("disabled-ctrl", hasCurrentBets || !hasRepeatBets);
+          rebetBtn.classList.toggle("disabled-ctrl", hasCurrentBets || !hasRepeatBets || isBetMutating);
+        }
+        if (undoBtn) {
+          undoBtn.classList.toggle("disabled-ctrl", betStack.length === 0 || isBetMutating);
         }
       }
 
@@ -1660,10 +1665,10 @@
             releaseAll: true,
             meta: { game: "beach-roulette", roundId: roundIdValue, winNum }
           });
+        }
 
-          if (typeof window.SoniWallet.refreshFromServer === "function") {
-            await window.SoniWallet.refreshFromServer(username);
-          }
+        if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === "function") {
+          await window.SoniWallet.refreshFromServer(username);
         }
 
         updateUI();
@@ -1715,15 +1720,7 @@
         const srvClip = srvState.clipConfig || CENTER_CLIP_CONFIGS[srvRound % CENTER_CLIP_CONFIGS.length];
 
         if (srvState.lastWinner && Number.isFinite(Number(srvState.lastWinner.winnerNumber))) {
-          const winInt = Math.trunc(Number(srvState.lastWinner.winnerNumber));
-          const winRid = String(srvState.lastWinner.roundId || "");
-          if (winRid && !recordedRoundIds.has(winRid)) {
-            recordedRoundIds.add(winRid);
-            historyList.unshift(winInt);
-            if (historyList.length > 14) historyList.pop();
-            saveHistoryToLocalCache(historyList, getLocalDateIsoStr());
-            renderHistoryUi();
-          }
+          saveRoundResultToHistory(srvState.lastWinner.roundId, srvState.lastWinner.winnerNumber);
         }
 
         if (srvPhase === "BETTING") {
@@ -1824,15 +1821,14 @@
         }
       }
 
-      function onCenterVideoComplete() {
+      async function onCenterVideoComplete() {
         if (phase !== "SPINNING") return;
         const finishedRound = roundCounter;
         const winNum = activeSpinWinningNumber;
         setOutcomeRevealActive(false, winNum, true);
-        settleRoundResult(finishedRound);
-        notifyServerRoundComplete(finishedRound, winNum).then(() => {
-          hydrateHistoryFromBackend();
-        });
+        await settleRoundResult(finishedRound);
+        await notifyServerRoundComplete(finishedRound, winNum);
+        await hydrateHistoryFromBackend();
       }
 
       function tickLoop() {
@@ -1930,7 +1926,7 @@
       }
 
       async function placeBet(key) {
-        if (phase !== "BETTING") return;
+        if (phase !== "BETTING" || isBetMutating) return;
         const currentAmt = Number(activeBets[key]?.amount ?? activeBets[key] ?? 0) || 0;
         const nextAmt = currentAmt + selectedChip;
 
@@ -1946,85 +1942,110 @@
           return;
         }
 
-        activeBets[key] = { amount: nextAmt, side: betSide };
-        betStack.push({ key, amt: selectedChip, side: betSide });
-        exposure = Number((Number(exposure || 0) + selectedChip).toFixed(2));
-        updateUI();
+        isBetMutating = true;
+        syncControlStates();
 
-        if (!window.SoniWallet || typeof window.SoniWallet.bet !== "function") {
-          return;
-        }
-
-        window.SoniWallet.bet(selectedChip, {
-          game: "beach-roulette",
-          roundId: getRoundIdString(roundCounter),
-          betKey: key,
-          side: betSide
-        }).then((res) => {
-          if (!res || !res.ok) {
-            const curAfter = Number(activeBets[key]?.amount ?? 0) || 0;
-            const rolledAmt = Math.max(0, curAfter - selectedChip);
-            if (rolledAmt <= 0) delete activeBets[key];
-            else activeBets[key] = { amount: rolledAmt, side: betSide };
-            exposure = Math.max(0, Number((Number(exposure || 0) - selectedChip).toFixed(2)));
-            updateUI();
-            showToast(res?.message || EXP_BLOCK_MSG);
-          } else {
-            updateUI();
+        try {
+          if (window.SoniWallet && typeof window.SoniWallet.bet === "function") {
+            const res = await window.SoniWallet.bet(selectedChip, {
+              game: "beach-roulette",
+              roundId: getRoundIdString(roundCounter),
+              betKey: key,
+              side: betSide
+            });
+            if (!res || !res.ok) {
+              showToast(res?.message || EXP_BLOCK_MSG);
+              if (typeof window.SoniWallet.refreshFromServer === "function") {
+                await window.SoniWallet.refreshFromServer(username);
+              }
+              return;
+            }
           }
-        }).catch(() => {});
+
+          activeBets[key] = { amount: nextAmt, side: betSide };
+          betStack.push({ key, amt: selectedChip, side: betSide });
+          updateUI();
+        } catch (_) {
+          showToast(EXP_BLOCK_MSG);
+        } finally {
+          isBetMutating = false;
+          updateUI();
+        }
       }
 
       async function undoBet() {
-        if (phase !== "BETTING") return;
-        const last = betStack.pop();
+        if (phase !== "BETTING" || isBetMutating) return;
+        const last = betStack[betStack.length - 1];
         if (!last) return;
+
         const entry = activeBets[last.key];
         const cur = entry ? (Number(entry.amount ?? entry) || 0) : 0;
         const side = entry?.side || last.side || betSide;
         const take = Math.min(cur, last.amt);
-        if (take <= 0) return;
+        if (take <= 0) {
+          betStack.pop();
+          updateUI();
+          return;
+        }
 
-        if (cur - take <= 0) delete activeBets[last.key];
-        else activeBets[last.key] = { amount: cur - take, side };
+        isBetMutating = true;
+        syncControlStates();
 
-        exposure = Math.max(0, Number((Number(exposure || 0) - take).toFixed(2)));
-        updateUI();
-
-        if (window.SoniWallet && typeof window.SoniWallet.settle === "function") {
-          window.SoniWallet.settle({
-            payout: 0,
-            lossAmount: 0,
-            stakeReleased: take,
-            releaseAll: false,
-            meta: { game: "beach-roulette", roundId: getRoundIdString(roundCounter), action: "undo" }
-          }).then(() => updateUI()).catch(() => {});
+        try {
+          if (window.SoniWallet && typeof window.SoniWallet.settle === "function") {
+            await window.SoniWallet.settle({
+              result: "CLEAR_EXPOSURE",
+              payout: 0,
+              lossAmount: 0,
+              stakeReleased: take,
+              releaseAll: false,
+              meta: { game: "beach-roulette", roundId: getRoundIdString(roundCounter), action: "undo" }
+            });
+            if (typeof window.SoniWallet.refreshFromServer === "function") {
+              await window.SoniWallet.refreshFromServer(username);
+            }
+          }
+          betStack.pop();
+          if (cur - take <= 0) delete activeBets[last.key];
+          else activeBets[last.key] = { amount: cur - take, side };
+        } finally {
+          isBetMutating = false;
+          updateUI();
         }
       }
 
       async function clearBets() {
-        if (phase !== "BETTING") return;
+        if (phase !== "BETTING" || isBetMutating) return;
         const stake = totalStake();
         if (stake <= 0) return;
 
-        activeBets = {};
-        betStack = [];
-        exposure = Math.max(0, Number((Number(exposure || 0) - stake).toFixed(2)));
-        updateUI();
+        isBetMutating = true;
+        syncControlStates();
 
-        if (window.SoniWallet && typeof window.SoniWallet.settle === "function") {
-          window.SoniWallet.settle({
-            payout: 0,
-            lossAmount: 0,
-            stakeReleased: stake,
-            releaseAll: true,
-            meta: { game: "beach-roulette", roundId: getRoundIdString(roundCounter), action: "clear" }
-          }).then(() => updateUI()).catch(() => {});
+        try {
+          if (window.SoniWallet && typeof window.SoniWallet.settle === "function") {
+            await window.SoniWallet.settle({
+              result: "CLEAR_EXPOSURE",
+              payout: 0,
+              lossAmount: 0,
+              stakeReleased: stake,
+              releaseAll: true,
+              meta: { game: "beach-roulette", roundId: getRoundIdString(roundCounter), action: "clear" }
+            });
+            if (typeof window.SoniWallet.refreshFromServer === "function") {
+              await window.SoniWallet.refreshFromServer(username);
+            }
+          }
+          activeBets = {};
+          betStack = [];
+        } finally {
+          isBetMutating = false;
+          updateUI();
         }
       }
 
       async function rebet() {
-        if (phase !== "BETTING") return;
+        if (phase !== "BETTING" || isBetMutating) return;
         if (totalStake() > 0) return;
         const keys = Object.keys(lastBets);
         if (!keys.length) return;
@@ -2039,30 +2060,41 @@
           showToast(EXP_BLOCK_MSG);
           return;
         }
-        for (const k of keys) {
-          const item = lastBets[k];
-          const amt = Number(item?.amount ?? item) || 0;
-          const side = item?.side || betSide;
-          if (amt <= 0) continue;
-          activeBets[k] = { amount: amt, side };
-          betStack.push({ key: k, amt, side });
-          exposure = Number((Number(exposure || 0) + amt).toFixed(2));
-        }
-        updateUI();
 
-        if (window.SoniWallet && typeof window.SoniWallet.bet === "function") {
+        isBetMutating = true;
+        syncControlStates();
+
+        try {
+          const placedSnapshot = {};
+          const placedStack = [];
+
           for (const k of keys) {
             const item = lastBets[k];
             const amt = Number(item?.amount ?? item) || 0;
             const side = item?.side || betSide;
             if (amt <= 0) continue;
-            window.SoniWallet.bet(amt, {
-              game: "beach-roulette",
-              roundId: getRoundIdString(roundCounter),
-              betKey: k,
-              side
-            }).then(() => updateUI()).catch(() => {});
+
+            if (window.SoniWallet && typeof window.SoniWallet.bet === "function") {
+              const res = await window.SoniWallet.bet(amt, {
+                game: "beach-roulette",
+                roundId: getRoundIdString(roundCounter),
+                betKey: k,
+                side
+              });
+              if (!res || !res.ok) {
+                showToast(res?.message || EXP_BLOCK_MSG);
+                break;
+              }
+            }
+            placedSnapshot[k] = { amount: amt, side };
+            placedStack.push({ key: k, amt, side });
           }
+
+          activeBets = placedSnapshot;
+          betStack = placedStack;
+        } finally {
+          isBetMutating = false;
+          updateUI();
         }
       }
 
