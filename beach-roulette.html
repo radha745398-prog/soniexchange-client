@@ -1160,7 +1160,7 @@
       let activeHistoryDate = "";
 
       let roundCounter = 1;
-      let phase = "BETTING"; // "BETTING" | "SPINNING"
+      let phase = "BETTING";
       let bettingEndsAtServer = 0;
       let serverClockOffsetMs = 0;
       let spinStartMs = 0;
@@ -1183,6 +1183,9 @@
       let lastVideoStartedRound = 0;
       let isSyncingRoulette = false;
       let isBetMutating = false;
+      let lastServerSyncAt = 0;
+      let rescueFallbackEndsAt = Date.now() + BET_COUNTDOWN_SECONDS * 1000;
+      let rescueSpinTimer = null;
 
       function syncedNowMs() {
         return Date.now() + serverClockOffsetMs;
@@ -1711,6 +1714,7 @@
 
       function applyServerRouletteState(srvState, remainingSec = 0, serverNowMs = null) {
         if (!srvState || !Number.isFinite(Number(srvState.roundId))) return;
+        lastServerSyncAt = Date.now();
         if (Number.isFinite(Number(serverNowMs)) && Number(serverNowMs) > 0) {
           serverClockOffsetMs = Number(serverNowMs) - Date.now();
         }
@@ -1727,7 +1731,9 @@
           const roundChanged = srvRound !== roundCounter || phase !== "BETTING";
           roundCounter = srvRound;
           phase = "BETTING";
-          bettingEndsAtServer = Number(srvState.bettingEndsAt) || (syncedNowMs() + (Number(remainingSec) || 0) * 1000);
+          bettingEndsAtServer = Number(srvState.bettingEndsAt) || (syncedNowMs() + (Number(remainingSec) || BET_COUNTDOWN_SECONDS) * 1000);
+          const rem = Math.max(1, Math.min(BET_COUNTDOWN_SECONDS, Math.ceil((bettingEndsAtServer - syncedNowMs()) / 1000)));
+          rescueFallbackEndsAt = Date.now() + rem * 1000;
           lastVideoStartedRound = 0;
           setOutcomeRevealActive(false, activeSpinWinningNumber, roundChanged);
 
@@ -1741,7 +1747,6 @@
             startBottomVideo(roundCounter);
           }
 
-          const rem = Math.max(0, Math.min(BET_COUNTDOWN_SECONDS, Math.ceil((bettingEndsAtServer - syncedNowMs()) / 1000)));
           if (rem !== lastDisplayedCount) {
             lastDisplayedCount = rem;
             renderCountdown(rem);
@@ -1805,9 +1810,14 @@
       async function syncRouletteStateFromServer() {
         if (isSyncingRoulette) return;
         isSyncingRoulette = true;
+        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timerId = controller ? setTimeout(() => controller.abort(), 2500) : null;
         try {
           const t0 = Date.now();
-          const res = await fetch(`${WALLET_API_BASE}/api/roulette/state?t=${t0}`, { cache: "no-store" });
+          const res = await fetch(`${WALLET_API_BASE}/api/roulette/state?t=${t0}`, {
+            cache: "no-store",
+            signal: controller ? controller.signal : undefined
+          });
           if (!res.ok) return;
           const data = await res.json();
           if (data && data.success && data.state) {
@@ -1817,12 +1827,72 @@
           }
         } catch (_) {
         } finally {
+          if (timerId) clearTimeout(timerId);
           isSyncingRoulette = false;
         }
       }
 
+      function rescueEnsureBetting(sec = BET_COUNTDOWN_SECONDS) {
+        phase = "BETTING";
+        bettingEndsAtServer = 0;
+        rescueFallbackEndsAt = Date.now() + Math.max(1, sec) * 1000;
+        setOutcomeRevealActive(false, activeSpinWinningNumber, true);
+        if (bettingMain) bettingMain.classList.remove("board-locked");
+        if (centerSpinOverlay) centerSpinOverlay.classList.remove("active");
+        if (centerSpinVideo && !centerSpinVideo.paused) centerSpinVideo.pause();
+        if (belowBoardVideoRow) belowBoardVideoRow.classList.remove("hidden-by-center");
+        startBottomVideo(roundCounter);
+        renderCountdown(Math.max(1, sec));
+        updateUI();
+      }
+
+      function rescueStartSpin() {
+        if (phase === "SPINNING") return;
+        phase = "SPINNING";
+        bettingEndsAtServer = 0;
+        rescueFallbackEndsAt = 0;
+        renderCountdown(0);
+
+        if (totalStake() > 0) {
+          lastBets = Object.fromEntries(
+            Object.entries(activeBets).map(([k, v]) => [k, { amount: Number(v?.amount ?? v) || 0, side: v?.side || betSide }])
+          );
+          lockedRoundBets = Object.fromEntries(
+            Object.entries(activeBets).map(([k, v]) => [k, { amount: Number(v?.amount ?? v) || 0, side: v?.side || betSide }])
+          );
+        } else {
+          lockedRoundBets = {};
+        }
+        activeBets = {};
+        betStack = [];
+
+        if (rouletteLiveVideo && !rouletteLiveVideo.paused) rouletteLiveVideo.pause();
+        if (belowBoardVideoRow) belowBoardVideoRow.classList.add("hidden-by-center");
+        if (bettingMain) bettingMain.classList.add("board-locked");
+        if (centerSpinOverlay) centerSpinOverlay.classList.add("active");
+
+        centerCandidates = getCenterCandidateConfigs(roundCounter);
+        centerCandidateIdx = 0;
+        applyCenterCandidateAtIndex(0);
+        spinStartMs = Date.now();
+        updateUI();
+
+        if (rescueSpinTimer) clearTimeout(rescueSpinTimer);
+        rescueSpinTimer = setTimeout(async () => {
+          if (phase !== "SPINNING") return;
+          await onCenterVideoComplete();
+          roundCounter += 1;
+          settledRoundForCounter = -1;
+          rescueEnsureBetting(BET_COUNTDOWN_SECONDS);
+        }, 12000);
+      }
+
       async function onCenterVideoComplete() {
         if (phase !== "SPINNING") return;
+        if (rescueSpinTimer) {
+          clearTimeout(rescueSpinTimer);
+          rescueSpinTimer = null;
+        }
         const finishedRound = roundCounter;
         const winNum = activeSpinWinningNumber;
         setOutcomeRevealActive(false, winNum, true);
@@ -1832,20 +1902,45 @@
       }
 
       function tickLoop() {
-        if (phase === "BETTING" && bettingEndsAtServer > 0) {
-          const rem = Math.max(0, Math.min(BET_COUNTDOWN_SECONDS, Math.ceil((bettingEndsAtServer - syncedNowMs()) / 1000)));
-          if (rem !== lastDisplayedCount) {
-            lastDisplayedCount = rem;
-            renderCountdown(rem);
+        const now = Date.now();
+        const serverFresh = (now - lastServerSyncAt) < 4000;
+
+        if (phase === "BETTING") {
+          if (serverFresh && bettingEndsAtServer > 0) {
+            const rem = Math.max(0, Math.min(BET_COUNTDOWN_SECONDS, Math.ceil((bettingEndsAtServer - syncedNowMs()) / 1000)));
+            if (rem !== lastDisplayedCount) {
+              lastDisplayedCount = rem;
+              renderCountdown(rem);
+            }
+          } else {
+            if (!rescueFallbackEndsAt || rescueFallbackEndsAt <= now - 4000) {
+              rescueFallbackEndsAt = now + BET_COUNTDOWN_SECONDS * 1000;
+            }
+            const rem = Math.max(0, Math.ceil((rescueFallbackEndsAt - now) / 1000));
+            if (rem !== lastDisplayedCount) {
+              lastDisplayedCount = rem;
+              renderCountdown(rem);
+            }
+            if (rem <= 0) {
+              rescueStartSpin();
+            }
           }
         } else if (phase === "SPINNING") {
           const videoSec = (centerSpinVideo && Number.isFinite(centerSpinVideo.currentTime) && centerSpinVideo.currentTime > 0)
             ? centerSpinVideo.currentTime
-            : Math.max(0, (Date.now() - spinStartMs) / 1000);
+            : Math.max(0, (now - spinStartMs) / 1000);
 
           const showAtSec = Number.isFinite(activeClipConfig?.showAt) ? activeClipConfig.showAt : POPUP_SHOW_AT_SEC;
           const hideAtSec = Number.isFinite(activeClipConfig?.hideAt) ? activeClipConfig.hideAt : POPUP_HIDE_AT_SEC;
           setOutcomeRevealActive(videoSec >= showAtSec && videoSec <= hideAtSec, activeSpinWinningNumber, false);
+
+          if (!serverFresh && (now - spinStartMs) >= 24000) {
+            onCenterVideoComplete().finally(() => {
+              roundCounter += 1;
+              settledRoundForCounter = -1;
+              rescueEnsureBetting(BET_COUNTDOWN_SECONDS);
+            });
+          }
         }
         requestAnimationFrame(tickLoop);
       }
@@ -1884,7 +1979,13 @@
         });
 
         centerSpinVideo.addEventListener("ended", () => {
-          onCenterVideoComplete();
+          onCenterVideoComplete().finally(() => {
+            if ((Date.now() - lastServerSyncAt) >= 4000) {
+              roundCounter += 1;
+              settledRoundForCounter = -1;
+              rescueEnsureBetting(BET_COUNTDOWN_SECONDS);
+            }
+          });
         });
 
         centerSpinVideo.addEventListener("error", () => {
@@ -1899,7 +2000,13 @@
               centerVideoStatus.classList.add("visible");
             }
             setTimeout(() => {
-              if (phase === "SPINNING") onCenterVideoComplete();
+              if (phase === "SPINNING") {
+                onCenterVideoComplete().finally(() => {
+                  roundCounter += 1;
+                  settledRoundForCounter = -1;
+                  rescueEnsureBetting(BET_COUNTDOWN_SECONDS);
+                });
+              }
             }, 3000);
           }
         });
@@ -2249,6 +2356,7 @@
 
       buildGrid();
       renderHistoryUi();
+      rescueEnsureBetting(BET_COUNTDOWN_SECONDS);
       hydrateHistoryFromBackend();
       syncRouletteStateFromServer();
       setInterval(syncRouletteStateFromServer, 1500);
