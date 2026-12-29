@@ -97,16 +97,9 @@
     let currentUser = detectInitialUser();
     let currentBalance = readStoredBalance(currentUser);
     let currentExposure = readStoredExposure(currentUser);
-    let mutationSeq = 0;
-    let activeMutationSeq = 0;
-    let actionQueue = Promise.resolve();
+    let lastMutationAt = 0;
+    let isMutating = false;
     const listeners = new Set();
-
-    function enqueueAction(fn) {
-        const next = actionQueue.then(fn, fn);
-        actionQueue = next.catch(() => {});
-        return next;
-    }
 
     function getAvailableMargin() {
         return round2(currentBalance - currentExposure);
@@ -193,9 +186,9 @@
         if (shouldNotify) notifyListeners();
     }
 
-    function applyServerWallet(wallet, seq = 0, ignoreSeq = false) {
+    function applyServerWallet(wallet, mutationTimestamp = 0) {
         if (!wallet || typeof wallet !== 'object') return;
-        if (!ignoreSeq && seq && seq < activeMutationSeq) return;
+        if (mutationTimestamp && mutationTimestamp < lastMutationAt) return;
 
         if (wallet.balance !== undefined && wallet.balance !== null && Number.isFinite(Number(wallet.balance))) {
             currentBalance = round2(wallet.balance);
@@ -209,7 +202,8 @@
         saveLocalState(true);
     }
 
-    async function postWalletAction(routePath, payload, seq) {
+    async function postWalletAction(routePath, payload, mutationTimestamp) {
+        isMutating = true;
         try {
             const res = await fetch(`${getApiBase()}${routePath}`, {
                 method: 'POST',
@@ -219,66 +213,66 @@
             const data = await res.json().catch(() => null);
             if (!data) return null;
             if (data.success && data.wallet) {
-                applyServerWallet(data.wallet, seq, false);
+                applyServerWallet(data.wallet, mutationTimestamp);
             }
             return data;
         } catch (_) {
             return null;
+        } finally {
+            isMutating = false;
         }
     }
 
     async function refreshFromServer(targetUser) {
         const u = cleanUsername(targetUser || currentUser);
-        return enqueueAction(async () => {
-            try {
-                const res = await fetch(`${getApiBase()}/api/wallet/${encodeURIComponent(u)}?t=${Date.now()}`, {
-                    cache: 'no-store'
-                });
-                if (!res.ok) return null;
-                const data = await res.json();
-                if (data && data.success && data.wallet) {
-                    currentUser = u;
-                    applyServerWallet(data.wallet, 0, true);
-                    return data.wallet;
-                }
-            } catch (_) {}
-            return null;
-        });
+        const startedAt = Date.now();
+        try {
+            const res = await fetch(`${getApiBase()}/api/wallet/${encodeURIComponent(u)}?t=${startedAt}`, {
+                cache: 'no-store'
+            });
+            if (!res.ok) return null;
+            const data = await res.json();
+            if (data && data.success && data.wallet) {
+                currentUser = u;
+                lastMutationAt = 0;
+                applyServerWallet(data.wallet, 0);
+                return data.wallet;
+            }
+        } catch (_) {}
+        return null;
     }
 
     async function setUserAndBalance(user, balanceVal, exposureVal, options = {}) {
-        return enqueueAction(async () => {
-            const nextUser = cleanUsername(user || currentUser);
-            const userChanged = nextUser.toLowerCase() !== currentUser.toLowerCase();
-            currentUser = nextUser;
+        const nextUser = cleanUsername(user || currentUser);
+        const userChanged = nextUser.toLowerCase() !== currentUser.toLowerCase();
+        currentUser = nextUser;
 
-            if (userChanged && (balanceVal === undefined || balanceVal === null)) {
-                currentBalance = readStoredBalance(currentUser);
-                currentExposure = readStoredExposure(currentUser);
-            }
+        if (userChanged && (balanceVal === undefined || balanceVal === null)) {
+            currentBalance = readStoredBalance(currentUser);
+            currentExposure = readStoredExposure(currentUser);
+        }
 
-            if (typeof balanceVal === 'number' && Number.isFinite(balanceVal) && balanceVal >= 0) {
-                currentBalance = round2(balanceVal);
-            }
-            if (typeof exposureVal === 'number' && Number.isFinite(exposureVal) && exposureVal >= 0) {
-                currentExposure = round2(exposureVal);
-            }
+        if (typeof balanceVal === 'number' && Number.isFinite(balanceVal) && balanceVal >= 0) {
+            currentBalance = round2(balanceVal);
+        }
+        if (typeof exposureVal === 'number' && Number.isFinite(exposureVal) && exposureVal >= 0) {
+            currentExposure = round2(exposureVal);
+        }
 
-            saveLocalState(true);
+        saveLocalState(true);
 
-            if (options.syncServer !== false) {
-                const seq = ++mutationSeq;
-                activeMutationSeq = seq;
-                await postWalletAction('/api/wallet/sync', {
-                    username: currentUser,
-                    balance: currentBalance,
-                    exposure: currentExposure,
-                    force: Boolean(options.force)
-                }, seq);
-            }
+        if (options.syncServer !== false) {
+            const ts = Date.now();
+            lastMutationAt = ts;
+            await postWalletAction('/api/wallet/sync', {
+                username: currentUser,
+                balance: currentBalance,
+                exposure: currentExposure,
+                force: Boolean(options.force)
+            }, ts);
+        }
 
-            return getSnapshot();
-        });
+        return getSnapshot();
     }
 
     async function bet(amount, meta = {}) {
@@ -292,51 +286,48 @@
             };
         }
 
-        return enqueueAction(async () => {
-            const avail = getAvailableMargin();
-            if (avail < amt) {
-                return {
-                    ok: false,
-                    code: 'EXPOSURE_LIMIT_REACHED',
-                    reason: 'EXPOSURE_LIMIT_REACHED',
-                    message: EXP_BLOCK_MSG,
-                    ...getSnapshot()
-                };
+        const avail = getAvailableMargin();
+        if (avail < amt) {
+            return {
+                ok: false,
+                code: 'EXPOSURE_LIMIT_REACHED',
+                reason: 'EXPOSURE_LIMIT_REACHED',
+                message: EXP_BLOCK_MSG,
+                ...getSnapshot()
+            };
+        }
+
+        const ts = Date.now();
+        lastMutationAt = ts;
+        currentExposure = round2(currentExposure + amt);
+        saveLocalState(true);
+
+        const resp = await postWalletAction('/api/wallet/bet', {
+            username: currentUser,
+            amount: amt,
+            game: meta.game || 'GAME',
+            roundId: meta.roundId || '',
+            betKey: meta.betKey || '',
+            side: meta.side || 'BACK'
+        }, ts);
+
+        if (resp && resp.success === false) {
+            if (resp.wallet) {
+                applyServerWallet(resp.wallet, ts + 1);
+            } else {
+                currentExposure = round2(currentExposure - amt);
+                saveLocalState(true);
             }
+            return {
+                ok: false,
+                code: resp.code || 'EXPOSURE_LIMIT_REACHED',
+                reason: resp.code || 'BET_REJECTED',
+                message: resp.message || EXP_BLOCK_MSG,
+                ...getSnapshot()
+            };
+        }
 
-            const seq = ++mutationSeq;
-            activeMutationSeq = seq;
-            const prevExposure = currentExposure;
-            currentExposure = round2(currentExposure + amt);
-            saveLocalState(true);
-
-            const resp = await postWalletAction('/api/wallet/bet', {
-                username: currentUser,
-                amount: amt,
-                game: meta.game || 'GAME',
-                roundId: meta.roundId || '',
-                betKey: meta.betKey || '',
-                side: meta.side || 'BACK'
-            }, seq);
-
-            if (resp && resp.success === false) {
-                if (resp.wallet) {
-                    applyServerWallet(resp.wallet, seq, true);
-                } else {
-                    currentExposure = prevExposure;
-                    saveLocalState(true);
-                }
-                return {
-                    ok: false,
-                    code: resp.code || 'EXPOSURE_LIMIT_REACHED',
-                    reason: resp.code || 'BET_REJECTED',
-                    message: resp.message || EXP_BLOCK_MSG,
-                    ...getSnapshot()
-                };
-            }
-
-            return { ok: true, ...getSnapshot() };
-        });
+        return { ok: true, ...getSnapshot() };
     }
 
     async function settle(options = {}) {
@@ -345,37 +336,35 @@
         const stakeReleased = round2(options.stakeReleased || 0);
         const releaseAll = Boolean(options.releaseAll);
 
-        return enqueueAction(async () => {
-            const seq = ++mutationSeq;
-            activeMutationSeq = seq;
+        const ts = Date.now();
+        lastMutationAt = ts;
 
-            const effectiveRelease = releaseAll
-                ? currentExposure
-                : (stakeReleased > 0 ? Math.min(currentExposure, stakeReleased) : Math.min(currentExposure, lossAmount || payout));
+        const effectiveRelease = releaseAll
+            ? currentExposure
+            : (stakeReleased > 0 ? Math.min(currentExposure, stakeReleased) : Math.min(currentExposure, lossAmount || payout));
 
-            currentExposure = round2(currentExposure - effectiveRelease);
+        currentExposure = round2(currentExposure - effectiveRelease);
 
-            if (payout > 0) {
-                currentBalance = round2(currentBalance + payout);
-            } else if (lossAmount > 0 && effectiveRelease === 0) {
-                currentBalance = round2(currentBalance - lossAmount);
-            }
+        if (payout > 0) {
+            currentBalance = round2(currentBalance + payout);
+        } else if (lossAmount > 0) {
+            currentBalance = round2(currentBalance - lossAmount);
+        }
 
-            saveLocalState(true);
+        saveLocalState(true);
 
-            await postWalletAction('/api/wallet/settle', {
-                username: currentUser,
-                result: options.result || (payout > 0 ? 'WIN' : (lossAmount > 0 ? 'LOSS' : 'RELEASE')),
-                payout,
-                lossAmount,
-                stakeReleased: effectiveRelease,
-                releaseAll,
-                game: (options.meta && options.meta.game) || options.game || 'GAME',
-                roundId: (options.meta && options.meta.roundId) || options.roundId || ''
-            }, seq);
+        await postWalletAction('/api/wallet/settle', {
+            username: currentUser,
+            result: options.result || (payout > 0 ? 'WIN' : (lossAmount > 0 ? 'LOSS' : 'RELEASE')),
+            payout,
+            lossAmount,
+            stakeReleased: effectiveRelease,
+            releaseAll,
+            game: (options.meta && options.meta.game) || options.game || 'GAME',
+            roundId: (options.meta && options.meta.roundId) || options.roundId || ''
+        }, ts);
 
-            return { ok: true, ...getSnapshot() };
-        });
+        return { ok: true, ...getSnapshot() };
     }
 
     async function win(payoutAmount, stakeReleased = 0, meta = {}) {
