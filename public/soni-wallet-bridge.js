@@ -5,6 +5,7 @@
     const ACTIVE_USER_KEY = 'soni_active_user';
     const MAIN_WALLET_API_BASE = 'https://soniexchange-1.onrender.com';
     const EXP_BLOCK_MSG = 'Aapke Exp laga hua hai, jab tak settle na ho jaaye tab tak nayi bet nahi lag sakti.';
+    const SETTLE_GRACE_MS = 6000;
 
     function getApiBase() {
         const custom = (typeof window !== 'undefined')
@@ -98,6 +99,7 @@
     let currentBalance = readStoredBalance(currentUser);
     let currentExposure = readStoredExposure(currentUser);
     let lastMutationAt = 0;
+    let settleGraceUntil = 0;
     let isMutating = false;
     const listeners = new Set();
 
@@ -186,23 +188,35 @@
         if (shouldNotify) notifyListeners();
     }
 
-    function applyServerWallet(wallet, mutationTimestamp = 0) {
+    function applyServerWallet(wallet, mutationTimestamp = 0, options = {}) {
         if (!wallet || typeof wallet !== 'object') return;
         if (mutationTimestamp && mutationTimestamp < lastMutationAt) return;
 
+        const isRefresh = Boolean(options.isRefresh);
+        const inSettleGrace = isRefresh && Date.now() < settleGraceUntil;
+
         if (wallet.balance !== undefined && wallet.balance !== null && Number.isFinite(Number(wallet.balance))) {
-            currentBalance = round2(wallet.balance);
+            const srvBal = round2(wallet.balance);
+            if (!inSettleGrace || srvBal >= currentBalance) {
+                currentBalance = srvBal;
+            }
         } else if (wallet.points !== undefined && wallet.points !== null && Number.isFinite(Number(wallet.points))) {
-            currentBalance = round2(wallet.points);
+            const srvPts = round2(wallet.points);
+            if (!inSettleGrace || srvPts >= currentBalance) {
+                currentBalance = srvPts;
+            }
         }
 
         if (wallet.exposure !== undefined && wallet.exposure !== null && Number.isFinite(Number(wallet.exposure))) {
-            currentExposure = round2(wallet.exposure);
+            const srvExp = round2(wallet.exposure);
+            if (!inSettleGrace || srvExp === 0) {
+                currentExposure = srvExp;
+            }
         }
         saveLocalState(true);
     }
 
-    async function postWalletAction(routePath, payload, mutationTimestamp) {
+    async function postWalletAction(routePath, payload, mutationTimestamp, opts = {}) {
         isMutating = true;
         try {
             const res = await fetch(`${getApiBase()}${routePath}`, {
@@ -213,7 +227,7 @@
             const data = await res.json().catch(() => null);
             if (!data) return null;
             if (data.success && data.wallet) {
-                applyServerWallet(data.wallet, mutationTimestamp);
+                applyServerWallet(data.wallet, mutationTimestamp, opts);
             }
             return data;
         } catch (_) {
@@ -224,6 +238,7 @@
     }
 
     async function refreshFromServer(targetUser) {
+        if (isMutating) return getSnapshot();
         const u = cleanUsername(targetUser || currentUser);
         const startedAt = Date.now();
         try {
@@ -234,8 +249,7 @@
             const data = await res.json();
             if (data && data.success && data.wallet) {
                 currentUser = u;
-                lastMutationAt = 0;
-                applyServerWallet(data.wallet, 0);
+                applyServerWallet(data.wallet, 0, { isRefresh: true });
                 return data.wallet;
             }
         } catch (_) {}
@@ -257,6 +271,9 @@
         }
         if (typeof exposureVal === 'number' && Number.isFinite(exposureVal) && exposureVal >= 0) {
             currentExposure = round2(exposureVal);
+            if (currentExposure === 0) {
+                settleGraceUntil = Date.now() + SETTLE_GRACE_MS;
+            }
         }
 
         saveLocalState(true);
@@ -299,6 +316,7 @@
 
         const ts = Date.now();
         lastMutationAt = ts;
+        settleGraceUntil = 0;
         currentExposure = round2(currentExposure + amt);
         saveLocalState(true);
 
@@ -351,9 +369,14 @@
             currentBalance = round2(currentBalance - lossAmount);
         }
 
+        if (releaseAll || currentExposure === 0) {
+            currentExposure = 0;
+            settleGraceUntil = Date.now() + SETTLE_GRACE_MS;
+        }
+
         saveLocalState(true);
 
-        await postWalletAction('/api/wallet/settle', {
+        const resp = await postWalletAction('/api/wallet/settle', {
             username: currentUser,
             result: options.result || (payout > 0 ? 'WIN' : (lossAmount > 0 ? 'LOSS' : 'RELEASE')),
             payout,
@@ -362,9 +385,15 @@
             releaseAll,
             game: (options.meta && options.meta.game) || options.game || 'GAME',
             roundId: (options.meta && options.meta.roundId) || options.roundId || ''
-        }, ts);
+        }, ts, { isRefresh: releaseAll });
 
-        return { ok: true, ...getSnapshot() };
+        if (releaseAll || currentExposure === 0) {
+            currentExposure = 0;
+            settleGraceUntil = Date.now() + SETTLE_GRACE_MS;
+            saveLocalState(true);
+        }
+
+        return { ok: true, serverResponse: resp, ...getSnapshot() };
     }
 
     async function win(payoutAmount, stakeReleased = 0, meta = {}) {
