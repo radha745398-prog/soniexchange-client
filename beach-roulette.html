@@ -1069,6 +1069,20 @@
       const POPUP_SHOW_AT_SEC = 16;
       const POPUP_HIDE_AT_SEC = 19;
 
+      // Exact payout multipliers from Beach Roulette Rules & Payouts modal
+      const RULE_MULTIPLIERS = {
+        BACK: {
+          STRAIGHT: 36,
+          DOZEN_COL: 3,
+          HALF_BOARD: 2
+        },
+        LAY: {
+          STRAIGHT: 40,
+          DOZEN_COL: 4.25,
+          HALF_BOARD: 3.1
+        }
+      };
+
       const bottomApi = window.BottomClips || null;
       const rouletteApi = window.RouletteClips || null;
 
@@ -1167,6 +1181,7 @@
       let prevTens = "";
       let prevOnes = "";
       let settledRoundForCounter = -1;
+      let isSettlingRound = false;
       let activeClipConfig = CENTER_CLIP_CONFIGS[0];
       let activeSpinWinningNumber = 16;
       let lastOutcomeRevealState = null;
@@ -1184,6 +1199,10 @@
       let lastServerSyncAt = 0;
       let fallbackBettingEndsAt = Date.now() + BET_COUNTDOWN_SECONDS * 1000;
       let fallbackSpinTimer = null;
+
+      function round2(n) {
+        return Number((Number(n) || 0).toFixed(2));
+      }
 
       function syncedNowMs() {
         return Date.now() + serverClockOffsetMs;
@@ -1205,7 +1224,7 @@
 
       function forceLocalExposureZero(payoutToAdd = 0) {
         pullWalletSnapshot();
-        const nextBal = Number((Number(balance || 0) + (Number(payoutToAdd) || 0)).toFixed(2));
+        const nextBal = round2(Number(balance || 0) + Number(payoutToAdd || 0));
         balance = nextBal;
         exposure = 0;
         if (window.SoniWallet && typeof window.SoniWallet.setUserAndBalance === "function") {
@@ -1490,6 +1509,7 @@
       function betCoversNumber(betKey, num) {
         const key = String(betKey).toUpperCase();
         const n = Number(num);
+        if (!Number.isInteger(n) || n < 0 || n > 36) return false;
         if (/^\d+$/.test(key)) return Number(key) === n;
         if (n === 0) return false;
         const isRed = RED_SET.has(n);
@@ -1511,11 +1531,40 @@
 
       function getBetMultiplier(betKey, side = betSide) {
         const key = String(betKey).toUpperCase();
-        const isLay = String(side || "BACK").toUpperCase() === "LAY";
-        if (/^\d+$/.test(key)) return isLay ? 40 : 36;
-        if (["D1", "D2", "D3", "COL1", "COL2", "COL3"].includes(key)) return isLay ? 4.25 : 3;
-        if (["RED", "BLACK", "EVEN", "ODD", "LOW", "HIGH"].includes(key)) return isLay ? 3.1 : 2;
+        const sideKey = String(side || "BACK").toUpperCase() === "LAY" ? "LAY" : "BACK";
+        const table = RULE_MULTIPLIERS[sideKey];
+        if (/^\d+$/.test(key)) return table.STRAIGHT;
+        if (["D1", "D2", "D3", "COL1", "COL2", "COL3"].includes(key)) return table.DOZEN_COL;
+        if (["RED", "BLACK", "EVEN", "ODD", "LOW", "HIGH"].includes(key)) return table.HALF_BOARD;
         return 0;
+      }
+
+      function computeSettlementForRound(entriesObj, winNum) {
+        const entries = Object.entries(entriesObj || {});
+        let totalStake = 0;
+        let totalReturn = 0;
+        let totalProfit = 0;
+
+        for (const [k, entry] of entries) {
+          const amt = round2(entry?.amount ?? entry ?? 0);
+          const side = String(entry?.side || "BACK").toUpperCase() === "LAY" ? "LAY" : "BACK";
+          if (amt <= 0) continue;
+
+          totalStake = round2(totalStake + amt);
+          const covered = betCoversNumber(k, winNum);
+          const won = side === "LAY" ? !covered : covered;
+          const mult = getBetMultiplier(k, side);
+
+          if (won) {
+            const ret = round2(amt * mult);
+            totalReturn = round2(totalReturn + ret);
+            totalProfit = round2(totalProfit + (ret - amt));
+          } else {
+            totalProfit = round2(totalProfit - amt);
+          }
+        }
+
+        return { totalStake, totalReturn, totalProfit };
       }
 
       function showToast(msg = EXP_BLOCK_MSG) {
@@ -1636,49 +1685,48 @@
       }
 
       async function settleRoundResult(rNum) {
-        if (settledRoundForCounter === rNum) return;
-        settledRoundForCounter = rNum;
+        if (isSettlingRound || settledRoundForCounter === rNum) return;
+        isSettlingRound = true;
 
-        const winNum = activeSpinWinningNumber;
-        const roundIdValue = getRoundIdString(rNum);
+        try {
+          const winNum = activeSpinWinningNumber;
+          const roundIdValue = getRoundIdString(rNum);
+          const roundSnapshot = { ...lockedRoundBets };
+          const { totalStake: totalLockedStake, totalReturn: ret, totalProfit } = computeSettlementForRound(roundSnapshot, winNum);
 
-        const roundEntries = Object.entries(lockedRoundBets);
-        const totalLockedStake = roundEntries.reduce((sum, [, entry]) => sum + (Number(entry?.amount ?? entry) || 0), 0);
-        let ret = 0;
-        for (const [k, entry] of roundEntries) {
-          const amt = Number(entry?.amount ?? entry) || 0;
-          const side = String(entry?.side || "BACK").toUpperCase();
-          if (amt <= 0) continue;
-          const covered = betCoversNumber(k, winNum);
-          if (side === "LAY") {
-            if (!covered) ret += amt * getBetMultiplier(k, "LAY");
-          } else if (covered) {
-            ret += amt * getBetMultiplier(k, "BACK");
+          settledRoundForCounter = rNum;
+          lockedRoundBets = {};
+          pullWalletSnapshot();
+
+          if (window.SoniWallet && typeof window.SoniWallet.settle === "function") {
+            const isWin = ret > 0;
+            const lossAmt = (!isWin && totalLockedStake > 0) ? totalLockedStake : 0;
+
+            try {
+              await window.SoniWallet.settle({
+                result: isWin ? "WIN" : (lossAmt > 0 ? "LOSS" : "CLEAR_EXPOSURE"),
+                payout: isWin ? ret : 0,
+                lossAmount: lossAmt,
+                stakeReleased: totalLockedStake > 0 ? totalLockedStake : exposure,
+                releaseAll: true,
+                meta: {
+                  game: "beach-roulette",
+                  roundId: roundIdValue,
+                  winNum,
+                  totalStake: totalLockedStake,
+                  totalReturn: ret,
+                  totalProfit
+                }
+              });
+            } catch (_) {}
           }
+
+          // Round settle hote hi Exp 0 lock karo taaki agle round mein carry na ho
+          forceLocalExposureZero(ret > 0 ? ret : 0);
+          saveRoundResultToHistory(roundIdValue, winNum);
+        } finally {
+          isSettlingRound = false;
         }
-
-        lockedRoundBets = {};
-        pullWalletSnapshot();
-
-        if (window.SoniWallet && typeof window.SoniWallet.settle === "function") {
-          const isWin = ret > 0;
-          const lossAmt = (!isWin && totalLockedStake > 0) ? totalLockedStake : 0;
-
-          try {
-            await window.SoniWallet.settle({
-              result: isWin ? "WIN" : (lossAmt > 0 ? "LOSS" : "CLEAR_EXPOSURE"),
-              payout: isWin ? ret : 0,
-              lossAmount: lossAmt,
-              stakeReleased: totalLockedStake > 0 ? totalLockedStake : exposure,
-              releaseAll: true,
-              meta: { game: "beach-roulette", roundId: roundIdValue, winNum }
-            });
-          } catch (_) {}
-        }
-
-        // Round settle hote hi Exp 0 lock karo taaki agle round mein carry na ho
-        forceLocalExposureZero(ret > 0 ? ret : 0);
-        saveRoundResultToHistory(roundIdValue, winNum);
       }
 
       async function notifyServerVideoStarted(rNum, durMs) {
@@ -1741,7 +1789,7 @@
         if (srvPhase === "BETTING") {
           const roundChanged = srvRound !== roundCounter || phase !== "BETTING";
           if (roundChanged) {
-            if (phase === "SPINNING" && settledRoundForCounter !== roundCounter) {
+            if (phase === "SPINNING" && settledRoundForCounter !== roundCounter && !isSettlingRound) {
               settleRoundResult(roundCounter);
             }
             lockedRoundBets = {};
@@ -2074,7 +2122,7 @@
 
         activeBets[key] = { amount: nextAmt, side: betSide };
         betStack.push({ key, amt: selectedChip, side: betSide });
-        exposure = Number((Number(exposure || 0) + selectedChip).toFixed(2));
+        exposure = round2(Number(exposure || 0) + selectedChip);
         updateUI();
 
         if (!window.SoniWallet || typeof window.SoniWallet.bet !== "function") {
@@ -2092,7 +2140,7 @@
             const rolledAmt = Math.max(0, curAfter - selectedChip);
             if (rolledAmt <= 0) delete activeBets[key];
             else activeBets[key] = { amount: rolledAmt, side: betSide };
-            exposure = Math.max(0, Number((Number(exposure || 0) - selectedChip).toFixed(2)));
+            exposure = Math.max(0, round2(Number(exposure || 0) - selectedChip));
             updateUI();
             showToast(res?.message || EXP_BLOCK_MSG);
           } else {
@@ -2114,7 +2162,7 @@
         if (cur - take <= 0) delete activeBets[last.key];
         else activeBets[last.key] = { amount: cur - take, side };
 
-        exposure = Math.max(0, Number((Number(exposure || 0) - take).toFixed(2)));
+        exposure = Math.max(0, round2(Number(exposure || 0) - take));
         updateUI();
 
         if (window.SoniWallet && typeof window.SoniWallet.settle === "function") {
@@ -2135,7 +2183,7 @@
 
         activeBets = {};
         betStack = [];
-        exposure = Math.max(0, Number((Number(exposure || 0) - stake).toFixed(2)));
+        exposure = Math.max(0, round2(Number(exposure || 0) - stake));
         updateUI();
 
         if (window.SoniWallet && typeof window.SoniWallet.settle === "function") {
@@ -2172,7 +2220,7 @@
           if (amt <= 0) continue;
           activeBets[k] = { amount: amt, side };
           betStack.push({ key: k, amt, side });
-          exposure = Number((Number(exposure || 0) + amt).toFixed(2));
+          exposure = round2(Number(exposure || 0) + amt);
         }
         updateUI();
 
