@@ -399,11 +399,14 @@ async function getWalletRecord(username) {
         if (resp.ok) {
             const data = await resp.json();
             if (data && data.success && data.wallet) {
+                const inGrace = fallback.lastSettledZeroAt && (Date.now() - fallback.lastSettledZeroAt) < 10000;
+                const srvExp = roundPts(data.wallet.exposure ?? fallback.exposure);
                 const record = {
                     username: cleanUser,
                     balance: roundPts(data.wallet.balance ?? data.wallet.points ?? fallback.balance),
-                    exposure: roundPts(data.wallet.exposure ?? fallback.exposure),
-                    updatedAt: Date.now()
+                    exposure: inGrace ? 0 : srvExp,
+                    updatedAt: Date.now(),
+                    lastSettledZeroAt: fallback.lastSettledZeroAt || 0
                 };
                 store[keyLow] = record;
                 saveLocalWallets(store);
@@ -424,7 +427,8 @@ async function saveWalletRecord(record) {
         username: cleanUser,
         balance: roundPts(record.balance),
         exposure: roundPts(record.exposure),
-        updatedAt: Date.now()
+        updatedAt: Date.now(),
+        lastSettledZeroAt: record.lastSettledZeroAt || 0
     };
 
     const store = loadLocalWallets();
@@ -473,13 +477,17 @@ app.all('/api/wallet*', async (req, res) => {
 
     try {
         const targetUrl = `${MAIN_SERVER_BASE}${req.originalUrl}`;
+        const method = req.method.toUpperCase();
+        const body = (!['GET', 'HEAD'].includes(method) && req.body && typeof req.body === 'object') ? req.body : {};
+        const reqPath = String(req.path || req.originalUrl || '').split('?')[0].toLowerCase();
+
         const fetchOpts = {
-            method: req.method,
+            method,
             headers: { 'Content-Type': 'application/json' }
         };
-        if (!['GET', 'HEAD'].includes(req.method.toUpperCase())) {
-            fetchOpts.body = JSON.stringify(req.body || {});
-            const body = req.body || {};
+
+        if (!['GET', 'HEAD'].includes(method)) {
+            fetchOpts.body = JSON.stringify(body);
             if (String(body.game || '').toLowerCase() === 'coral roulette' && body.roundId) {
                 const numVal = body.number !== undefined && body.number !== null
                     ? Number(body.number)
@@ -487,8 +495,95 @@ app.all('/api/wallet*', async (req, res) => {
                 recordCoralBetExposure(body.roundId, numVal, body.amount);
             }
         }
+
         const upstream = await fetch(targetUrl, fetchOpts);
         const text = await upstream.text();
+
+        let parsed = null;
+        try {
+            parsed = JSON.parse(text);
+        } catch (_) {
+            parsed = null;
+        }
+
+        // 1) Settle par agar releaseAll: true hai toh exposure ko 0 force karo
+        if (method === 'POST' && reqPath.endsWith('/api/wallet/settle') && parsed && typeof parsed === 'object') {
+            const isReleaseAll = Boolean(body.releaseAll) || String(body.result || '').toUpperCase() === 'CLEAR_EXPOSURE';
+            if (isReleaseAll && body.username) {
+                const cleanU = String(body.username).trim();
+                const keyLow = cleanU.toLowerCase();
+                const store = loadLocalWallets();
+                const prev = store[keyLow] || { username: cleanU, balance: 0, exposure: 0, updatedAt: Date.now() };
+                const nextBal = parsed.wallet && Number.isFinite(Number(parsed.wallet.balance ?? parsed.wallet.points))
+                    ? roundPts(parsed.wallet.balance ?? parsed.wallet.points)
+                    : roundPts(prev.balance);
+
+                const updatedRecord = {
+                    username: cleanU,
+                    balance: nextBal,
+                    exposure: 0,
+                    updatedAt: Date.now(),
+                    lastSettledZeroAt: Date.now()
+                };
+                store[keyLow] = updatedRecord;
+                saveLocalWallets(store);
+
+                if (parsed.wallet && typeof parsed.wallet === 'object') {
+                    parsed.wallet.exposure = 0;
+                    parsed.wallet.balance = nextBal;
+                    parsed.wallet.points = nextBal;
+                } else {
+                    parsed.wallet = { username: cleanU, balance: nextBal, points: nextBal, exposure: 0 };
+                }
+
+                // Main server ko background sync bhej do taaki wahan bhi 0 save rahe
+                fetch(`${MAIN_SERVER_BASE}/api/wallet/sync`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: cleanU,
+                        balance: nextBal,
+                        exposure: 0,
+                        force: true
+                    })
+                }).catch(() => {});
+
+                res.status(upstream.status);
+                res.setHeader('Content-Type', 'application/json; charset=utf-8');
+                return res.json(parsed);
+            }
+        }
+
+        // 2) Bet lagne par local settle-grace lock hata do
+        if (method === 'POST' && reqPath.endsWith('/api/wallet/bet') && body.username && parsed && parsed.success) {
+            const cleanU = String(body.username).trim();
+            const keyLow = cleanU.toLowerCase();
+            const store = loadLocalWallets();
+            if (store[keyLow]) {
+                store[keyLow].lastSettledZeroAt = 0;
+                store[keyLow].exposure = parsed.wallet && Number.isFinite(Number(parsed.wallet.exposure))
+                    ? roundPts(parsed.wallet.exposure)
+                    : roundPts(store[keyLow].exposure);
+                store[keyLow].updatedAt = Date.now();
+                saveLocalWallets(store);
+            }
+        }
+
+        // 3) GET /api/wallet/:user par settle ke 10 sec baad tak stale exposure block karo
+        if (method === 'GET' && reqPath.startsWith('/api/wallet/') && parsed && parsed.success && parsed.wallet) {
+            const rawUser = decodeURIComponent(reqPath.replace('/api/wallet/', '').split('/')[0] || '').trim();
+            const keyLow = rawUser.toLowerCase();
+            const store = loadLocalWallets();
+            const localRec = store[keyLow];
+            const inGrace = localRec && localRec.lastSettledZeroAt && (Date.now() - localRec.lastSettledZeroAt) < 10000;
+            if (inGrace && Number(parsed.wallet.exposure) > 0) {
+                parsed.wallet.exposure = 0;
+                res.status(upstream.status);
+                res.setHeader('Content-Type', 'application/json; charset=utf-8');
+                return res.json(parsed);
+            }
+        }
+
         res.status(upstream.status);
         res.setHeader('Content-Type', upstream.headers.get('content-type') || 'application/json; charset=utf-8');
         return res.send(text);
@@ -1661,7 +1756,8 @@ app.get('/dashboard', async (req, res) => {
         await saveWalletRecord({
             username: requestedUser,
             balance: effectivePoints,
-            exposure: wallet.exposure
+            exposure: wallet.exposure,
+            lastSettledZeroAt: wallet.lastSettledZeroAt || 0
         });
     }
 
