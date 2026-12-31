@@ -1222,13 +1222,15 @@
         if (typeof e === "number" && Number.isFinite(e)) exposure = e;
       }
 
-      function forceLocalExposureZero(payoutToAdd = 0) {
+      async function forceLocalExposureZero(payoutToAdd = 0, explicitBalance = null) {
         pullWalletSnapshot();
-        const nextBal = round2(Number(balance || 0) + Number(payoutToAdd || 0));
+        const nextBal = (explicitBalance !== null && Number.isFinite(Number(explicitBalance)))
+          ? round2(Number(explicitBalance))
+          : round2(Number(balance || 0) + Number(payoutToAdd || 0));
         balance = nextBal;
         exposure = 0;
         if (window.SoniWallet && typeof window.SoniWallet.setUserAndBalance === "function") {
-          window.SoniWallet.setUserAndBalance(username, nextBal, 0, { syncServer: false });
+          await window.SoniWallet.setUserAndBalance(username, nextBal, 0, { syncServer: false });
         }
         updateUI();
       }
@@ -1722,20 +1724,28 @@
             } catch (_) {}
           }
 
-          // Server/bridge ne balance sync kar diya toh payout dobara add na ho; sirf exposure 0 lock karo
           const srvResp = settleRes && settleRes.serverResponse;
-          const serverSyncedWallet = Boolean(
-            srvResp && srvResp.success && srvResp.wallet &&
-            (srvResp.wallet.balance !== undefined || srvResp.wallet.points !== undefined)
-          );
-          if (serverSyncedWallet) {
-            forceLocalExposureZero(0);
+          const srvWallet = (srvResp && srvResp.success && srvResp.wallet) ? srvResp.wallet : null;
+          const rawSrvBal = srvWallet ? (srvWallet.balance !== undefined ? srvWallet.balance : srvWallet.points) : undefined;
+
+          if (rawSrvBal !== undefined && rawSrvBal !== null && Number.isFinite(Number(rawSrvBal))) {
+            await forceLocalExposureZero(0, Number(rawSrvBal));
+          } else if (settleRes && Number.isFinite(Number(settleRes.balance))) {
+            await forceLocalExposureZero(0, Number(settleRes.balance));
+          } else if (srvWallet) {
+            await forceLocalExposureZero(0);
           } else {
-            forceLocalExposureZero(ret > 0 ? ret : 0);
+            await forceLocalExposureZero(ret > 0 ? ret : 0);
           }
+
           saveRoundResultToHistory(roundIdValue, winNum);
         } finally {
           isSettlingRound = false;
+          setTimeout(() => {
+            if (window.SoniWallet && typeof window.SoniWallet.refreshFromServer === "function") {
+              window.SoniWallet.refreshFromServer(username).then(() => updateUI());
+            }
+          }, 800);
         }
       }
 
