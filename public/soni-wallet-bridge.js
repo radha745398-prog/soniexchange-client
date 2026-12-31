@@ -362,18 +362,10 @@
             : (stakeReleased > 0 ? Math.min(currentExposure, stakeReleased) : Math.min(currentExposure, lossAmount || payout));
 
         currentExposure = round2(currentExposure - effectiveRelease);
-
-        if (payout > 0) {
-            currentBalance = round2(currentBalance + payout);
-        } else if (lossAmount > 0) {
-            currentBalance = round2(currentBalance - lossAmount);
-        }
-
         if (releaseAll || currentExposure === 0) {
             currentExposure = 0;
             settleGraceUntil = Date.now() + SETTLE_GRACE_MS;
         }
-
         saveLocalState(true);
 
         const resp = await postWalletAction('/api/wallet/settle', {
@@ -387,11 +379,26 @@
             roundId: (options.meta && options.meta.roundId) || options.roundId || ''
         }, ts, { isRefresh: releaseAll });
 
+        // Server ne wallet return kiya toh applyServerWallet already balance set kar chuka hai.
+        // Sirf offline/failed response par fallback apply karo taaki double-credit na ho.
+        const serverUpdatedBalance = Boolean(
+            resp && resp.success && resp.wallet &&
+            (resp.wallet.balance !== undefined || resp.wallet.points !== undefined)
+        );
+
+        if (!serverUpdatedBalance) {
+            if (payout > 0) {
+                currentBalance = round2(currentBalance + payout);
+            } else if (lossAmount > 0) {
+                currentBalance = round2(currentBalance - lossAmount);
+            }
+        }
+
         if (releaseAll || currentExposure === 0) {
             currentExposure = 0;
             settleGraceUntil = Date.now() + SETTLE_GRACE_MS;
-            saveLocalState(true);
         }
+        saveLocalState(true);
 
         return { ok: true, serverResponse: resp, ...getSnapshot() };
     }
