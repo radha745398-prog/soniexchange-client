@@ -1698,12 +1698,13 @@
           lockedRoundBets = {};
           pullWalletSnapshot();
 
+          let settleRes = null;
           if (window.SoniWallet && typeof window.SoniWallet.settle === "function") {
             const isWin = ret > 0;
             const lossAmt = (!isWin && totalLockedStake > 0) ? totalLockedStake : 0;
 
             try {
-              await window.SoniWallet.settle({
+              settleRes = await window.SoniWallet.settle({
                 result: isWin ? "WIN" : (lossAmt > 0 ? "LOSS" : "CLEAR_EXPOSURE"),
                 payout: isWin ? ret : 0,
                 lossAmount: lossAmt,
@@ -1721,8 +1722,17 @@
             } catch (_) {}
           }
 
-          // Round settle hote hi Exp 0 lock karo taaki agle round mein carry na ho
-          forceLocalExposureZero(ret > 0 ? ret : 0);
+          // Server/bridge ne balance sync kar diya toh payout dobara add na ho; sirf exposure 0 lock karo
+          const srvResp = settleRes && settleRes.serverResponse;
+          const serverSyncedWallet = Boolean(
+            srvResp && srvResp.success && srvResp.wallet &&
+            (srvResp.wallet.balance !== undefined || srvResp.wallet.points !== undefined)
+          );
+          if (serverSyncedWallet) {
+            forceLocalExposureZero(0);
+          } else {
+            forceLocalExposureZero(ret > 0 ? ret : 0);
+          }
           saveRoundResultToHistory(roundIdValue, winNum);
         } finally {
           isSettlingRound = false;
